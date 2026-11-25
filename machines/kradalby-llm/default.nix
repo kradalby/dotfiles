@@ -43,6 +43,33 @@ let
   # OpenCode, Hermes and Pi start on this model. Each agent discovers the rest
   # of Aperture's catalog from /v1/models at runtime.
   defaultModel = "openai/gpt-5.6-sol";
+
+  # Ubuntu host, no NixOS modules: the ens5 watchdog and agent memory cap are
+  # root state, synced into /etc by the activation hook below. See README.
+  netWatchdogService = pkgs.writeText "net-ip-watchdog.service" ''
+    [Unit]
+    Description=Re-apply netplan when ens5 lost its address
+    After=systemd-networkd.service
+
+    [Service]
+    Type=oneshot
+    # OOM pressure makes networkd leave ens5 failed with no re-run; only a
+    # netplan apply reconfigures it. Skip the apply while the address is there.
+    ExecCondition=/bin/sh -c '! ip -4 addr show dev ens5 | grep -q "inet "'
+    ExecStart=/usr/sbin/netplan apply
+  '';
+  netWatchdogTimer = pkgs.writeText "net-ip-watchdog.timer" ''
+    [Unit]
+    Description=Check every minute for a lost ens5 address
+
+    [Timer]
+    OnBootSec=2min
+    OnUnitActiveSec=1min
+    AccuracySec=15s
+
+    [Install]
+    WantedBy=timers.target
+  '';
 in
 {
   imports = [
@@ -220,6 +247,18 @@ in
     ../../pkgs/scripts/opencode-aperture-models.js;
   # Pi loads the directory through its package.json `pi.extensions` entry.
   home.file.".pi/agent/extensions/aperture-models".source = inputs.pi-aperture-models;
+
+  # Root state outside home on this Ubuntu host: reinstall the ens5 watchdog
+  # (OOM leaves networkd's link failed; netplan apply recovers it) and cap the
+  # agent slice so user workloads cannot starve the system into that state.
+  # Passwordless sudo is available on this VM.
+  home.activation.ens5Watchdog = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run sudo install -Dm644 -o root -g root ${netWatchdogService} /etc/systemd/system/net-ip-watchdog.service
+    run sudo install -Dm644 -o root -g root ${netWatchdogTimer} /etc/systemd/system/net-ip-watchdog.timer
+    run sudo systemctl daemon-reload
+    run sudo systemctl enable --now net-ip-watchdog.timer
+    run sudo systemctl set-property user-1000.slice MemoryMax=24G
+  '';
 
   # Keep the path in mutable config.toml stable across rebuilds and GC. The
   # symlink target changes with Home Manager, without invalidating hook trust.

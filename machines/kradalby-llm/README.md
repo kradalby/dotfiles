@@ -99,3 +99,13 @@ interpolation semantics. Add or edit only the files under
    `hermes_cli/config_defaults.py` in the new locked revision.
 4. Run `nix fmt`, switch Home Manager, then `opencode-reset`, `hermes-reset` and
    `pi-settings-reset`: seeded files never pick up Nix changes on their own.
+
+## Network watchdog
+
+Agent workloads can exhaust memory (30 GiB, no swap). Under that pressure
+systemd-networkd fails route updates and leaves ens5 unconfigured, dropping
+the machine's IP until `sudo netplan apply`. The `ens5Watchdog` activation
+hook in `default.nix` syncs `net-ip-watchdog.timer` into `/etc` — it
+re-applies netplan whenever ens5 has no address — and caps `user-1000.slice`
+at 24 GiB so agents OOM inside their own cgroup instead of starving the
+system into that state.
