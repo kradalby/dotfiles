@@ -100,8 +100,11 @@ in
     # Reclaim at Rex's limit would otherwise take pages from the server too,
     # freezing every session and its tailnet node. Rex owns server/ through
     # Delegate, so systemd cannot set this; "-" keeps Rex up if the write fails.
+    # systemd delegates memory without enabling it for children, so server/
+    # has no memory.min until the subtree turns the controller on.
     ExecStartPost = "-${pkgs.writeShellScript "rex-protect-server" ''
       cg=/sys/fs/cgroup$(${pkgs.systemd}/bin/systemctl --user show -p ControlGroup --value rex.service)
+      echo +memory >"$cg/cgroup.subtree_control"
       echo 1G >"$cg/server/memory.min"
     ''}";
   };
