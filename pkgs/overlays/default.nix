@@ -18,37 +18,16 @@ let
 in
 final: prev:
 let
-  # Our own Go packages build with our pinned Go; nixpkgs' keep the channel's.
+  # Our Go: the `go` pin, built by kranix. Only our packages and dev tools use
+  # it; nixpkgs' packages keep the channel Go and Hydra's cache.
+  tc = inputs.kranix.lib.goToolchain prev inputs.go;
   callGo =
-    path: args:
-    prev.lib.callPackageWith (
-      final
-      // {
-        go = final.goPinned;
-        buildGoModule = final.buildGoPinnedModule;
-      }
-    ) path args;
-  # Dev tools must match the compiler they work on, so rebuild nixpkgs' with
-  # our pinned Go. Only the Go args each package takes are replaced; a builder
-  # pinned to an older major (lint support lag) stays.
-  withGoPinned =
-    pkg:
-    let
-      major = builtins.replaceStrings [ "." ] [ "" ] (
-        prev.lib.versions.majorMinor final.goPinned.version
-      );
-    in
-    pkg.override (
-      args:
-      builtins.intersectAttrs args {
-        go = final.goPinned;
-        buildGoModule = final.buildGoPinnedModule;
-        buildGoLatestModule = final.buildGoPinnedModule;
-        "buildGo${major}Module" = final.buildGoPinnedModule;
-      }
-    );
+    path: args: prev.lib.callPackageWith (final // { inherit (tc) go buildGoModule; }) path args;
 in
 {
+  goPinned = tc.go;
+  buildGoPinnedModule = tc.buildGoModule;
+
   # Built on plain nixpkgs-unstable, as the standalone flake was.
   neovim-kradalby =
     inputs.nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system}.callPackage ../neovim
@@ -100,16 +79,14 @@ in
     abbr-tips = inputs.fish-abbr-tips;
   };
 
-  gotools = prev.callPackage ./gotools.nix (
-    { gotools = withGoPinned prev.gotools; } // pin "gotools"
-  );
-  gopls = withGoPinned prev.gopls;
-  delve = withGoPinned prev.delve;
-  golangci-lint = withGoPinned prev.golangci-lint;
-  go-tools = withGoPinned prev.go-tools;
-  gofumpt = withGoPinned prev.gofumpt;
-  golines = withGoPinned prev.golines;
-  gotestsum = withGoPinned prev.gotestsum;
+  gotools = prev.callPackage ./gotools.nix ({ gotools = tc.withGo prev.gotools; } // pin "gotools");
+  gopls = tc.withGo prev.gopls;
+  delve = tc.withGo prev.delve;
+  golangci-lint = tc.withGo prev.golangci-lint;
+  go-tools = tc.withGo prev.go-tools;
+  gofumpt = tc.withGo prev.gofumpt;
+  golines = tc.withGo prev.golines;
+  gotestsum = tc.withGo prev.gotestsum;
 
   # Stable still has rich 14.x's aarch64 broken-pipe test failure; unstable's
   # rich 15.x no longer needs the workaround.

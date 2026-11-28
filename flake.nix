@@ -18,27 +18,6 @@
         home-manager
         flake-utils
         ;
-      # Our own Go: the `go` tack pin (go.dev's newest release), built with the
-      # channel's recipe for the pin's major, whose patches fit. nixpkgs'
-      # packages keep the channel Go and stay on Hydra's cache.
-      # shortcut: a new major falls back to go_latest, one major behind; if its
-      # patches fail, `tack freeze go` until the channel ships go_1_NN.
-      goOverlay =
-        final: prev:
-        let
-          inherit (inputs._meta.go) version;
-          major = builtins.replaceStrings [ "." ] [ "_" ] (prev.lib.versions.majorMinor version);
-        in
-        {
-          goPinned = (prev."go_${major}" or prev.go_latest).overrideAttrs {
-            inherit version;
-            src = inputs.go;
-          };
-          buildGoPinnedModule = final.callPackage "${prev.path}/pkgs/build-support/go/module.nix" {
-            go = final.goPinned;
-          };
-        };
-
       fixupsOverlay = final: prev: {
         # golink's own flake imports nixpkgs without overlays, so it cannot see
         # our Go. Rebuild it here.
@@ -74,10 +53,7 @@
           config = {
             allowUnfree = true;
           };
-          overlays = [
-            goOverlay
-            (import ./pkgs/overlays { inherit inputs; })
-          ];
+          overlays = [ (import ./pkgs/overlays { inherit inputs; }) ];
         };
         master = import inputs.nixpkgs-master {
           system = final.stdenv.hostPlatform.system;
@@ -89,7 +65,6 @@
 
       overlays = with inputs; [
         overlay-pkgs
-        goOverlay
         headscale.overlays.default
         golink.overlays.default
         krapage.overlays.default
