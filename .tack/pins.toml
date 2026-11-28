@@ -86,6 +86,10 @@ follows = { nixpkgs = "nixpkgs-darwin" }
 url = "gh:cpick/nix-rosetta-builder"
 
 # The pin manager itself; nixpkgs lags its releases.
+# Shared flake library; dotfiles takes only its Go toolchain.
+[inputs.system.kranix]
+url = "kra:kranix"
+
 [inputs.system.tack]
 url = "gh:manic-systems/tack"
 tag = "v{version}"
