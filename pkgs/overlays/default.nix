@@ -28,6 +28,25 @@ let
         buildGoModule = final.buildGoPinnedModule;
       }
     ) path args;
+  # Dev tools must match the compiler they work on, so rebuild nixpkgs' with
+  # our pinned Go. Only the Go args each package takes are replaced; a builder
+  # pinned to an older major (lint support lag) stays.
+  withGoPinned =
+    pkg:
+    let
+      major = builtins.replaceStrings [ "." ] [ "" ] (
+        prev.lib.versions.majorMinor final.goPinned.version
+      );
+    in
+    pkg.override (
+      args:
+      builtins.intersectAttrs args {
+        go = final.goPinned;
+        buildGoModule = final.buildGoPinnedModule;
+        buildGoLatestModule = final.buildGoPinnedModule;
+        "buildGo${major}Module" = final.buildGoPinnedModule;
+      }
+    );
 in
 {
   # Built on plain nixpkgs-unstable, as the standalone flake was.
@@ -81,7 +100,16 @@ in
     abbr-tips = inputs.fish-abbr-tips;
   };
 
-  gotools = prev.callPackage ./gotools.nix ({ inherit (prev) gotools; } // pin "gotools");
+  gotools = prev.callPackage ./gotools.nix (
+    { gotools = withGoPinned prev.gotools; } // pin "gotools"
+  );
+  gopls = withGoPinned prev.gopls;
+  delve = withGoPinned prev.delve;
+  golangci-lint = withGoPinned prev.golangci-lint;
+  go-tools = withGoPinned prev.go-tools;
+  gofumpt = withGoPinned prev.gofumpt;
+  golines = withGoPinned prev.golines;
+  gotestsum = withGoPinned prev.gotestsum;
 
   # Stable still has rich 14.x's aarch64 broken-pipe test failure; unstable's
   # rich 15.x no longer needs the workaround.
