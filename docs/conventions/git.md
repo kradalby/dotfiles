@@ -38,7 +38,7 @@
 ## Testing workflow
 
 - Unit tests mandatory for features; run via flake checks / apps.
-- `go test` flags through flake-checks: `-race` (opt-in `goRace`), `-skip` (`goSkip`), `-short` in hooks.
+- `go test` flags through kranix: `-race` (opt-in `goRace`), `-skip` (`goSkip`), `-short` in hooks.
 - Golden / `testdata/` for complex output. Heavy integration matrix (SQLite + PostgreSQL, Docker) only where warranted — see headscale.
 
 ## Copy from
