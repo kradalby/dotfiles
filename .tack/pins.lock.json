@@ -34,6 +34,7 @@
     "hugin": "github:kradalby/hugin",
     "hvor": "github:kradalby/hvor",
     "isponsorblocktv": "github:dmunozv04/iSponsorBlockTV",
+    "kranix": "github:kradalby/kranix",
     "krapage": "github:kradalby/kra",
     "mcp-picnic": "github:ivo-toby/mcp-picnic",
     "mqtt-exporter": "github:kpetremann/mqtt-exporter",
@@ -437,6 +438,15 @@
     "public": true,
     "tag": "v2.11.0",
     "version": "2.11.0"
+  },
+  "kranix": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "kranix",
+    "rev": "41aee31d0f3d98fa0754425356d6c19099e41eda",
+    "narHash": "sha256-1YEKRJBOVYc7r71P/6TscGS83w0YM9SCw2PnsMoeDHc=",
+    "lastModified": 1795901556,
+    "public": true
   },
   "krapage": {
     "type": "github",
