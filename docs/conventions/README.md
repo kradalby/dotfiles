@@ -11,7 +11,7 @@ Starting a new project? Read this file, then the file for your stack.
 - **Comments are terse and explain _why_, not _what_.**
 - **Nix-first.** Every repo has a `flake.nix`. Build/test/lint/format are flake outputs, not ad-hoc scripts.
 - **Ship the tool and its output.** A binary that generates an artifact exposes both the CLI package and a derivation of its built output; consumers choose Nix or not. → [nix.md](nix.md)
-- **All checks go through [`kradalby/flake-checks`](https://github.com/kradalby/flake-checks).** Extend it, don't fork the pattern. CI just calls the checks. → [nix.md](nix.md)
+- **All checks go through [`kradalby/kranix`](https://github.com/kradalby/kranix).** Extend it, don't fork the pattern. CI just calls the checks. → [nix.md](nix.md)
 - **Formatting: treefmt, always.** One entrypoint orchestrating every language's formatter (nixfmt-rfc-style, gofumpt + goimports, prettier, shfmt) — no standalone per-tool hooks, no per-repo formatter drift. → [nix.md](nix.md)
 - **prek** runs format+lint hooks (`treefmt --fail-on-change` for formatting); `prek run --all-files` before commit. → [git.md](git.md)
 - **Commits: `package: imperative summary`** — lowercase, no period, no Conventional-Commits prefixes. → [git.md](git.md)
@@ -28,6 +28,6 @@ Starting a new project? Read this file, then the file for your stack.
 
 - Go service + everything: **headscale** · small Go lib: **kra**, **nefit-go**
 - ffcli + koanf config: **gigahost-go** · current flake + CI: **wc3ts**, **tsnixcache**, **z2m-homekit**
-- flake-checks itself: **flake-checks**
+- kranix itself: **kranix**
 - Server-rendered UI: **nefit-homekit/web**, **tasmota-homekit** · frontend-via-nix: **hugin**
 - Machine config / nix patterns: **dotfiles**

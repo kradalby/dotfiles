@@ -1,31 +1,31 @@
 # Nix
 
-## flake-checks (the rule)
+## kranix (the rule)
 
-App and library repos route all checks through [`kradalby/flake-checks`](https://github.com/kradalby/flake-checks). Extend it; don't hand-roll checks. CI just calls the resulting `checks.*`. The dotfiles monorepo is the exception: its checks (monitoring, secrets-sync, per-package Go builds, formatting) are bespoke `checks.*` outputs in-flake — same CI contract, no flake-checks input.
+App and library repos route all checks through [`kradalby/kranix`](https://github.com/kradalby/kranix). Extend it; don't hand-roll checks. CI just calls the resulting `checks.*`. The dotfiles monorepo is the exception: its checks (monitoring, secrets-sync, per-package Go builds, formatting) are bespoke `checks.*` outputs in-flake — same CI contract; it takes only kranix' Go toolchain.
 
 ```nix
-inputs.flake-checks.url = "github:kradalby/flake-checks";
-inputs.flake-checks.inputs.nixpkgs.follows = "nixpkgs";   # share cache
+inputs.kranix.url = "github:kradalby/kranix";
+inputs.kranix.inputs.nixpkgs.follows = "nixpkgs";   # share cache
 # ...
 let
-  fc = flake-checks.lib;
+  kn = kranix.lib;
   common = {
     inherit pkgs;
     root = ./.;
     pname = "myapp";
     version = "0.1.0";
     vendorHash = "sha256-…";
-    goPkg = pkgs.go_1_26;                                  # pin latest Go
+    goSource = inputs.go;                                  # pinned Go, see go.md
   };
 in {
-  packages.default = fc.goBuild common;
-  formatter        = fc.formatter common;
+  packages.default = kn.goBuild common;
+  formatter        = kn.formatter common;
   checks = {
-    build         = fc.goBuild common;
-    gotest        = fc.goTest common;
-    golangci-lint = fc.goLint common;
-    formatting    = fc.goFormat common;                    # gofumpt + goimports + nixpkgs-fmt
+    build         = kn.goBuild common;
+    gotest        = kn.goTest common;
+    golangci-lint = kn.goLint common;
+    formatting    = kn.goFormat common;                    # gofumpt + goimports + nixpkgs-fmt
   };
 }
 ```
@@ -49,7 +49,7 @@ runs it and captures only the output.
 
 ```nix
 # 1. the tool — for humans / non-Nix consumers (`nix run .#dashboard`)
-dashboard = fc.goBuild (common // {
+dashboard = kn.goBuild (common // {
   pname       = "myapp-dashboard";
   subPackages = [ "cmd/dashboard" ];              # own build; keeps SDK deps
 });                                                #   out of the service binary
@@ -104,13 +104,13 @@ with dead duplicates and lost in-flight sessions).
 
 ## devShell
 
-`go_<ver>`, `gopls`, `golangci-lint`, `gofumpt`, `prek`, `gnumake`. `shellHook` may set `CGO_ENABLED=0` for static builds.
+`kn.goDevTools common` (go, gopls, golangci-lint, gofumpt; see go.md), `prek`, `gnumake`. `shellHook` may set `CGO_ENABLED=0` for static builds.
 
 ## Formatter
 
 `treefmt` orchestrates **every** formatter — one entrypoint, never standalone per-tool prek hooks. Backends, fleet-wide and non-negotiable: **nixfmt-rfc-style** (Nix, RFC 166 — not alejandra/nixpkgs-fmt), gofumpt + `goimports -local`, prettier (markdown/web), shfmt (`-i 2 -ci`). Exposed as `formatter`; prek runs `treefmt --fail-on-change`.
 
-Wire it in-flake via `treefmt-nix` (`treefmt-nix.lib.evalModule pkgs { … }`, `formatter = eval.config.build.wrapper`) or through `fc.formatter` (flake-checks' `treefmt.toml`). Either way the nix backend is nixfmt-rfc-style — no per-repo formatter drift. (dotfiles, tsnixcache)
+Wire it in-flake via `treefmt-nix` (`treefmt-nix.lib.evalModule pkgs { … }`, `formatter = eval.config.build.wrapper`) or through `kn.formatter` (kranix' `treefmt.toml`). Either way the nix backend is nixfmt-rfc-style — no per-repo formatter drift. (dotfiles, tsnixcache)
 
 ## Containers (when needed)
 
@@ -120,7 +120,7 @@ Prefer nix-built images (`dockerTools.buildLayeredImage`); fall back to a multi-
 
 - `tsnixcache` `flake.nix` + `nix/module-{server,client}.nix` + `nix/tests/*.nix` — freshest full example; `cmd/dashboard` + `grafanaDashboards` — the ship-tool-and-output pattern
 - `z2m-homekit/flake.nix` + `z2m-homekit/nix/module.nix` — modern flake + module + CI
-- `kra/flake.nix` — minimal flake-checks wiring
+- `kra/flake.nix` — minimal kranix wiring
 - `headscale/flake.nix` — full (overlay, module, flakehashes, docker)
 
 ## Stay current
@@ -129,5 +129,5 @@ Before building, verify against upstream — don't assume this guide is current:
 
 - nixpkgs manual + recent nixpkgs commits/PRs for changed packaging & module conventions (`buildGoModule`, formatters, `lib`).
 - Search `lib` with **noogle** (`noogle.dev`) before writing a helper.
-- Check `flake-checks` for new check helpers; cross-check the freshest repo (`tsnixcache`, `wc3ts`).
+- Check `kranix` for new check helpers; cross-check the freshest repo (`tsnixcache`, `wc3ts`).
 - Mirror current NixOS option conventions from `nixos/modules` in nixpkgs for the service category you're building.
