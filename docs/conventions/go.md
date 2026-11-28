@@ -14,8 +14,20 @@ need a service-grade lint battery).
 
 ## Version & syntax
 
-- Pin the **latest** Go in `go.mod` and the flake (`go 1.26`, `pkgs.go_1_26`). Match across build/lint/test.
+- Pin the **latest** Go release in `go.mod` and the flake. Match across build/lint/test.
 - Use current-Go features: generics, range-over-func / iterators (`iter.Seq`), `slices`/`maps`/`cmp` stdlib, `min`/`max`. Don't hand-roll what the stdlib gives you.
+
+## Toolchain (Nix)
+
+nixpkgs lags Go releases, so each project pins its own Go, like tailscale. Plumbing lives in kranix, never in the flake. (ghdl, golinkdiff)
+
+- Input `go`: go.dev's source tarball. tack: `url = "https://go.dev/dl/go{version}.src.tar.gz"`, `type = "fixed"`, `unpack = "tarball"`, `tag = "go{version}"`, `tags_from = "gh:golang/go"`.
+- Exactly `go`: dotfiles' `[all_follow] go` swaps in its pin, so the fleet compiles Go once.
+- `common.goSource = inputs.go`. kranix builds Go with nixpkgs' recipe for that major and uses it for build, test, lint and format.
+- devShell: `kn.goDevTools common` (go, gopls, golangci-lint, gofumpt, … on that Go).
+- Never `pkgs.go`/`go_latest`/`go_1_NN` directly.
+- `overlays.default = final: _: { app = kn.goBuild (common // { pkgs = final; }); }`: consumer's pkgs, exports only the app. `packages` = that overlay on the flake's nixpkgs.
+- Only our packages use the pin; nixpkgs' Go packages keep Hydra's cache.
 
 ## Layout
 
