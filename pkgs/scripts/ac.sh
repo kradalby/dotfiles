@@ -399,6 +399,18 @@ agent_argv() {
   printf '%s\0' "${cmd[@]}"
 }
 
+# pin_role_tab moves a role tab in front of the first tab that is not a role
+# tab. Roles run in config order, so they stack at the top in that order.
+pin_role_tab() {
+  local sid="$1" wid="$2" first
+  first=$(rex session inspect "$sid" --json 2>/dev/null | jq -r --arg w "$wid" '
+    [.windows[] | select(.window_id != $w)
+      | select([.layers[]?.blocks[]?.label // "" | test("^ac\\|[^|]*\\|[^|]*\\|[^|]+\\|")] | any | not)
+      | .window_id][0] // empty')
+  [[ -z "$first" ]] || rex window move -s "$sid" "$wid" --before "$first" >/dev/null ||
+    echo "warning: could not move $wid to the top" >&2
+}
+
 # ensure_job opens a tab for every agent of a job that has none yet, and leaves
 # running tabs alone. Echoes the first agent's "session_id<TAB>window_id".
 ensure_job() {
@@ -441,6 +453,7 @@ ensure_job() {
       rex block rename -s "$sid" "$bid" "$(tab_meta "$repo" "$branch" "$agent")" >/dev/null ||
         echo "warning: could not tag $tab; ac will not find it again" >&2
     fi
+    [[ -z "$ROLE" ]] || pin_role_tab "$sid" "$wid"
     [[ -n "$first" ]] || first="$sid"$'\t'"$wid"
   done
   echo "$first"
