@@ -26,7 +26,13 @@ nixpkgs lags Go releases, so each project pins its own Go, like tailscale. Plumb
 - `common.goSource = inputs.go`. kranix builds Go with nixpkgs' recipe for that major and uses it for build, test, lint and format.
 - devShell: `kn.goDevTools common` (go, gopls, golangci-lint, gofumpt, … on that Go).
 - Never `pkgs.go`/`go_latest`/`go_1_NN` directly.
-- `overlays.default = final: _: { app = kn.goBuild (common // { pkgs = final; }); }`: consumer's pkgs, exports only the app. `packages` = that overlay on the flake's nixpkgs.
+- App in a callPackage-style `package.nix` taking `buildGoModule`, so `.override { buildGoModule = …; }` swaps the Go.
+- One builder: `callApp = pkgs: kn.callGoApp pkgs inputs.go ./package.nix { };`. Every output uses it with the pkgs it is given, so all are one derivation on the consumer's nixpkgs:
+  - `overlays.default = final: _: { app = callApp final; };` exports only the app.
+  - `packages.default = callApp nixpkgs.legacyPackages.${system};` never `import nixpkgs`/`pkgs.extend`.
+  - Module package option `default = callApp pkgs;` never `self.packages`, never `mkPackageOption` (silently falls back on nixpkgs' same-named package), never set `nixpkgs.overlays`.
+  - `checks.build = callApp pkgs;` and `common.package` so test/lint reuse it.
+- Library: no overlay/packages/module; checks + devShell only.
 - Only our packages use the pin; nixpkgs' Go packages keep Hydra's cache.
 
 ## Layout
