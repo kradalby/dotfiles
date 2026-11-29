@@ -407,6 +407,11 @@ ensure_job() {
   local agent row sid wid bid tab session first="" cmd=() created
   session="${SESSION:-$repo}"
 
+  # find_tab never autostarts rex. At boot no server runs yet, so it would see
+  # no tabs and open a duplicate beside the ones the server restores. Start it
+  # first: the server restores saved sessions before it answers.
+  rex ls >/dev/null 2>&1 || true
+
   for agent in "$@"; do
     row=$(find_tab "$repo" "$branch" "$agent")
     if [[ -n "$row" ]]; then
