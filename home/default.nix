@@ -169,6 +169,12 @@ in
       # gets the full thinking budget instead of being shortchanged.
       CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING = "1";
       CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
+    }
+    # rex open sends the URL to the Rex app that owns the calling pane, so
+    # links land on whichever Mac I'm sitting at. Wrapped because some tools
+    # run $BROWSER as one word. Linux only: a Mac opens its own links already.
+    // lib.optionalAttrs pkgs.stdenv.isLinux {
+      BROWSER = "${pkgs.writeShellScript "rex-browser" ''exec ${pkgs.rex-cli}/bin/rex open "$@"''}";
     };
 
     language = {
