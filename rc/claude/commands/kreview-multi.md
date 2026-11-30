@@ -10,7 +10,9 @@ Use `$ARGUMENTS` for scope, reviewer count, and duration. Route by the calling m
 | Claude | Astra            | Sol              | Opus if calling from Fable, otherwise Fable |
 | OpenAI | Fable            | Opus             | Sol if calling from Astra, otherwise Astra  |
 
-Resolve the latest available version of each family at launch. Give every reviewer at least high effort. Match higher caller effort where supported. Run Claude models in Claude Code. Launch Sol in Codex. For Astra's pane, prefer `opencode mini -m <provider/model>`. Fall back to Codex if Mini cannot run the selected Astra at the required effort.
+Resolve the latest available version of each family at launch. Give every reviewer at least high effort. Match higher caller effort where supported. Run Claude models in Claude Code. Launch Sol in Codex. For Astra's pane, prefer `opencode mini -m <provider/model>#<effort>`. Fall back to Codex if Mini cannot run the selected Astra at the required effort.
+
+Start every pane reviewer auto-approving, since nobody watches the panes and a prompt stalls the review: `claude --permission-mode auto`, `codex --approve-for-me`. Mini has no approval flag; its configured permissions already allow everything not denied.
 
 Use `/rex` in the caller's worktree. Run `rex split` with `-s "$REX_SESSION" -b "$REX_BLOCK" --split=right -c "$PWD" --focus=false --json`. Take the new pane's `.block_ids[0]` as the anchor for `--split=below`. Start one reviewer in each pane and the same-vendor sibling through native fan-out.
 
