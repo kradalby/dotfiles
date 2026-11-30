@@ -16,7 +16,11 @@ const cache = join(
   "models.json",
 );
 
-const positive = (n) => (Number.isSafeInteger(n) && n > 0 ? n : undefined);
+// The catalog says nothing about reasoning, so offer every level on every
+// model as `-m provider/model#level`; no variant sends no effort.
+const efforts = ["low", "medium", "high", "xhigh"];
+
+const positive =(n) => (Number.isSafeInteger(n) && n > 0 ? n : undefined);
 
 // Throws on an unusable page so it never replaces the cached one.
 function chatModels(page) {
@@ -73,6 +77,7 @@ export default {
           model.name = m.display_name || m.id;
           model.limit.context = positive(m.context_window_tokens) ?? model.limit.context;
           model.limit.output = positive(m.max_output_tokens) ?? model.limit.output;
+          model.variants = efforts.map((id) => ({ id, settings: { reasoningEffort: id } }));
         });
       }
     });
