@@ -48,6 +48,7 @@ _: {
       "the-unarchiver"
       "obsidian" # knowledge base
       "zed@preview" # preview build of Zed editor
+      "visual-studio-code" # slow editor with PR review
       "maccy" # clipboard manager
       "finicky" # rules-based browser chooser
 
