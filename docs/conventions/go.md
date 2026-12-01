@@ -23,6 +23,7 @@ nixpkgs lags Go releases, so each project pins its own Go, like tailscale. Plumb
 
 - Input `go`: go.dev's source tarball. tack: `url = "https://go.dev/dl/go{version}.src.tar.gz"`, `type = "fixed"`, `unpack = "tarball"`, `tag = "go{version}"`, `tags_from = "gh:golang/go"`.
 - Exactly `go`: dotfiles' `[all_follow] go` swaps in its pin, so the fleet compiles Go once.
+- Placeholders (see nix.md) in every repo another flake imports, so a plain flake can `inputs.<repo>.inputs.go.follows`; tack consumers override via `tackOverrides`. Repos nothing imports (dotfiles, sfiber) skip them.
 - `common.goSource = inputs.go`. kranix builds Go with nixpkgs' recipe for that major and uses it for build, test, lint and format.
 - devShell: `kn.goDevTools common` (go, gopls, golangci-lint, gofumpt, … on that Go).
 - Never `pkgs.go`/`go_latest`/`go_1_NN` directly.

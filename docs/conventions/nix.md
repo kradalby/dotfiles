@@ -5,27 +5,35 @@
 App and library repos route all checks through [`kradalby/kranix`](https://github.com/kradalby/kranix). Extend it; don't hand-roll checks. CI just calls the resulting `checks.*`. The dotfiles monorepo is the exception: its checks (monitoring, secrets-sync, per-package Go builds, formatting) are bespoke `checks.*` outputs in-flake — same CI contract; it takes only kranix' Go toolchain.
 
 ```nix
-inputs.kranix.url = "github:kradalby/kranix";
-inputs.kranix.inputs.nixpkgs.follows = "nixpkgs";   # share cache
-# ...
+# Pins live in .tack/pins.toml (`recomposable = true`); flake.nix only declares
+# placeholders so plain flakes can `follows` them (manic-systems/tack#260).
+inputs = {
+  empty = { url = "file+https://raw.githubusercontent.com/NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356/nixos/tests/empty-file"; flake = false; };   # an empty file; garnix rejects file:///dev/null
+  nixpkgs.follows = "empty";
+  go.follows = "empty";
+  flake-utils.follows = "empty";
+};
+outputs = { self, ... }@args:
 let
-  kn = kranix.lib;
-  common = {
+  inputs = (import ./.tack) { overrides = args.tackOverrides or { }; flakeInputs = args; };
+  kn = inputs.kranix.lib;
+  callApp = pkgs: kn.callGoApp pkgs inputs.go ./package.nix { };   # see go.md
+  common = pkgs: {
     inherit pkgs;
     root = ./.;
     pname = "myapp";
-    version = "0.1.0";
     vendorHash = "sha256-…";
-    goSource = inputs.go;                                  # pinned Go, see go.md
+    goSource = inputs.go;
+    package = callApp pkgs;
   };
 in {
-  packages.default = kn.goBuild common;
-  formatter        = kn.formatter common;
+  packages.default = callApp pkgs;
+  formatter        = kn.formatter (common pkgs);
   checks = {
-    build         = kn.goBuild common;
-    gotest        = kn.goTest common;
-    golangci-lint = kn.goLint common;
-    formatting    = kn.goFormat common;                    # gofumpt + goimports + nixpkgs-fmt
+    build         = callApp pkgs;
+    gotest        = kn.goTest (common pkgs);
+    golangci-lint = kn.goLint (common pkgs);
+    formatting    = kn.goFormat (common pkgs);                # gofumpt + goimports + nixfmt
   };
 }
 ```
@@ -35,7 +43,8 @@ in {
 
 ## Structure
 
-- `flake-utils.lib.eachDefaultSystem`; dependent inputs always `follows = "nixpkgs"`.
+- Explicit systems list (`x86_64-linux aarch64-linux aarch64-darwin`; nixpkgs dropped x86_64-darwin); dedup nested inputs with tack `[all_follow]`, not per-input `follows`.
+- **Placeholders** ([tack#260](https://github.com/manic-systems/tack/pull/260)): every repo another flake imports declares `empty` (the https empty file above; garnix rejects `file:///dev/null`), one `<pin>.follows = "empty"` per pin a consumer may swap (`nixpkgs`, `go`, `flake-utils`), and passes `flakeInputs = args`. Without them a plain flake cannot override a tack pin. Repos nothing imports (dotfiles, sfiber) keep `flake.nix` free of inputs.
 - Name the numtide input `flake-utils` — always, every repo. Match upstream's name so overrides line up; never alias it to `utils`.
 - Override a dep by its **real** input name: `inputs.foo.inputs.flake-utils.follows = "…"`. A wrong name silently warns `override for a non-existent input` and the dedup never happens. (headscale, homewizard-p1-exporter)
 - Expose `overlays.default`, and for services `nixosModules.default`.
