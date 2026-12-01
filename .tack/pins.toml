@@ -90,9 +90,9 @@ url = "gh:cpick/nix-rosetta-builder"
 [inputs.system.kranix]
 url = "kra:kranix"
 
+# main until a release ships placeholder inputs (manic-systems/tack#260).
 [inputs.system.tack]
 url = "gh:manic-systems/tack"
-tag = "v{version}"
 
 [inputs.stable.home-manager]
 url = "gh:nix-community/home-manager/release-26.05"
