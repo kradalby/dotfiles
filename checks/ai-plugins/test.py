@@ -124,6 +124,55 @@ old_frontend = cast(
     Installation,
     json.loads(run(codex, "plugin", "add", "frontend-design@claude-code-plugins", "--json")),
 )
+# Retired plugins stay installed after the catalog drops them unless the
+# installer removes them by name.
+retired = root / "retired"
+for name in ["github", "playwright"]:
+    plugin_root = retired / "plugins" / name
+    (plugin_root / "skills/probe").mkdir(parents=True)
+    (plugin_root / ".codex-plugin").mkdir()
+    (plugin_root / ".codex-plugin/plugin.json").write_text(
+        json.dumps(
+            {
+                "name": name,
+                "version": "1.0.0",
+                "description": name,
+                "skills": "./skills/",
+                "interface": {"displayName": name},
+            }
+        )
+    )
+    (plugin_root / "skills/probe/SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: {name}\n---\n"
+    )
+(retired / ".agents/plugins").mkdir(parents=True)
+(retired / ".agents/plugins/marketplace.json").write_text(
+    json.dumps(
+        {
+            "name": "claude-plugins-official",
+            "plugins": [
+                {
+                    "name": name,
+                    "source": {"source": "local", "path": f"./plugins/{name}"},
+                    "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"},
+                    "category": "Productivity",
+                }
+                for name in ["github", "playwright"]
+            ],
+        }
+    )
+)
+run(codex, "plugin", "marketplace", "add", retired)
+retired_paths = [
+    Path(
+        cast(
+            Installation,
+            json.loads(run(codex, "plugin", "add", f"{name}@claude-plugins-official", "--json")),
+        )["installedPath"]
+    )
+    for name in ["github", "playwright"]
+]
+assert all(path.is_dir() for path in retired_paths)
 expected_ids: list[str] = []
 for marketplace, source in sources["codex"].items():
     run(installer, source["root"])
@@ -155,10 +204,15 @@ for marketplace, source in sources["codex"].items():
         f"{name}@{marketplace}" for name in source["names"]
     }
     assert all(item["enabled"] for item in installed)
-assert len(expected_ids) == 8
+assert len(expected_ids) == 6
 assert not Path(old_frontend["installedPath"]).exists()
 # Fresh homes and repeated activation must handle an absent duplicate too.
 run(installer, sources["codex"]["claude-plugins-official"]["root"])
+assert not any(path.exists() for path in retired_paths)
+retired_config = cast(Config, tomllib.loads(config_path.read_text()))["plugins"]
+assert not {"github@claude-plugins-official", "playwright@claude-plugins-official"} & set(
+    retired_config
+)
 
 # A source revision can change without an upstream plugin-version bump.
 for revision in ["first", "second"]:

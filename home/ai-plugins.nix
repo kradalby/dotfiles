@@ -44,8 +44,6 @@ let
   codexSources = {
     claude-plugins-official = {
       frontend-design = "${official}/plugins/frontend-design";
-      github = "${official}/external_plugins/github";
-      playwright = "${official}/external_plugins/playwright";
       superpowers = superpowers;
     };
     ponytail.ponytail = ponytail;
@@ -78,8 +76,6 @@ in
     "${inputs.claude-plugins-official}/plugins/code-simplifier"
     "${inputs.claude-plugins-official}/plugins/frontend-design"
     "${inputs.claude-plugins-official}/plugins/code-review"
-    "${inputs.claude-plugins-official}/external_plugins/github"
-    "${inputs.claude-plugins-official}/external_plugins/playwright"
     superpowers
     ponytail
     # shortcut: Cavecrew model rewrites need writable agents; package overrides if used.
