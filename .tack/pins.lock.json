@@ -15,10 +15,12 @@
     "fish-abbr-tips": "github:gazorby/fish-abbreviation-tips",
     "fish-nix-env": "github:lilyball/nix-env.fish",
     "flake-utils": "github:numtide/flake-utils",
+    "freshrss-mcp": "github:ni-c/freshrss-mcp",
     "garnix-ci": "github:kradalby/garnix/integration",
     "garnixlogs": "github:kradalby/garnixlogs",
     "ghdl": "github:kradalby/ghdl",
     "github-coauthors.nvim": "github:cwebster2/github-coauthors.nvim",
+    "github-mcp-server": "github:github/github-mcp-server",
     "go": "https://go.dev/dl/go{version}.src.tar.gz",
     "golink": "github:tailscale/golink",
     "golinkdiff": "github:kradalby/golinkdiff/main",
@@ -37,6 +39,9 @@
     "kranix": "github:kradalby/kranix",
     "krapage": "github:kradalby/kra",
     "mcp-picnic": "github:ivo-toby/mcp-picnic",
+    "mcp-remote": "github:geelen/mcp-remote",
+    "mcp-uptime-kuma": "github:DavidFuchs/mcp-uptime-kuma",
+    "mcphub": "github:samanhappy/mcphub",
     "mqtt-exporter": "github:kpetremann/mqtt-exporter",
     "munin": "github:kradalby/munin",
     "nefit-homekit": "github:kradalby/nefit-homekit",
@@ -56,6 +61,7 @@
     "stirling-pdf": "github:Stirling-Tools/Stirling-PDF",
     "tack": "github:manic-systems/tack",
     "tailscale": "github:tailscale/tailscale/kradalby/nixos-module",
+    "tailscale-mcp": "github:tailscale-mcp/tailscale-mcp",
     "tailscale-tools": "github:tailscale/tailscale",
     "tasmota-exporter": "github:kradalby/tasmota-exporter",
     "tasmota-homekit": "github:kradalby/tasmota-homekit",
@@ -63,6 +69,7 @@
     "ts1p": "github:kradalby/ts1p/main",
     "tsidp": "github:tailscale/tsidp",
     "tsnixcache": "github:kradalby/tsnixcache/main",
+    "unifi-mcp": "github:yo61/unifi-mcp",
     "vim-plist": "github:darfink/vim-plist",
     "z2m-homekit": "github:kradalby/z2m-homekit"
   },
@@ -263,6 +270,21 @@
     "lastModified": 1794427683,
     "public": true
   },
+  "freshrss-mcp": {
+    "type": "github",
+    "owner": "ni-c",
+    "repo": "freshrss-mcp",
+    "rev": "3f041233332326be55154a8991e55887533200fa",
+    "narHash": "sha256-m6AmRJKhMLHUIQ7waHsKpS6QjDk83XTCl4ovlTbIGy4=",
+    "lastModified": 1788785678,
+    "archive": {
+      "hash": "sha256-AV5KNqnugugU/vQ9IKpZF6xMn7AzlTQcnibiIb42QO4=",
+      "outHash": "sha256-9BGivmUNEeETIGxA0tPljbBBdY84nmD4Boe0EzM4BMk="
+    },
+    "public": true,
+    "tag": "v0.3.2",
+    "version": "0.3.2"
+  },
   "garnix-ci": {
     "type": "github",
     "owner": "kradalby",
@@ -302,6 +324,21 @@
       "outHash": "sha256-gVpfFeljwm2F8ZU1BQTjSuXamiGUH06oNi+DCnUr49c="
     },
     "public": true
+  },
+  "github-mcp-server": {
+    "type": "github",
+    "owner": "github",
+    "repo": "github-mcp-server",
+    "rev": "c6b62954c062b3ad779f4e208716e09cb4a723e0",
+    "narHash": "sha256-/AR6edAJT1WrHEoYvBgh9rQz1EhWMn1acbFcZPEwom4=",
+    "lastModified": 1795533443,
+    "archive": {
+      "hash": "sha256-KZ8O3M4SowBcS2nlZQQRSCJxVFKmWSOVBXB189TTNzU=",
+      "outHash": "sha256-2BfEvorCwSQLcon9EqeubblVM+Z+aXDsrzZ+xd+Y6u4="
+    },
+    "public": true,
+    "tag": "v2.3.0",
+    "version": "2.3.0"
   },
   "go": {
     "type": "fixed",
@@ -471,6 +508,51 @@
     "public": true,
     "tag": "v1.16.3",
     "version": "1.16.3"
+  },
+  "mcp-remote": {
+    "type": "github",
+    "owner": "geelen",
+    "repo": "mcp-remote",
+    "rev": "edf15ef30b86492b598a437ed9967abb3ca58e80",
+    "narHash": "sha256-dcJzBgwo1EUTPcrCPgyAdZLjGTkO97l3AgfZzDahxl8=",
+    "lastModified": 1795852125,
+    "archive": {
+      "hash": "sha256-b5Z5W6tNjzq6X3XmhX2z4f6ERs7CoDZ1A+5nzR66AAM=",
+      "outHash": "sha256-YK6Vv1uvqLR1C1x5KxPlaYEDVvkujJIRTTkTrFQRo40="
+    },
+    "public": true,
+    "tag": "v0.17.2",
+    "version": "0.17.2"
+  },
+  "mcp-uptime-kuma": {
+    "type": "github",
+    "owner": "DavidFuchs",
+    "repo": "mcp-uptime-kuma",
+    "rev": "3992c23dcb180241c27f12212040c4751cd44295",
+    "narHash": "sha256-yp4McTWMifjP3sYsT/XeOnzSZarovVYNnZmEVekDZ2o=",
+    "lastModified": 1795063980,
+    "archive": {
+      "hash": "sha256-DOmBWykrvdsuTwYYDiCrgiUNSkG/N4hxGa7dweLL9c4=",
+      "outHash": "sha256-FUVgsUTP9pbwAENv5Ju0hjBuDPGnpArgI7oSdBrU7CQ="
+    },
+    "public": true,
+    "tag": "v0.17.1",
+    "version": "0.17.1"
+  },
+  "mcphub": {
+    "type": "github",
+    "owner": "samanhappy",
+    "repo": "mcphub",
+    "rev": "a9beeef67523d0aa42138f3283d126cd9085c4dc",
+    "narHash": "sha256-WfhDRydXJWA3N5JuJnBxxeKkxoUVnXPGRc8/FISJesw=",
+    "lastModified": 1796032332,
+    "archive": {
+      "hash": "sha256-F/T+mis42BpETisd7XlqAK7aN6l4cSI7quJmfyxEy+s=",
+      "outHash": "sha256-z0LSEnKgnvpYIDS3JBzTpdd5FaVkwU4OOHqPjLjmcT4="
+    },
+    "public": true,
+    "tag": "v1.3.3",
+    "version": "1.3.3"
   },
   "mqtt-exporter": {
     "type": "github",
@@ -670,6 +752,21 @@
     "lastModified": 1793373411,
     "public": true
   },
+  "tailscale-mcp": {
+    "type": "github",
+    "owner": "tailscale-mcp",
+    "repo": "tailscale-mcp",
+    "rev": "32eb6ccfae5fa59871531bbc930a9766631a53cf",
+    "narHash": "sha256-0jb+//phXCAYNUzAVcYEEjmrAs7I38iL0CBsyfbwpiE=",
+    "lastModified": 1793005194,
+    "archive": {
+      "hash": "sha256-taI9eENOTYjIojQF2WpnnygAJP5xRf1S29QMDJqnais=",
+      "outHash": "sha256-W1Jh1MWVvDOoG+iBFzXSuO/vH/mnTYNoEo+zlrBAUFA="
+    },
+    "public": true,
+    "tag": "v2.0.5",
+    "version": "2.0.5"
+  },
   "tailscale-tools": {
     "type": "github",
     "owner": "tailscale",
@@ -738,6 +835,21 @@
     "narHash": "sha256-JBSKRXYj9cWKtrubTgxlsf7dOp+Py3BdrloS/6sBrwk=",
     "lastModified": 1794086757,
     "public": true
+  },
+  "unifi-mcp": {
+    "type": "github",
+    "owner": "yo61",
+    "repo": "unifi-mcp",
+    "rev": "a98b3cb6ea4d2d6a0d78e6e9fb0094b16a5a16ec",
+    "narHash": "sha256-I9DhxrFE4ee2pqW/TrTgDo8OvQ31ayTMX0LgdUlWMHs=",
+    "lastModified": 1794584973,
+    "archive": {
+      "hash": "sha256-Tb017XQtTbHS+kHUGDYPiqxgvx7YnMhh6VS0MpSf9IU=",
+      "outHash": "sha256-Gswj/WpV8s4GMA1PLp+afg0XZ+EOHwXWGEGJ2jyo9GM="
+    },
+    "public": true,
+    "tag": "v0.2.16",
+    "version": "0.2.16"
   },
   "vim-plist": {
     "type": "github",
