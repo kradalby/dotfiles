@@ -145,6 +145,7 @@ in
     my.atuin.enable = true; # personal account (shared with krair)
 
     my.packages.ai.codex = true;
+    my.mcp.hub = true;
     my.cooklang.recipes = "/home/kradalby/cooklang";
     # This is the box the fleet is deployed from, so it is the one that wants
     # standing role agents. Each is briefed from that repo's own

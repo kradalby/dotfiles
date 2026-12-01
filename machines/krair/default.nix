@@ -19,6 +19,7 @@
     my.atuin.enable = true; # personal account (shared with dev.ldn)
 
     my.packages.ai.codex = true;
+    my.mcp.hub = true;
     my.cooklang.recipes = "/Users/kradalby/cooklang";
 
     home.packages = with pkgs; [

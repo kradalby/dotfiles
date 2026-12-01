@@ -5,7 +5,7 @@
   ...
 }:
 let
-  ai = import ./ai.nix { inherit config lib; };
+  ai = import ./ai.nix { inherit lib; };
   agentsBase = builtins.readFile ../rc/AGENTS.md;
   agentsExtra = config.my.agents.extraInstructions;
   agentsContent = agentsBase + lib.optionalString (agentsExtra != "") ("\n" + agentsExtra);

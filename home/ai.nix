@@ -6,59 +6,8 @@
 # JSON via builtins.toJSON and writes them into home.file entries;
 # machine configs can lib.mkForce those entries to substitute their
 # own merged version.
+{ lib, ... }:
 {
-  config,
-  lib,
-}:
-let
-  # Served by home.ldn (machines/home.ldn/picnic-mcp.nix). http: the VIP does
-  # not terminate TLS.
-  picnicMcp = "http://picnic-mcp.dalby.ts.net/mcp";
-  grafanaMcp = "http://grafana-mcp.dalby.ts.net/mcp";
-  # Both live on the personal tailnet, which work hosts must not reach.
-  personal = !config.my.mcp.work;
-  superlogicalMcp = "https://www.superlogical.com/rex/community-mcp";
-  # Codex keeps existing registrations; the profile path survives package upgrades.
-  nixosMcp = "${config.home.profileDirectory}/bin/mcp-nixos";
-  # Wrapper from home/cooklang.nix, which bakes in the recipe root.
-  cookMcp = "${config.home.profileDirectory}/bin/cook-mcp";
-  cook = config.my.cooklang.recipes != null;
-in
-{
-  # Claude Code ignores mcpServers in settings.json; it reads user-scope
-  # servers from ~/.claude.json, which home/mcp.nix merges these into.
-  claudeMcpServers =
-    lib.optionalAttrs personal {
-      picnic = {
-        type = "http";
-        url = picnicMcp;
-      };
-      grafana = {
-        type = "http";
-        url = grafanaMcp;
-      };
-    }
-    // lib.optionalAttrs config.my.packages.ai.enable {
-      nixos = {
-        type = "stdio";
-        command = nixosMcp;
-        args = [ ];
-      };
-    }
-    // lib.optionalAttrs cook {
-      cook = {
-        type = "stdio";
-        command = cookMcp;
-        args = [ ];
-      };
-    }
-    // {
-      superlogical = {
-        type = "http";
-        url = superlogicalMcp;
-      };
-    };
-
   claude = {
     permissions = {
       allow = [ ];
@@ -208,34 +157,6 @@ in
         );
       };
 
-    mcp =
-      # No picnic: opencode serve opens one MCP session per directory and
-      # retries 429s, which drains picnic-mcp's single shared rate limit.
-      lib.optionalAttrs personal {
-        grafana = {
-          type = "remote";
-          url = grafanaMcp;
-        };
-      }
-      // lib.optionalAttrs config.my.packages.ai.enable {
-        nixos = {
-          type = "local";
-          command = [ nixosMcp ];
-        };
-      }
-      // lib.optionalAttrs cook {
-        cook = {
-          type = "local";
-          command = [ cookMcp ];
-        };
-      }
-      // {
-        superlogical = {
-          type = "remote";
-          url = superlogicalMcp;
-        };
-      };
-
     permission = {
       # Allow reading from common project/build directories.
       external_directory = {
@@ -274,20 +195,6 @@ in
     daybreak = true;
     features.hooks = true;
     shell_environment_policy.set.BASH_ENV = "$HOME/.codex/hooks/session-env.sh";
-    mcp_servers =
-      lib.optionalAttrs personal {
-        picnic.url = picnicMcp;
-        grafana.url = grafanaMcp;
-      }
-      // lib.optionalAttrs config.my.packages.ai.enable {
-        nixos.command = nixosMcp;
-      }
-      // lib.optionalAttrs cook {
-        cook.command = cookMcp;
-      }
-      // {
-        superlogical.url = superlogicalMcp;
-      };
   };
 
   # ~/.codex/hooks.json — the single hook layer. Other tools may merge their
