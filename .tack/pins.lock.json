@@ -656,12 +656,10 @@
     "type": "github",
     "owner": "manic-systems",
     "repo": "tack",
-    "rev": "393ed432b3321a44a87e8a588552b51d5dad8f6e",
-    "narHash": "sha256-CUECELH3ty3Imlmbt88IC+ZkUxHPyd3FHuN9WWG4P+c=",
-    "lastModified": 1795730888,
-    "public": true,
-    "tag": "v2.0.0",
-    "version": "2.0.0"
+    "rev": "cf30607239a0d731da1dae82926d39bc5d210c60",
+    "narHash": "sha256-X7VJW0G+I2L3glAcbgDkzPgXSOMZ2KXo1Rdnm/w3ETk=",
+    "lastModified": 1796066984,
+    "public": true
   },
   "tailscale": {
     "type": "github",
