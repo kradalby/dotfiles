@@ -35,6 +35,65 @@ tests:
             exp_annotations:
               summary: "Sustained SD card writes on rpisc"
               description: "Writes exceeded 1 MiB per 15 minutes for two hours. Check active writers with sudo iotop -oPa."
+  - name: MCPHub alerts only on upstreams that stay unconnected, whatever the status
+    interval: 1m
+    input_series:
+      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="connected",type="streamable-http"}'
+        values: "6x60"
+      # A blip that recovers.
+      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="disconnected",type="streamable-http"}'
+        values: "1x5 stale"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: MCPHubUpstreamNotConnected
+        exp_alerts: []
+  - name: MCPHub with no upstream servers alerts after a grace period
+    interval: 1m
+    input_series:
+      - series: 'up{job="mcphub",instance="localhost:63472"}'
+        values: "1x60"
+      - series: 'up{job="other",instance="localhost:1"}'
+        values: "1x60"
+      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="connected",type="streamable-http"}'
+        values: "3x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: MCPHubNoUpstreams
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: MCPHubNoUpstreams
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: MCPHubNoUpstreams
+        exp_alerts:
+          - exp_labels:
+              job: mcphub
+              instance: localhost:63472
+              severity: warning
+            exp_annotations:
+              summary: "MCPHub reports no upstream servers"
+              description: "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on core-oracldn."
+  - name: MCPHub keeps alerting while a dead upstream alternates states
+    interval: 1m
+    input_series:
+      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="connecting",type="streamable-http"}'
+        values: "1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale"
+      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="disconnected",type="streamable-http"}'
+        values: "stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MCPHubUpstreamNotConnected
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: MCPHubUpstreamNotConnected
+        exp_alerts:
+          - exp_labels:
+              job: mcphub
+              instance: localhost:63472
+              severity: warning
+            exp_annotations:
+              summary: "1 MCPHub upstream(s) not connected"
+              description: "Upstreams are unavailable through the hub at https://mcp.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn."
   - interval: 1m
     input_series:
       - series: 'probe_success{job="inference-probes", instance="http://llm-rpi5.dalby.ts.net/api/version", target="rpi5-ldn"}'

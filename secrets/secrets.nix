@@ -74,6 +74,11 @@ with builtins;
   "grafana-admin.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-secret-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-mcp-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-uptime-kuma.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-freshrss.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-tailscale.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-unifi.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "umami-app-secret.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   "alertmanager-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
