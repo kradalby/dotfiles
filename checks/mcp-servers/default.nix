@@ -1,113 +1,67 @@
 { pkgs }:
 let
   home = "/tmp/mcp-servers-test";
-  disabledAi = import ../../home/ai.nix {
-    lib = pkgs.lib;
-    config.my.packages.ai.enable = false;
-    config.my.mcp.work = false;
-    config.my.cooklang.recipes = null;
-  };
-  workAi = import ../../home/ai.nix {
-    lib = pkgs.lib;
-    config.my.packages.ai.enable = false;
-    config.my.mcp.work = true;
-    config.my.cooklang.recipes = null;
-  };
-  cookAi = import ../../home/ai.nix {
-    lib = pkgs.lib;
-    config.home.profileDirectory = "${home}/.nix-profile";
-    config.my.packages.ai.enable = false;
-    config.my.mcp.work = false;
-    config.my.cooklang.recipes = "/recipes";
-  };
-  # Exercise Desktop registration on the Linux CI builder too.
-  registration =
-    isDarwin:
-    import ../../home/mcp.nix {
-      pkgs = pkgs // {
-        stdenv.hostPlatform = {
-          inherit isDarwin;
-          isLinux = !isDarwin;
+  hub = import ../../metadata/mcp.nix;
+  # Records `codex mcp` calls instead of editing a real config.toml.
+  codex = pkgs.writeShellScriptBin "codex" ''echo "$*" >>${home}/codex.log'';
+  activation =
+    extraServers:
+    pkgs.writeShellScript "mcp" ''
+      set -euo pipefail
+      run() { "$@"; }
+      ${(import ../../home/mcp.nix {
+        pkgs = pkgs // {
+          master.codex = codex;
+          stdenv.hostPlatform = {
+            isDarwin = true;
+            isLinux = false;
+          };
         };
-      };
-      lib = pkgs.lib // {
-        hm.dag.entryAfter = _: data: { inherit data; };
-      };
-      config = {
-        home.homeDirectory = home;
-        home.profileDirectory = "${home}/.nix-profile";
-        my.packages.ai.enable = true;
-        my.packages.ai.codex = false;
-        my.mcp.work = false;
-        my.cooklang.recipes = "/recipes";
-        my.mutableJson.pi-mcp.value.mcpServers.superlogical = disabledAi.claudeMcpServers.superlogical;
-        my.claudeMcpServers = { };
-      };
-    };
+        lib = pkgs.lib // {
+          hm.dag.entryAfter = _: data: { inherit data; };
+        };
+        config = {
+          home.homeDirectory = home;
+          xdg.stateHome = "${home}/.local/state";
+          my.mcp = {
+            hub = true;
+            work = false;
+            inherit extraServers;
+          };
+        };
+      }).config.home.activation.mcpServers.data
+      }
+    '';
+  first = activation { foo.url = "http://foo.invalid/mcp"; };
+  renamed = activation { bar.url = "http://bar.invalid/mcp"; };
+  groups = map (g: "hub-${g}") (builtins.attrNames hub.groups);
+  want =
+    extra: builtins.toJSON (builtins.sort builtins.lessThan (groups ++ [ "playwright" ] ++ extra));
+  desktop = "${home}/Library/Application Support/Claude/claude_desktop_config.json";
 in
-assert !(disabledAi.claudeMcpServers ? nixos);
-assert !(disabledAi.opencode.mcp ? nixos);
-assert !(disabledAi.codex.mcp_servers ? nixos);
-assert !(disabledAi.claudeMcpServers ? cook);
-assert !(disabledAi.opencode.mcp ? cook);
-assert !(disabledAi.codex.mcp_servers ? cook);
-assert cookAi.claudeMcpServers.cook.command == "${home}/.nix-profile/bin/cook-mcp";
-assert cookAi.opencode.mcp.cook.command == [ "${home}/.nix-profile/bin/cook-mcp" ];
-assert cookAi.codex.mcp_servers.cook.command == "${home}/.nix-profile/bin/cook-mcp";
-assert
-  workAi.claudeMcpServers == {
-    superlogical = {
-      type = "http";
-      url = "https://www.superlogical.com/rex/community-mcp";
-    };
-  };
-assert
-  workAi.opencode.mcp == {
-    superlogical = {
-      type = "remote";
-      url = "https://www.superlogical.com/rex/community-mcp";
-    };
-  };
-assert
-  workAi.codex.mcp_servers == {
-    superlogical.url = "https://www.superlogical.com/rex/community-mcp";
-  };
-assert disabledAi.codex.mcp_servers.superlogical == workAi.codex.mcp_servers.superlogical;
-pkgs.runCommand "mcp-server-registration-tests" { nativeBuildInputs = [ pkgs.jq ]; } ''
-  mkdir -p ${home}/.config/opencode "${home}/Library/Application Support/Claude"
-  mkdir -p ${home}/.pi/agent
-  echo '{"mcpServers":{"existing":{"command":"keep"}},"other":42}' >${home}/.pi/agent/mcp.json
-  echo '{"mcpServers":{"existing":{"command":"keep"}},"other":42}' >${home}/.claude.json
-  echo '{"mcp":{"existing":{"command":"keep"}},"other":42}' >${home}/.config/opencode/opencode.json
-  run() { "$@"; }
-  ${(registration false).config.home.activation.mcpServers.data}
-  ${(registration true).config.home.activation.mcpServers.data}
-  ${(registration true).config.home.activation.mcpServers.data}
+pkgs.runCommand "mcp-servers-test" { nativeBuildInputs = [ pkgs.jq ]; } ''
+  mkdir -p ${home}/.config/opencode ${home}/.codex "$(dirname "${desktop}")"
+  echo '{"other":1,"mcpServers":{"mine":{"command":"keep"},"picnic":{"url":"x"}}}' >${home}/.claude.json
+  echo '{"other":1,"mcp":{"grafana":{"type":"remote","url":"x"},"servers":{"mine":{"type":"local"}}}}' >${home}/.config/opencode/opencode.json
+  echo '{"mcpServers":{"superlogical":{"command":"npx"}}}' >"${desktop}"
 
-  jq -e '.other == 42 and .mcpServers.existing.command == "keep"' ${home}/.claude.json
-  jq -e '.other == 42 and .mcp.existing.command == "keep"' ${home}/.config/opencode/opencode.json
-  jq -e '.mcpServers.superlogical == {type:"http",url:"https://www.superlogical.com/rex/community-mcp"}' ${home}/.claude.json
-  jq -e '.mcp.superlogical == {type:"remote",url:"https://www.superlogical.com/rex/community-mcp"}' ${home}/.config/opencode/opencode.json
-  jq -e '.other == 42 and .mcpServers.existing.command == "keep" and .mcpServers.superlogical == {type:"http",url:"https://www.superlogical.com/rex/community-mcp"}' ${home}/.pi/agent/mcp.json
-  jq -e '.mcpServers.superlogical.args | index("https://www.superlogical.com/rex/community-mcp") != null' \
-    "${home}/Library/Application Support/Claude/claude_desktop_config.json"
-  jq -e --arg command "${home}/.nix-profile/bin/mcp-nixos" \
-    '.mcpServers.nixos.type == "stdio" and .mcpServers.nixos.command == $command' ${home}/.claude.json
-  jq -e --arg command "${home}/.nix-profile/bin/mcp-nixos" \
-    '.mcp.nixos.type == "local" and .mcp.nixos.command == [$command]' ${home}/.config/opencode/opencode.json
-  jq -e --arg command "${home}/.nix-profile/bin/mcp-nixos" \
-    '.mcpServers.nixos.command == $command and .mcpServers.nixos.args == []' \
-    "${home}/Library/Application Support/Claude/claude_desktop_config.json"
-  jq -e --arg command "${home}/.nix-profile/bin/cook-mcp" \
-    '.mcpServers.cook.type == "stdio" and .mcpServers.cook.command == $command' ${home}/.claude.json
-  for server in grafana picnic; do
-    jq -e --arg server "$server" --arg url "http://$server-mcp.dalby.ts.net/mcp" \
-      '.mcpServers[$server].url == $url' ${home}/.claude.json
-    jq -e --arg server "$server" --arg url "http://$server-mcp.dalby.ts.net/mcp" \
-      '.mcpServers[$server].args | index($url) != null' \
-      "${home}/Library/Application Support/Claude/claude_desktop_config.json"
-  done
-  jq -e '.mcp.grafana.url == "http://grafana-mcp.dalby.ts.net/mcp" and (.mcp | has("picnic") | not)' \
+  bash ${first}
+  jq -e '.other == 1 and (.mcpServers | keys) == (${want [ "foo" ]} + ["mine"] | sort)' ${home}/.claude.json
+  jq -e '.mcpServers["hub-dev"] == {type:"http",url:"${hub.url}/mcp/dev"}' ${home}/.claude.json
+  jq -e '.other == 1 and (.mcp | keys) == ["servers"] and (.mcp.servers | keys) == (${want [ "foo" ]} + ["mine"] | sort)' \
     ${home}/.config/opencode/opencode.json
+  jq -e '.mcpServers["hub-infra"].args[-1] == "${hub.url}/mcp/infra" and (.mcpServers | has("superlogical") | not)' "${desktop}"
+  grep -q '^mcp remove picnic' ${home}/codex.log
+  grep -q '^mcp add hub-dev --url ${hub.url}/mcp/dev' ${home}/codex.log
+
+  # Second run changes nothing, codex is not called again.
+  before=$(sha256sum ${home}/.claude.json ${home}/.config/opencode/opencode.json "${desktop}" ${home}/codex.log)
+  bash ${first}
+  test "$before" = "$(sha256sum ${home}/.claude.json ${home}/.config/opencode/opencode.json "${desktop}" ${home}/codex.log)"
+
+  # A renamed server leaves no stale entry behind.
+  bash ${renamed}
+  jq -e '(.mcpServers | keys) == (${want [ "bar" ]} + ["mine"] | sort)' ${home}/.claude.json
+  grep -q '^mcp remove foo' ${home}/codex.log
   touch $out
 ''

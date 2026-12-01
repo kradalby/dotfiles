@@ -6,12 +6,12 @@
   ...
 }:
 let
-  aiConfig = import ../../home/ai.nix { inherit config lib; };
+  aiConfig = import ../../home/ai.nix { inherit lib; };
 
   # Codex captures the dev environment at SessionStart.
   codexDevEnvHook = import ../../pkgs/scripts/codex-nix-dev-env-hook.nix { inherit pkgs; };
 
-  # Codex work config: route through the corp Aperture proxy + its MCP server.
+  # Codex work config: route through the corp Aperture proxy.
   # Codex only speaks the Responses API (the `chat` wire API was removed). The
   # proxy serves openrouter-backed models (glm/deepseek/qwen/…) over chat
   # completions ONLY, so codex cannot reach them — use opencode for those.
@@ -24,7 +24,6 @@ let
       base_url = "http://ai.corp.ts.net/v1";
       wire_api = "responses";
     };
-    mcp_servers.aperture.url = "http://ai.corp.ts.net/v1/mcp";
   };
 
   sessionPath = "${config.home.profileDirectory}/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin";
@@ -135,10 +134,7 @@ in
   programs.gh.settings.git_protocol = lib.mkForce "https";
 
   my.mcp.work = true;
-  my.claudeMcpServers.aperture = {
-    type = "http";
-    url = "http://ai.corp.ts.net/v1/mcp";
-  };
+  my.mcp.extraServers.aperture.url = "http://ai.corp.ts.net/v1/mcp";
 
   # mkForce swaps the shared opencode seed for the Aperture one below.
   my.mutableJson = lib.mkForce {
@@ -163,11 +159,6 @@ in
         # aperture-models.js adds the Aperture provider and its models.
         enabled_providers = [ "aperture-openai-compatible" ];
         model = "aperture-openai-compatible/${defaultModel}";
-        # home/mcp.nix merges the shared servers on every activation.
-        mcp.aperture = {
-          type = "remote";
-          url = "http://ai.corp.ts.net/v1/mcp";
-        };
       };
     };
     hermes = {
@@ -187,16 +178,18 @@ in
           api_key = "no-key-required";
           transport = "chat_completions";
         };
-        mcp_servers.aperture.url = "http://ai.corp.ts.net/v1/mcp";
-        mcp_servers.superlogical = {
-          inherit (aiConfig.claudeMcpServers.superlogical) url;
-          auth = "oauth";
+        mcp_servers = {
+          aperture.url = "http://ai.corp.ts.net/v1/mcp";
+          superlogical = {
+            url = "https://www.superlogical.com/rex/community-mcp";
+            auth = "oauth";
+          };
         };
       };
     };
     pi-mcp = {
       target = ".pi/agent/mcp.json";
-      value.mcpServers.superlogical = aiConfig.claudeMcpServers.superlogical;
+      value.mcpServers.superlogical.url = "https://www.superlogical.com/rex/community-mcp";
     };
     pi-settings = {
       target = ".pi/agent/settings.json";
@@ -207,16 +200,6 @@ in
       };
     };
   };
-
-  # Hermes owns its YAML config; update only the declared server after seeding.
-  home.activation.hermesMcp = lib.hm.dag.entryAfter [ "mutableJson" ] ''
-    run ${lib.getExe pkgs.yq-go} -i ${
-      lib.escapeShellArg (
-        ".mcp_servers.superlogical = "
-        + builtins.toJSON config.my.mutableJson.hermes.value.mcp_servers.superlogical
-      )
-    } ${lib.escapeShellArg "${config.home.homeDirectory}/.hermes/config.yaml"}
-  '';
 
   my.packages = {
     userland.enable = false;
