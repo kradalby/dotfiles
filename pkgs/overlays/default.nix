@@ -51,6 +51,20 @@ in
 
   mcp-picnic = prev.callPackage ./mcp-picnic.nix (pin "mcp-picnic");
 
+  mcphub = prev.callPackage ./mcphub.nix (pin "mcphub");
+
+  mcp-remote = prev.callPackage ./mcp-remote.nix (pin "mcp-remote");
+
+  github-mcp-server = callGo ./github-mcp-server.nix (pin "github-mcp-server");
+
+  mcp-uptime-kuma = prev.callPackage ./mcp-uptime-kuma.nix (pin "mcp-uptime-kuma");
+
+  freshrss-mcp = prev.callPackage ./freshrss-mcp.nix (pin "freshrss-mcp");
+
+  tailscale-mcp = prev.callPackage ./tailscale-mcp.nix (pin "tailscale-mcp");
+
+  unifi-mcp = prev.callPackage ./unifi-mcp.nix (pin "unifi-mcp");
+
   authkey = callGo ./authkey { };
 
   rnb = callGo ./rnb { };
