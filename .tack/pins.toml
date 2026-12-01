@@ -247,6 +247,35 @@ tag = "v{version}"
 url = "gh:ivo-toby/mcp-picnic"
 tag = "v{version}"
 
+[inputs.src.mcp-remote]
+url = "gh:geelen/mcp-remote"
+tag = "v{version}"
+
+[inputs.src.mcphub]
+url = "gh:samanhappy/mcphub"
+tag = "v{version}"
+
+[inputs.src.github-mcp-server]
+url = "gh:github/github-mcp-server"
+tag = "v{version}"
+
+[inputs.src.mcp-uptime-kuma]
+url = "gh:DavidFuchs/mcp-uptime-kuma"
+tag = "v{version}"
+
+[inputs.src.freshrss-mcp]
+url = "gh:ni-c/freshrss-mcp"
+tag = "v{version}"
+
+# Held at 2.0.x: 2.1 needs rustc 1.100, newer than nixpkgs ships.
+[inputs.src.tailscale-mcp]
+url = "gh:tailscale-mcp/tailscale-mcp"
+tag = "v2.0.{version}"
+
+[inputs.src.unifi-mcp]
+url = "gh:yo61/unifi-mcp"
+tag = "v{version}"
+
 [inputs.src.pm-cli]
 url = "gh:bscott/pm-cli"
 tag = "v{version}"
