@@ -17,8 +17,13 @@ fi
 codex plugin marketplace add "$source_root"
 
 # The same skill was previously installed from two Anthropic marketplaces.
+# Codex keeps a plugin installed after its marketplace stops listing it, so
+# retired ones are removed by name; removing an absent plugin succeeds.
+# TODO: drop the github/playwright removals once every host has activated this.
 if [ "$marketplace" = "claude-plugins-official" ]; then
   codex plugin remove frontend-design@claude-code-plugins
+  codex plugin remove github@claude-plugins-official
+  codex plugin remove playwright@claude-plugins-official
 fi
 
 # Always refresh: source revisions can change without a plugin-version bump.

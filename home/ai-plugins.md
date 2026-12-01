@@ -6,8 +6,8 @@ are maintained.
 
 | Client   | Managed components                                                                                         |
 | -------- | ---------------------------------------------------------------------------------------------------------- |
-| Claude   | All eleven plugins through Home Manager's native loader, including background instances                    |
-| Codex    | Ponytail, Superpowers, Caveman, frontend-design, UI/UX Pro Max, GitHub, and Playwright                     |
+| Claude   | All ten plugins through Home Manager's native loader, including background instances                       |
+| Codex    | Ponytail, Superpowers, Caveman, frontend-design, UI/UX Pro Max, and Floorplan                              |
 | OpenCode | Native Ponytail, Superpowers, and Caveman plugins; Caveman and design skills; Cavecrew agents and commands |
 
 Claude-only LSP, agent, and command packages are not installed as empty Codex
