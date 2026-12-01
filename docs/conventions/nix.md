@@ -45,6 +45,7 @@ in {
 
 - Explicit systems list (`x86_64-linux aarch64-linux aarch64-darwin`; nixpkgs dropped x86_64-darwin); dedup nested inputs with tack `[all_follow]`, not per-input `follows`.
 - **Placeholders** ([tack#260](https://github.com/manic-systems/tack/pull/260)): every repo another flake imports declares `empty` (the https empty file above; garnix rejects `file:///dev/null`), one `<pin>.follows = "empty"` per pin a consumer may swap (`nixpkgs`, `go`, `flake-utils`), and passes `flakeInputs = args`. Without them a plain flake cannot override a tack pin. Repos nothing imports (dotfiles, sfiber) keep `flake.nix` free of inputs.
+- `.gitattributes` marks generated files `linguist-generated` (`.tack/default.nix`, `.tack/pins.lock.json`, `flake.lock`, `go.sum`, `flakehashes.json`, JS lock files), so GitHub collapses them in PR diffs.
 - Name the numtide input `flake-utils` — always, every repo. Match upstream's name so overrides line up; never alias it to `utils`.
 - Override a dep by its **real** input name: `inputs.foo.inputs.flake-utils.follows = "…"`. A wrong name silently warns `override for a non-existent input` and the dedup never happens. (headscale, homewizard-p1-exporter)
 - Expose `overlays.default`, and for services `nixosModules.default`.
