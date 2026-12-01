@@ -14,7 +14,7 @@ buildNpmPackage (finalAttrs: {
   npmConfigHook = importNpmLock.npmConfigHook;
 
   # Upstream reads HTTP_HOST but never passes it to listen(), so the server
-  # binds every interface — on home.ldn that is the trusted LAN, unauthenticated.
+  # binds every interface.
   postPatch = ''
     substituteInPlace src/transports/streamable-http.ts \
       --replace-fail 'this.app.listen(this.port, () =>' 'this.app.listen(this.port, this.host, () =>'

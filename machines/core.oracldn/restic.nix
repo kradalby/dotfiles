@@ -24,6 +24,10 @@ let
     # second, independent copy in restic.
     "/var/lib/headscale"
     config.services.golink.dataDir
+    # Picnic login session; DynamicUser keeps the real dir under private/.
+    "/var/lib/private/picnic-mcp"
+    # MCPHub uploads and skills; its database rides the postgres dump.
+    "/var/lib/private/mcphub"
     config.services.postgresqlBackup.location
     config.services.grafana.dataDir
     # Built image sizes included on purpose: a restore needs no rebuild.
