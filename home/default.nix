@@ -185,6 +185,10 @@ in
       ''}";
     };
 
+    # Headless, xdg-open falls back to $BROWSER, so tools that only call
+    # xdg-open reach rex too.
+    packages = lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.xdg-utils ];
+
     language = {
       base = "en_US.UTF-8";
       ctype = "";
