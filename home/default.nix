@@ -173,8 +173,16 @@ in
     # rex open sends the URL to the Rex app that owns the calling pane, so
     # links land on whichever Mac I'm sitting at. Wrapped because some tools
     # run $BROWSER as one word. Linux only: a Mac opens its own links already.
-    // lib.optionalAttrs pkgs.stdenv.isLinux {
-      BROWSER = "${pkgs.writeShellScript "rex-browser" ''exec ${pkgs.rex-cli}/bin/rex open "$@"''}";
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      BROWSER = "${pkgs.writeShellScript "rex-browser" ''
+        # Outside a pane rex guesses a client, which can be the wrong Mac.
+        if [ -z "''${REX_BLOCK:-}" ]; then
+          # Logs can catch a one-time sign-in link, so print it only to a tty.
+          if [ -t 2 ]; then printf '%s\n' "$@" >&2; else echo "rex-browser: not in a Rex pane" >&2; fi
+          exit 1
+        fi
+        exec ${pkgs.rex-cli}/bin/rex --autostart=false open -- "$@"
+      ''}";
     };
 
     language = {
