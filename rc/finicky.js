@@ -55,6 +55,7 @@ export default {
       match: (_url, { opener }) =>
         /^com\.(anthropic|openai)\./.test(opener?.bundleId) ||
         [
+          "com.superlogical.rex",              // Rex, incl. links sent by `rex open` from remote panes
           "com.hnc.Discord",
           "net.whatsapp.WhatsApp",             // WhatsApp
           "org.whispersystems.signal-desktop",  // Signal
