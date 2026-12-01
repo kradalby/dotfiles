@@ -6,6 +6,8 @@ let
     # is the real state — backing up the symlink stored ~20 bytes.
     "/var/lib/private/tsidp"
     "/var/lib/cook-server"
+    # cook-mcp's cook.md login.
+    "/var/lib/cook-mcp"
     # Consistent daily dump of the atuin sqlite db (below). litestream handles
     # the live/PITR path to garage; this is the offsite snapshot copy — never
     # restic the live db directly (torn snapshot).
