@@ -717,9 +717,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsnixcache",
-    "rev": "7feda8703be90bb8d7defb9630c69b290e384c6d",
-    "narHash": "sha256-JBSKRXYj9cWKtrubTgxlsf7dOp+Py3BdrloS/6sBrwk=",
-    "lastModified": 1794086757,
+    "rev": "1b5aacb6160074d4c1f8c0c670edd5a5274c7517",
+    "narHash": "sha256-GqBlPeH7eIUDRV0BxDYn8YH8EhPpOt3xs+LZ3A4CFtw=",
+    "lastModified": 1796129218,
     "public": true
   },
   "vim-plist": {
