@@ -22,6 +22,8 @@
     ./slo.nix
     ./grafana.nix
     ./grafana-mcp.nix
+    ./mcphub.nix
+    ./picnic-mcp.nix
     ./postgres.nix
     ./stirling-pdf.nix
     ./freshrss.nix
