@@ -110,7 +110,8 @@ in
         '';
       };
 
-      # The host probe can check Google Reader without access to the passwordless UI.
+      # The host probe can check Google Reader without access to the
+      # passwordless UI; the MCP server gets the API, which takes the API password.
       services.nginx.virtualHosts."rss-health" = {
         listen = [
           {
@@ -119,10 +120,10 @@ in
           }
         ];
         locations."/".return = "404";
-        locations."= /api/greader.php/check/compatibility".extraConfig = ''
+        locations."/api/greader.php/".extraConfig = ''
           allow ${hostAddress};
           deny all;
-          proxy_pass http://unix:/run/rss-backend/http.sock:/api/greader.php/check/compatibility;
+          proxy_pass http://unix:/run/rss-backend/http.sock;
         '';
       };
     };

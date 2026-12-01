@@ -1,0 +1,24 @@
+# MCPHub on core.oracldn (machines/core.oracldn/mcphub.nix) serves each group at
+# <url>/mcp/<group>. The hub builds its groups from this list and personal
+# clients (home/mcp.nix) register one entry per default group, so a server added
+# to a group here reaches every personal client without client edits.
+{
+  url = "https://mcp.dalby.ts.net";
+
+  groups = {
+    dev = [
+      "nixos"
+      "context7"
+      "rex"
+    ];
+    research = [
+      "exa"
+      "context7"
+    ];
+    infra = [ "grafana" ];
+    personal = [
+      "picnic"
+      "cook"
+    ];
+  };
+}

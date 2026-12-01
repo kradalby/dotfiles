@@ -16,6 +16,7 @@ in
     wantedBy = [ "multi-user.target" ];
     after = [ "grafana.service" ];
     wants = [ "grafana.service" ];
+    restartTriggers = [ config.age.secrets.grafana-mcp-env.file ];
     environment.GRAFANA_URL = "http://127.0.0.1:${toString config.services.grafana.settings.server.http_port}";
     serviceConfig = {
       ExecStart = "${lib.getExe pkgs.mcp-grafana} -t streamable-http --address 127.0.0.1:${toString port} --endpoint-path /mcp --enabled-tools search,datasource,prometheus,dashboard,folder,annotations,navigation,alerting --disable-write --metrics";
@@ -30,7 +31,7 @@ in
 
   services.tailscale.services.grafana-mcp.endpoints = {
     "tcp:80" = "http://127.0.0.1:${toString port}";
-    # tcp:443 has no TLS termination — same VIP workaround as picnic-mcp.
+    # tcp:443 has no TLS termination — Tailscale VIP bug (tailscale/tailscale#19724, #18381); consumers use http.
     "tcp:443" = "http://127.0.0.1:${toString port}";
   };
 }

@@ -1,0 +1,180 @@
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
+let
+  meta = import ../../metadata/mcp.nix;
+  port = 63472;
+  proxyPort = 63481;
+
+  # Ours: admin-owned, so the SSRF guard lets them reach loopback and the
+  # tailnet and ''${VAR} in their headers expands from the hub's secrets.
+  own = url: {
+    inherit url;
+    owner = "admin";
+    # Turns a dead idle upstream disconnected, which the alert sees.
+    enableKeepAlive = true;
+  };
+  # Remote: owned by no user, so the hub expands none of its environment for
+  # them (persisted OAuth tokens included) and keeps redirect checks on.
+  remote = url: {
+    inherit url;
+    owner = "upstream";
+  };
+  local = port: own "http://127.0.0.1:${toString port}/mcp";
+
+  servers = {
+    grafana = local 63471;
+    # TODO: community MCP — check periodically for an official alternative
+    picnic = local 63470;
+    nixos = local 63473;
+    cook = own "https://cook-mcp.dalby.ts.net/mcp";
+    # OAuth (dynamic client registration), authorised once by the admin in the dashboard.
+    rex = remote "https://www.superlogical.com/rex/community-mcp";
+    context7 = remote "https://mcp.context7.com/mcp";
+    exa = remote "https://mcp.exa.ai/mcp";
+    umami = local config.services.umami.settings.PORT // {
+      headers.Authorization = "Bearer \${UMAMI_API_KEY}";
+    };
+    # github-mcp-server's http mode takes the token per request.
+    github = own "http://127.0.0.1:63475/" // {
+      headers.Authorization = "Bearer \${GITHUB_RO_TOKEN}";
+    };
+    github-write = own "http://127.0.0.1:63476/" // {
+      headers.Authorization = "Bearer \${GITHUB_RW_TOKEN}";
+    };
+    # TODO: community MCP — check periodically for an official alternative
+    uptime-kuma = local 63477;
+    # TODO: community MCP — check periodically for an official alternative
+    freshrss = local 63478;
+    # TODO: community MCP — check periodically for an official alternative
+    tailscale = local 63479;
+    # TODO: community MCP — check periodically for an official alternative
+    unifi = local 63480;
+    # TODO: NanoKVM (built-in MCP at http://<device>/api/mcp, Bearer key from its UI) once devices are known.
+    # TODO: Gradient (`gradient mcp`, read-only without --control) when it replaces garnix.
+  };
+
+  # Metadata groups are what clients load. github-write is hub-only, so a
+  # client opts in per session; the tailnet ACL, not a group, is the boundary.
+  groups = lib.zipAttrsWith (_: lib.concatLists) [
+    meta.groups
+    {
+      dev = [ "github" ];
+      infra = [
+        "umami"
+        "uptime-kuma"
+        "tailscale"
+        "unifi"
+      ];
+      personal = [ "freshrss" ];
+      github-write = [ "github-write" ];
+    }
+  ];
+
+  # Stdio children would inherit the hub's secrets, so every local upstream is
+  # its own loopback HTTP unit holding only its own secret.
+  unit = exec: env: secret: {
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    environment = env;
+    restartTriggers = lib.optional (secret != null) config.age.secrets.${secret}.file;
+    serviceConfig = {
+      ExecStart = exec;
+      DynamicUser = true;
+      Restart = "always";
+      RestartSec = "15s";
+    }
+    // lib.optionalAttrs (secret != null) { EnvironmentFile = config.age.secrets.${secret}.path; };
+  };
+  proxied =
+    port: pkg:
+    lib.escapeShellArgs [
+      (lib.getExe pkgs.mcp-proxy)
+      "--port=${toString port}"
+      "--pass-environment"
+      "--"
+      (lib.getExe pkg)
+    ];
+  github =
+    port: extra:
+    lib.escapeShellArgs (
+      [
+        (lib.getExe pkgs.github-mcp-server)
+        "http"
+        "--listen-host=127.0.0.1"
+        "--port=${toString port}"
+        "--toolsets=repos,issues,pull_requests,actions,context"
+      ]
+      ++ extra
+    );
+in
+{
+  # mcphub-env: JWT_SECRET, ADMIN_PASSWORD (first boot only) and the header
+  # tokens above; the others are each upstream's own environment.
+  age.secrets =
+    lib.genAttrs
+      [
+        "mcphub-env"
+        "mcphub-uptime-kuma"
+        "mcphub-freshrss"
+        "mcphub-tailscale"
+        "mcphub-unifi"
+      ]
+      (name: {
+        file = ../../secrets/${name}.age;
+      });
+
+  my.postgres.databases = [ "mcphub" ];
+
+  services.mcphub = {
+    enable = true;
+    inherit port proxyPort;
+    baseUrl = meta.url;
+    environmentFiles = [ config.age.secrets.mcphub-env.path ];
+    settings = {
+      mcpServers = lib.mapAttrs (_: s: { type = "streamable-http"; } // s) servers;
+      groups = lib.mapAttrsToList (name: servers: { inherit name servers; }) groups;
+    };
+  };
+
+  services.umami.settings.MCP_ENABLED = "1";
+  # Umami's vhost is public; its MCP is for the hub on loopback only.
+  services.nginx.virtualHosts."umami.kradalby.no".locations."/mcp".return = "404";
+
+  systemd.services = {
+    mcphub.restartTriggers = [ config.age.secrets.mcphub-env.file ];
+    mcp-nixos = unit (lib.getExe pkgs.unstable.mcp-nixos) {
+      MCP_NIXOS_TRANSPORT = "http";
+      MCP_NIXOS_HOST = "127.0.0.1";
+      MCP_NIXOS_PORT = "63473";
+      MCP_NIXOS_PATH = "/mcp";
+    } null;
+    mcp-github = unit (github 63475 [ "--read-only" ]) { } null;
+    mcp-github-write = unit (github 63476 [ ]) { } null;
+    mcp-uptime-kuma = unit "${lib.getExe pkgs.mcp-uptime-kuma} -t streamable-http" {
+      HOST = "127.0.0.1";
+      PORT = "63477";
+      UPTIME_KUMA_URL = "http://127.0.0.1:${toString config.services.uptime-kuma.settings.PORT}";
+      UPTIME_KUMA_READ_ONLY = "true";
+    } "mcphub-uptime-kuma";
+    mcp-freshrss = unit (proxied 63478 pkgs.freshrss-mcp) {
+      # The container's health vhost, which proxies the Google Reader API to this host only.
+      FRESHRSS_URL = "http://${config.containers.freshrss.localAddress}:63468";
+      FRESHRSS_READ_ONLY = "true";
+    } "mcphub-freshrss";
+    # --no-local: local diagnostics would describe core, not the caller.
+    mcp-tailscale =
+      unit "${lib.getExe pkgs.tailscale-mcp} --http 127.0.0.1:63479 --no-local" { }
+        "mcphub-tailscale";
+    mcp-unifi = lib.recursiveUpdate (unit (proxied 63480 pkgs.unifi-mcp) {
+      UNIFI_CACHE_DIR = "/var/cache/mcp-unifi";
+    } "mcphub-unifi") { serviceConfig.CacheDirectory = "mcp-unifi"; };
+  };
+
+  services.tailscale.services.mcp.endpoints."tcp:443" =
+    "tls-terminated-tcp://127.0.0.1:${toString proxyPort}";
+}

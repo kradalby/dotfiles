@@ -712,6 +712,7 @@ in
       # go runtime series — up{} liveness is the honest signal there.
       (scrapeJob "grafana" [ "localhost:3000" ])
       (scrapeJob "grafana-mcp" [ "localhost:63471" ])
+      (scrapeJob "mcphub" [ "localhost:${toString config.services.mcphub.port}" ])
       (scrapeJob "krapage" [ "krapage:80" ])
       (scrapeJob "hvor" [ "hvor:80" ])
       (scrapeJob "hugin" [ "hugin:80" ])
@@ -769,6 +770,9 @@ in
           targets = [
             "http://grafana.dalby.ts.net"
             "http://grafana-mcp.dalby.ts.net/healthz"
+            # Through the hub's filtering proxy; 503 while the database is unreachable.
+            "http://127.0.0.1:${toString config.services.mcphub.proxyPort}/readyz"
+            "http://localhost:63470/health"
             "http://pdf.dalby.ts.net"
             "http://go.dalby.ts.net"
             "http://localhost:63463/healthz"
@@ -781,6 +785,7 @@ in
           targets = [
             "https://idp.dalby.ts.net/.well-known/openid-configuration"
             "http://cook.dalby.ts.net"
+            "https://cook-mcp.dalby.ts.net/status"
           ];
         }
         {
@@ -795,7 +800,6 @@ in
           target = "home-ldn";
           targets = [
             "http://owntone.dalby.ts.net"
-            "http://picnic-mcp.dalby.ts.net/health"
           ];
         }
         {
@@ -1622,10 +1626,36 @@ in
           {
             name = "application";
             rules = aspargesCalendarRules ++ [
+              # Labels verified against MCPHub's metricsService/metricsController.
+              # oauth_required counts too: it waits on an admin in the dashboard.
+              # Summed over status and type, so an upstream moving between
+              # connecting and disconnected does not restart the timer.
+              {
+                alert = "MCPHubUpstreamNotConnected";
+                expr = ''sum without (status, type) (mcphub_servers_total{status!="connected"}) > 0'';
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $value }} MCPHub upstream(s) not connected";
+                  description = "Upstreams are unavailable through the hub at https://mcp.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn.";
+                };
+              }
               # Metric names verified against the pinned litestream 0.5.11
               # source (db.go, internal/internal.go). The replica_operation
               # counters cover the S3/garage path (expired creds, unreachable
               # endpoint); sync counters cover the local WAL sync.
+              # The hub resets the gauge every scrape, so an empty catalog would
+              # leave the alert above silent.
+              {
+                alert = "MCPHubNoUpstreams";
+                expr = ''up{job="mcphub"} == 1 unless on(job, instance) count by (job, instance) (mcphub_servers_total)'';
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "MCPHub reports no upstream servers";
+                  description = "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on core-oracldn.";
+                };
+              }
               {
                 alert = "LitestreamReplicaOpErrors";
                 expr = "increase(litestream_replica_operation_errors_total[15m]) > 0";

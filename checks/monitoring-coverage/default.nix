@@ -136,6 +136,8 @@ let
     "alertmanager" = "scraped locally on core-oracldn (localhost:9093), not by VIP name";
     "pushgateway" = "scraped locally on core-oracldn (localhost:9091), not by VIP name";
     "atuin" = "scraped by backing host dev-oracfurt:8889, not by VIP name";
+    "mcp" =
+      "probed on core-oracldn through the local proxy the VIP fronts; the monitoring tag has no grant to the VIP";
     "rss" = "Google Reader compatibility probed on the private container link; the VIP is owner-only";
     "proton-bridge" =
       "login probe writes proton_bridge_* to proton-ldn's textfile collector; no direct scrape (see monitoring.nix)";
