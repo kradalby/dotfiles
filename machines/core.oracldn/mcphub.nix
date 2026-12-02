@@ -28,7 +28,11 @@ let
   servers = {
     grafana = local 63471;
     # TODO: community MCP — check periodically for an official alternative
-    picnic = local 63470;
+    picnic = local 63470 // {
+      # It answers the newer protocol's probe with HTTP 500, not 4xx, so the
+      # hub never falls back on its own.
+      protocolNegotiation = "legacy";
+    };
     nixos = local 63473;
     cook = own "https://cook-mcp.dalby.ts.net/mcp";
     # OAuth (dynamic client registration), authorised once by the admin in the dashboard.
