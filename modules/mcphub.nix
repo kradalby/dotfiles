@@ -63,6 +63,8 @@ in
         USE_DB = "true";
         DB_URL = "postgresql://mcphub@localhost/mcphub?host=/run/postgresql";
         INSTALL_BASE_URL = cfg.baseUrl;
+        # The nginx front on loopback sets X-Forwarded-For; trust only it.
+        TRUST_PROXY = "loopback";
         ENABLE_METRICS = "true";
         NODE_ENV = "production";
       };
