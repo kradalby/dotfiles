@@ -84,15 +84,48 @@ ac_tabs() {
   done < <(rex --autostart=false ls --json 2>/dev/null | jq -r '.sessions[] | [.session_id, .label] | @tsv')
 }
 
-# find_tab echoes the ac_tabs row for a job's agent, wherever the tab has moved.
-find_tab() {
-  local meta
-  meta=$(tab_meta "$1" "$2" "$3")
-  ac_tabs | awk -F'\t' -v m="$meta" '$5 == m { print; exit }'
+# All entry points use the standing unit's placement, including ac-web spawns.
+standing_config() {
+  local file="${XDG_CONFIG_HOME:-$HOME/.config}/ac/standing.json"
+  if [[ -f "$file" ]]; then
+    jq -ce 'map(. + {meta: ("ac|" + .repo + "||" + .role + "|claude")})' "$file"
+  else
+    echo '[]'
+  fi
 }
 
-session_id() {
-  rex ls --json 2>/dev/null | jq -r --arg l "$1" '[.sessions[] | select(.label == $l)][0].session_id // empty'
+# Inspect every session before treating a job as missing. Tags follow moved
+# panes. A known window ID survives pane replacement and window renames.
+job_windows() {
+  local sessions="$1" fixed="$2" known="$3" sid ids
+  ids=$(jq -r '.sessions[].session_id' <<<"$sessions") || return 1
+  for sid in $ids; do
+    rex --autostart=false session inspect "$sid" --json || return 1
+  done | jq -sc --argjson fixed "$fixed" --slurpfile known "$known" '
+    [.[] as $s | $s.windows[] | {session: $s.label, session_id: $s.session_id,
+      id: .window_id, label, tags: [.layers[]?.blocks[]?.label // empty | select(startswith("ac|"))]}]
+    | map(. + {role: any(.tags[]; (split("|")[3] // "") != "")})
+    | reduce ($fixed | to_entries[]) as $slot (.;
+        $slot.value as $job
+        | (map(.tags | index($job.meta) != null) | index(true)) as $tagged
+        | (map(.id == $known[0][$job.meta] and .tags == []) | index(true)) as $remembered
+        | (map(.session == $job.session and .label == $job.tab and .tags == []) | index(true)) as $named
+        | ($tagged // $remembered // $named) as $i
+        | if $i == null then . else .[$i] += {slot: $job.meta, rank: $slot.key} end)'
+}
+
+pin_windows() {
+  local sid="$1" windows="$2" moves wid index
+  moves=$(jq -r '
+    map(.id) as $current
+    | ([.[] | select(.rank != null)] | sort_by(.rank)) +
+      [.[] | select(.rank == null and .role)]
+    | map(.id) | select(. != $current[:length])
+    | to_entries[] | [.key + 1, .value] | @tsv' <<<"$windows") || return 1
+  [[ -n "$moves" ]] || return 0
+  while IFS=$'\t' read -r index wid; do
+    rex window move -s "$sid" "$wid" --index "$index" >/dev/null || return 1
+  done <<<"$moves"
 }
 
 find_main_worktree() {
@@ -399,42 +432,41 @@ agent_argv() {
   printf '%s\0' "${cmd[@]}"
 }
 
-# pin_role_tab moves a role tab in front of the first tab that is not a role
-# tab. Roles run in config order, so they stack at the top in that order.
-pin_role_tab() {
-  local sid="$1" wid="$2" first
-  first=$(rex session inspect "$sid" --json 2>/dev/null | jq -r --arg w "$wid" '
-    [.windows[] | select(.window_id != $w)
-      | select([.layers[]?.blocks[]?.label // "" | test("^ac\\|[^|]*\\|[^|]*\\|[^|]+\\|")] | any | not)
-      | .window_id][0] // empty')
-  [[ -z "$first" ]] || rex window move -s "$sid" "$wid" --before "$first" >/dev/null ||
-    echo "warning: could not move $wid to the top" >&2
-}
-
-# ensure_job opens a tab for every agent of a job that has none yet, and leaves
-# running tabs alone. Echoes the first agent's "session_id<TAB>window_id".
-ensure_job() {
+# Serialize lookup, creation and tagging across the CLI, web and standing unit.
+ensure_job() (
   local dir="$1" repo="$2" branch="$3"
   shift 3
-  local agent row sid wid bid tab session first="" cmd=() created
-  session="${SESSION:-$repo}"
+  local state="${XDG_STATE_HOME:-$HOME/.local/state}/ac" known=/dev/null
+  mkdir -p "$state" || return 1
+  exec 9>"$state/ensure.lock" || return 1
+  flock -x 9 || return 1
 
-  # find_tab never autostarts rex. At boot no server runs yet, so it would see
-  # no tabs and open a duplicate beside the ones the server restores. Start it
-  # first: the server restores saved sessions before it answers.
-  rex ls >/dev/null 2>&1 || true
-
+  local fixed sessions inventory agent meta slot session tab target sid wid bid cmd=() created first=""
+  fixed=$(standing_config) || return 1
+  [[ ! -f "$state/standing-windows.json" ]] || known="$state/standing-windows.json"
   for agent in "$@"; do
-    row=$(find_tab "$repo" "$branch" "$agent")
-    if [[ -n "$row" ]]; then
-      IFS=$'\t' read -r sid _ wid _ _ <<<"$row"
+    meta=$(tab_meta "$repo" "$branch" "$agent")
+    slot=$(jq -c --arg m "$meta" 'map(select(.meta == $m)) | first // {}' <<<"$fixed") || return 1
+    session=${SESSION:-$(jq -r --arg repo "$repo" '.session // $repo' <<<"$slot")}
+    tab=$(tab_name "$branch" "$agent")
+    if [[ -z "$TAB" && "$slot" != "{}" ]]; then
+      tab=$(jq -r .tab <<<"$slot") || return 1
+    fi
+    # rex ls starts the server and restores its saved sessions before lookup.
+    # A failed inspection must never look like permission to create a tab.
+    sessions=$(rex ls --json) || return 1
+    inventory=$(job_windows "$sessions" "$fixed" "$known") || return 1
+    target=$(jq -r --arg m "$meta" '
+      ([.[] | select(.tags | index($m))] + [.[] | select(.slot == $m)] | first)
+      | select(. != null) | [.session_id,.id] | @tsv' <<<"$inventory") || return 1
+    if [[ -n "$target" ]]; then
+      IFS=$'\t' read -r sid wid <<<"$target"
     else
       if ! mapfile -d '' -t cmd < <(agent_argv "$agent" "$dir" "$repo" "$branch") || [[ ${#cmd[@]} -eq 0 ]]; then
         echo "warning: could not prepare $agent for $(display "$repo" "$branch")" >&2
         continue
       fi
-      tab=$(tab_name "$branch" "$agent")
-      sid=$(session_id "$session")
+      sid=$(jq -r --arg s "$session" '[.sessions[] | select(.label == $s)][0].session_id // empty' <<<"$sessions") || return 1
       # --focus=false so a headless spawn doesn't move a viewer's tab.
       if [[ -n "$sid" ]]; then
         created=$(rex window new -s "$sid" "$tab" -c "$dir" --focus=false --json -- "${cmd[@]}") || {
@@ -450,14 +482,26 @@ ensure_job() {
         wid=$(jq -r '.initial_windows[0].window_id' <<<"$created")
         bid=$(jq -r '.initial_windows[0].block_ids[0]' <<<"$created")
       fi
-      rex block rename -s "$sid" "$bid" "$(tab_meta "$repo" "$branch" "$agent")" >/dev/null ||
-        echo "warning: could not tag $tab; ac will not find it again" >&2
+      rex block rename -s "$sid" "$bid" "$meta" >/dev/null ||
+        die "could not tag $tab"
+      sessions=$(rex ls --json) || return 1
+      inventory=$(job_windows "$sessions" "$fixed" "$known") || return 1
     fi
-    [[ -z "$ROLE" ]] || pin_role_tab "$sid" "$wid"
+    if [[ "$slot" != "{}" ]] && ! jq -es --arg m "$meta" --arg w "$wid" '.[0][$m] == $w' "$known" >/dev/null; then
+      local tmp
+      tmp=$(mktemp "$state/standing-windows.XXXXXX") || return 1
+      jq -s --arg m "$meta" --arg w "$wid" '.[0] | .[$m] = $w' "$known" >"$tmp" || return 1
+      known="$state/standing-windows.json"
+      mv "$tmp" "$known" || return 1
+    fi
+    local windows
+    windows=$(jq -c --arg s "$sid" 'map(select(.session_id == $s))' <<<"$inventory") || return 1
+    pin_windows "$sid" "$windows" || return 1
     [[ -n "$first" ]] || first="$sid"$'\t'"$wid"
   done
+  [[ -n "$first" ]] || return 1
   echo "$first"
-}
+)
 
 cmd_create_or_attach() {
   local repo="$1" branch="${2:-}"
@@ -471,7 +515,7 @@ cmd_create_or_attach() {
     # Resolve to an existing worktree (creating on confirmation if none).
     dir=$(ensure_worktree "$repo" "$branch" interactive) || return 1
   else
-    dir=$(find_main_worktree "$repo")
+    dir=$(find_main_worktree "$repo") || return 1
   fi
 
   local target sid wid
@@ -499,10 +543,10 @@ cmd_spawn() {
   if [[ -n "$branch" ]]; then
     dir=$(ensure_worktree "$repo" "$branch") || return 1
   else
-    dir=$(find_main_worktree "$repo")
+    dir=$(find_main_worktree "$repo") || return 1
   fi
 
-  ensure_job "$dir" "$repo" "$branch" "$@" >/dev/null
+  ensure_job "$dir" "$repo" "$branch" "$@" >/dev/null || return 1
   echo "ensured: $(display "$repo" "$branch")"
 }
 
@@ -511,8 +555,21 @@ cmd_permagent() {
   shift 3
   [[ "$action" == "ensure" ]] || die "usage: ac permagent ensure <repo> <role>"
   ROLE="$role"
-  ensure_job "$(find_main_worktree "$repo")" "$repo" "" "$@" >/dev/null
+  local dir
+  dir=$(find_main_worktree "$repo") || return 1
+  ensure_job "$dir" "$repo" "" "$@" >/dev/null || return 1
   echo "ensured: $(display "$repo" "")"
+}
+
+cmd_standing() {
+  local fixed rows repo role failed=0
+  fixed=$(standing_config) || return 1
+  rows=$(jq -r '.[] | [.repo, .role] | @tsv' <<<"$fixed") || return 1
+  [[ -n "$rows" ]] || return 0
+  while IFS=$'\t' read -r repo role; do
+    ROLE="$role" cmd_spawn "$repo" "" claude >/dev/null || failed=1
+  done <<<"$rows"
+  return "$failed"
 }
 
 cmd_list_porcelain() {
@@ -646,7 +703,9 @@ Agent code tab manager. A job â€” a repo's main checkout, a role, or a branch â€
 is one rex tab per agent, inside the rex session named after the repo (or -s).
 Claude only, unless -c/-x/-o ask for others. ac tags its panes, so it finds
 its tabs wherever they are and never opens one twice; your own tabs and
-sessions are left alone.
+sessions are left alone. Configured standing jobs reserve their tab names in
+their own session. ac remembers their window IDs and keeps roles, then fixed
+main agents, at the top in configuration order.
 
 Commands:
   <repo> [branch]        Open the job's tab if missing, then focus it and ask
@@ -658,6 +717,7 @@ Commands:
                          A job is "repo:main", "repo:<role>" or "repo/branch"
   permagent ensure <repo> <role>
                          Ensure the role's tab exists
+  standing               Ensure configured standing tabs in session order
   selftest               Check tab naming
   help                   Show this help
 
@@ -791,6 +851,7 @@ main() {
       [[ ${#args[@]} -ge 2 ]] || die "usage: ac spawn <repo> [branch]"
       cmd_spawn "${args[1]}" "${args[2]:-}" "${agents[@]}"
       ;;
+    standing) cmd_standing ;;
     permagent)
       [[ ${#args[@]} -ge 4 ]] || die "usage: ac permagent ensure <repo> <role>"
       cmd_permagent "${args[1]}" "${args[2]}" "${args[3]}" "${agents[@]}"

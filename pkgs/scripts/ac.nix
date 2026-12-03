@@ -6,6 +6,7 @@ pkgs.writeShellApplication {
     (with pkgs; [
       rex-cli
       git
+      flock
       jq
       websocat
       coreutils

@@ -21,10 +21,24 @@ let
       description = "Tab name; null means the role, or \"main\".";
     };
   };
-  flags =
-    e:
-    lib.optionalString (e.session != null) "-s ${lib.escapeShellArg e.session} "
-    + lib.optionalString (e.tab != null) "-t ${lib.escapeShellArg e.tab} ";
+  standing = map (
+    a:
+    let
+      role = a.role or "";
+    in
+    {
+      inherit (a) repo;
+      inherit role;
+      session = if a.session == null then a.repo else a.session;
+      tab =
+        if a.tab != null then
+          a.tab
+        else if role != "" then
+          role
+        else
+          "main";
+    }
+  ) (cfg.permagents ++ cfg.mainSessions);
 in
 {
   options.my.ac.permagents = lib.mkOption {
@@ -80,27 +94,24 @@ in
       }
     ];
 
-    # ac only opens missing tabs, so a rerun on switch or login leaves running
-    # agents alone. `|| true` per entry: one repo missing from disk
-    # must not stop the rest.
+    xdg.configFile."ac/standing.json".text = builtins.toJSON standing;
+
+    # Rex clients can create or move tabs between switches.
+    systemd.user.timers.ac-standing = {
+      Timer = {
+        OnStartupSec = "1min";
+        OnUnitInactiveSec = "1min";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+
     systemd.user.services.ac-standing = {
       Unit.Description = "ac — ensure standing agent tabs exist";
       Service = {
         Type = "oneshot";
-        RemainAfterExit = true;
-        # rex autostarts its server from here when none runs, which puts it and
-        # every agent in this unit's cgroup. Stopping or restarting the unit
-        # must not take them down.
+        # An autostarted Rex server and its agents outlive reconciliation.
         KillMode = "process";
-        ExecStart = pkgs.writeShellScript "ac-standing" (
-          lib.concatStringsSep "\n" (
-            map (
-              a:
-              "${ac} ${flags a}permagent ensure ${lib.escapeShellArg a.repo} ${lib.escapeShellArg a.role} || true"
-            ) cfg.permagents
-            ++ map (m: "${ac} ${flags m}spawn ${lib.escapeShellArg m.repo} || true") cfg.mainSessions
-          )
-        );
+        ExecStart = "${ac} standing";
         # Agents inherit an autostarted server's env. /run/wrappers/bin first,
         # per NixOS: without it `sudo` resolves to the non-setuid store symlink.
         Environment = [
