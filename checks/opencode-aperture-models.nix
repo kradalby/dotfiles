@@ -35,15 +35,30 @@ pkgs.runCommand "opencode-aperture-models"
     cp ${../pkgs/scripts/opencode-aperture-models.js} "$XDG_CONFIG_HOME/opencode/plugin/"
     cp ${catalog} srv/v1/models
     python3 -m http.server -b 127.0.0.1 -d srv 8765 &
+    catalog_pid=$!
     until python3 -c 'import socket; socket.create_connection(("127.0.0.1", 8765))' 2>/dev/null; do sleep 0.1; done
 
-    aperture() {
-      APERTURE_URL=$1 opencode api --standalone model.list |
-        jq -c '[.data[] | select(.providerID == "aperture-openai-compatible") | {id, limit}]'
-    }
+    export OPENCODE_PASSWORD=aperture-check
+    aperture() (
+      APERTURE_URL=$1 opencode serve --hostname 127.0.0.1 --port 8766 >&2 &
+      server_pid=$!
+      trap 'kill "$server_pid" 2>/dev/null || true; wait "$server_pid" || true' EXIT
+
+      # The server accepts requests before it has loaded provider plugins.
+      deadline=$((SECONDS + 120))
+      while ((SECONDS < deadline)) && kill -0 "$server_pid"; do
+        if timeout 10 opencode api model.list --server http://127.0.0.1:8766 >models.json &&
+          jq -ce '[.data[] | select(.providerID == "aperture-openai-compatible") | {id, limit}] | select(length > 0)' models.json; then
+          return 0
+        fi
+        sleep 1
+      done
+      return 1
+    )
     aperture http://127.0.0.1:8765 >live
     test "$(cat live)" = '[{"id":"zai/glm-5.3","limit":{"context":1000000,"output":128000}}]'
-    kill %1
+    kill "$catalog_pid"
+    wait "$catalog_pid" || true
 
     # Unreachable Aperture: the cached catalog still serves.
     aperture http://127.0.0.1:1 >cached
