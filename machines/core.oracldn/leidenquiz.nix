@@ -9,6 +9,18 @@ let
   domain = "leidenquiz.kradalby.no";
   listen = "127.0.0.1:56670";
   state = "/var/lib/leidenquiz";
+  pin = inputs._meta.leidenquiz;
+  # fetchTarball substitutes the private source by hash before contacting GitHub.
+  src = builtins.fetchTarball {
+    url = "https://github.com/${pin.owner}/${pin.repo}/archive/${pin.rev}.tar.gz";
+    sha256 = pin.narHash;
+  };
+  package =
+    inputs.kranix.lib.callGoApp
+      inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}
+      inputs.go
+      (src + "/package.nix")
+      { };
 in
 {
   age.secrets.leidenquiz-tskey.file = ../../secrets/leidenquiz-tskey.age;
@@ -25,7 +37,7 @@ in
     wants = [ "network-online.target" ];
     serviceConfig = {
       ExecStart = lib.escapeShellArgs [
-        (lib.getExe inputs.leidenquiz.packages.${pkgs.stdenv.hostPlatform.system}.default)
+        (lib.getExe package)
         "serve"
         "--hostname=leidenquiz-beta"
         "--base-url=https://${domain}"
