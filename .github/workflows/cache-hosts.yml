@@ -58,7 +58,7 @@ jobs:
           ts-oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           extra-nix-conf: ${{ matrix.nix-conf }}
           # The quiz on this host builds from a private repository.
-          github-cache-read-only: ${{ matrix.host == 'core.oracldn' }}
+          github-cache: ${{ matrix.host != 'core.oracldn' }}
           paths-command: >-
             nix build --no-link --print-out-paths -L
             '.#nixosConfigurations."${{ matrix.host }}".config.system.build.toplevel'

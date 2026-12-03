@@ -17,9 +17,9 @@ inputs:
   extra-nix-conf:
     description: Extra nix.conf lines for this job only.
     default: ""
-  github-cache-read-only:
-    description: Keep private build outputs in the tailnet cache.
-    default: "false"
+  github-cache:
+    description: Use the GitHub Actions cache alongside the tailnet cache.
+    default: "true"
 
 runs:
   using: composite
@@ -51,11 +51,11 @@ runs:
     # separately, so `version` must move with it. Filter keeps cache.nixos.org
     # paths out of the 10 GB repo-wide quota.
     - name: Setup Nix cache
+      if: inputs.github-cache == 'true'
       uses: Mic92/hestia@69707ea4f233a235c599e3ffedd98955b9d1d6ff # v3.1.0
       with:
         version: v3.0.1
         upstream-cache-filter: "true"
-        read-only: ${{ inputs.github-cache-read-only }}
 
     # Resolved from this repo's tack lock, so CI and the fleet run one build and
     # a `tack update` moves both together. Private session dir: the watcher
