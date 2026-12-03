@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# shellcheck source=/dev/null
+source "$1"
+root=$(mktemp -d)
+export GIT_ROOT="$root/git" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
+export XDG_RUNTIME_DIR="$root/run" XDG_STATE_HOME="$root/state"
+SHELL=$(command -v bash)
+export SHELL
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+mkdir -p "$GIT_ROOT"/{app,infra}/.git "$XDG_CONFIG_HOME/ac"
+cat >"$XDG_CONFIG_HOME/ac/standing.json" <<'JSON'
+[{"repo":"app","role":"deploy","session":"app","tab":"deploy"},
+ {"repo":"app","role":"triage","session":"app","tab":"triage"},
+ {"repo":"infra","role":"","session":"app","tab":"infra"}]
+JSON
+socket="unix://$root/rex.sock"
+rex() {
+  if [[ "${fail_inspect:-}" == 1 && "$*" == "--autostart=false session inspect "* ]]; then
+    return 1
+  fi
+  command rex -S "$socket" --autostart=false "$@"
+}
+command rex server run --listen "$socket" --restore=false --state-dir "$root/state" >"$root/server.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
+for _ in {1..100}; do
+  rex ls >/dev/null 2>&1 && break
+  sleep 0.05
+done
+rex ls >/dev/null || {
+  cat "$root/server.log"
+  exit 1
+}
+
+# Only the agent executable is a stand-in. Rex creates, tags and moves real tabs.
+agent_argv() { printf '%s\0' sleep 300; }
+rex new app --window first --shell=none -- sleep 300 >/dev/null
+rex window new -s app deploy --focus=false --shell=none -- sleep 300 >/dev/null
+rex window new -s app second --focus=false --shell=none -- sleep 300 >/dev/null
+renamed=$(rex window new -s app renamed --focus=false --shell=none --json -- sleep 300)
+rex block rename -s app "$(jq -r '.block_ids[0]' <<<"$renamed")" 'ac|app||triage|claude'
+rex new other --window infra --shell=none -- sleep 300 >/dev/null
+
+# An interactive open, the web spawn and startup may race for the same fixed job.
+(main spawn infra) &
+spawn=$!
+(main standing) &
+standing=$!
+(main infra)
+wait "$spawn"
+wait "$standing"
+snapshot() { rex session inspect app --json | jq -c '[.windows[] | [.window_id,.label]]'; }
+before=$(snapshot)
+jq -e 'map(.[1]) == ["deploy","renamed","infra","first","second"]' <<<"$before" >/dev/null
+rex window move -s app first --index 1 >/dev/null
+(main permagent ensure app deploy)
+(main standing)
+[[ "$(snapshot)" == "$before" ]]
+rex window ls -s other --json | jq -e '[.windows[].label] == ["infra"]' >/dev/null
+# Renaming an adopted window must not release its slot.
+rex window rename -s app deploy release
+(main standing)
+[[ "$(snapshot)" == "$(jq -c '.[0][1] = "release"' <<<"$before")" ]]
+# An incomplete inventory must never trigger a launch.
+if (fail_inspect=1 main spawn infra); then
+  echo 'failed inspection reported success' >&2
+  exit 1
+fi
+echo 'ok   standing tabs reuse IDs and keep order across opens, races and reruns'

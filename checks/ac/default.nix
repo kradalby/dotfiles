@@ -9,6 +9,8 @@ pkgs.runCommand "ac-test"
       coreutils
       gnused
       jq
+      flock
+      rex-cli
       python3
       codex
       ruff
@@ -21,6 +23,7 @@ pkgs.runCommand "ac-test"
     ruff format --check --line-length 100 ${../../pkgs/scripts/ac-trust-test.py}
     pyright --pythonversion 3.14 --project ${./pyrightconfig.json} ${../../pkgs/scripts/ac-trust-test.py}
     bash ${../../pkgs/scripts/ac.sh} selftest
+    bash ${./standing.sh} ${../../pkgs/scripts/ac.sh}
     python3 ${../../pkgs/scripts/ac-trust-test.py} ${../../pkgs/scripts/ac.sh}
     touch "$out"
   ''
