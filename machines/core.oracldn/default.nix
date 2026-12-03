@@ -35,6 +35,7 @@
     ./webpage.nix
     ./hvor.nix
     ./asparges.nix
+    ./leidenquiz.nix
     ./exporter.nix
   ];
 

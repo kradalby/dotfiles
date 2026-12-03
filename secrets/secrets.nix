@@ -119,6 +119,7 @@ with builtins;
 
   # asparges's tsnet node (tag:asparges, single-use, authkey_asparges.tf).
   "asparges-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "leidenquiz-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   # krapage
   "krapage-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];

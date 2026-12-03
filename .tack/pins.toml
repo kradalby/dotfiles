@@ -139,6 +139,9 @@ url = "kra:ghdl"
 [inputs.services.asparges]
 url = "kra:aspargesgaarden-elm/asparges"
 
+[inputs.services.leidenquiz]
+url = "kra:leidenquiz"
+
 # Upstream builds on unstable but takes its Go from stable.
 [inputs.services.headscale]
 url = "gh:juanfont/headscale/main"

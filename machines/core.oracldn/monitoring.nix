@@ -256,6 +256,7 @@ let
     "hvor" = "core-oracldn";
     "krapage" = "core-oracldn";
     "asparges-beta" = "core-oracldn";
+    "leidenquiz-beta" = "core-oracldn";
     "localhost" = "core-oracldn"; # prometheus/alertmanager/grafana/oci-usage on this box
     # github-star-feed binds the freshrss container link's host side
     ${config.containers.freshrss.hostAddress} = "core-oracldn";
@@ -643,6 +644,7 @@ in
 
       # asparges (aspargesgaarden.no): tsnet node, /metrics on :80.
       (scrapeJob "asparges-beta" [ "asparges-beta:80" ])
+      (scrapeJob "leidenquiz-beta" [ "leidenquiz-beta:80" ])
 
       # Application-specific exporters
       # OCI usage exporter binds localhost on this host, no ACL needed
@@ -872,6 +874,7 @@ in
               "https://umami.kradalby.no"
               "https://hvor.kradalby.no?from=discord"
               "https://beta.aspargesgaarden.no"
+              "https://leidenquiz.kradalby.no"
             ];
           }
           {

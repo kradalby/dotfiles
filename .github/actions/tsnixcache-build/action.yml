@@ -17,6 +17,9 @@ inputs:
   extra-nix-conf:
     description: Extra nix.conf lines for this job only.
     default: ""
+  github-cache-read-only:
+    description: Keep private build outputs in the tailnet cache.
+    default: "false"
 
 runs:
   using: composite
@@ -52,6 +55,7 @@ runs:
       with:
         version: v3.0.1
         upstream-cache-filter: "true"
+        read-only: ${{ inputs.github-cache-read-only }}
 
     # Resolved from this repo's tack lock, so CI and the fleet run one build and
     # a `tack update` moves both together. Private session dir: the watcher

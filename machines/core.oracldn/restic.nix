@@ -32,6 +32,7 @@ let
     config.services.grafana.dataDir
     # Built image sizes included on purpose: a restore needs no rebuild.
     config.services.asparges.dataDir
+    "/var/lib/leidenquiz/tailscale"
     freshRSSState
     backupDirectory
   ];

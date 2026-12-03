@@ -38,6 +38,7 @@
     "isponsorblocktv": "github:dmunozv04/iSponsorBlockTV",
     "kranix": "github:kradalby/kranix",
     "krapage": "github:kradalby/kra",
+    "leidenquiz": "github:kradalby/leidenquiz",
     "mcp-picnic": "github:ivo-toby/mcp-picnic",
     "mcp-remote": "github:geelen/mcp-remote",
     "mcp-uptime-kuma": "github:DavidFuchs/mcp-uptime-kuma",
@@ -493,6 +494,14 @@
     "narHash": "sha256-m1LrBP99e+fuqpivzadEJS4s+/7DPUhxq8Rva7yr1xw=",
     "lastModified": 1796246213,
     "public": true
+  },
+  "leidenquiz": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "leidenquiz",
+    "rev": "2350cec162144d1364ed570c69776893081df917",
+    "narHash": "sha256-hHiXy9RnFMCDp88d69ZWV3BQlW1z631gmC583DQWVOo=",
+    "lastModified": 1796246781
   },
   "mcp-picnic": {
     "type": "github",
