@@ -1,7 +1,12 @@
 # hugin serves the Munin-generated gallery off the 850 EVO. It is a tsnet app
 # (kraweb), so it joins the tailnet as its own node `hugin` and exposes
 # /metrics there — no VIP, same shape as hvor/krapage on core.oracldn.
-{ config, pkgs, ... }:
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
 let
   # Munin writes the gallery hugin serves, so Munin's targetFolder and hugin's
   # contentDir have to name the same directory. Derived from one value here
@@ -24,6 +29,8 @@ in
 
   services.hugin = {
     enable = true;
+    # The offline Elm registry must match the compiler in Hugin's package set.
+    package = inputs.hugin.packages.${pkgs.stdenv.hostPlatform.system}.default;
     inherit contentDir;
     tailscaleKeyPath = config.age.secrets.hugin-tskey.path;
     # HUGIN_TOKEN_MAPBOX, exposed to the frontend via /tokens.
