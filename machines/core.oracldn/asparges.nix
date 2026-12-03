@@ -1,4 +1,9 @@
-{ config, ... }:
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
 let
   cfg = config.services.asparges;
 in
@@ -11,6 +16,8 @@ in
   # baseURL and noindex, not the data dir.
   services.asparges = {
     enable = true;
+    # The offline Elm packages need the compiler from the upstream package set.
+    package = inputs.asparges.packages.${pkgs.stdenv.hostPlatform.system}.default;
     hostname = "asparges-beta";
     baseURL = "https://beta.aspargesgaarden.no";
     listenAddr = "127.0.0.1:63464";
