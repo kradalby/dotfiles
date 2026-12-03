@@ -9,7 +9,7 @@ buildGoModule rec {
   pname = "tailscale-tools";
   inherit src version;
 
-  vendorHash = "sha256-CEZxW9kZUIjI3frTZOEKssYJz3Uo58+YdLm8iEjTeMo=";
+  vendorHash = "sha256-OtxkMh/cpH2wN0+yThIRCVgtTwzK7rCqDl0LDgrVEYg=";
   subPackages = [
     "cmd/proxy-to-grafana"
     "cmd/nginx-auth"
