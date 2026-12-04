@@ -30,14 +30,13 @@
     "grafana-sloth": "https://grafana.com/api/dashboards/14348/revisions/5/download",
     "headcontrol": "github:ahmadzip/HeadControl/main",
     "headcontrol-htmx": "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js",
-    "headcontrol-lucide": "https://unpkg.com/lucide@0.577.0/dist/umd/lucide.min.js",
     "headplane": "github:tale/headplane/main",
     "headscale": "github:juanfont/headscale/main",
-    "headscale-admin": "github:GoodiesHQ/headscale-admin/dev",
+    "headscale-admin": "https://github.com/GoodiesHQ/headscale-admin/releases/download/{tag}/admin.tar.gz",
     "headscale-munmun": "github:MunMunMiao/headscale-ui/main",
     "headscale-panel": "github:headscale-panel/panel/feat-0.30",
     "headscale-piying": "github:wszgrcy/headscale-piying/master",
-    "headscale-ui": "github:gurucomputing/headscale-ui/master",
+    "headscale-ui": "https://github.com/gurucomputing/headscale-ui/releases/download/{tag}/headscale-ui.zip",
     "headscale-web": "https://github.com/Mystery00/headscale-web/releases/download/{tag}/headscale-web-static.tar.gz",
     "headscale-webui": "github:jamebal/headscale-webui/main",
     "headscale-yoofi": "github:ernestoyoofi/headscale-ui/main",
@@ -432,12 +431,6 @@
     "sha256": "sha256-RJMXreeIHpSVENthSZHhlcOgmcTHkcJNrOxV+fSipFI=",
     "unpack": "file"
   },
-  "headcontrol-lucide": {
-    "type": "fixed",
-    "url": "https://unpkg.com/lucide@0.577.0/dist/umd/lucide.min.js",
-    "sha256": "sha256-DUQC9IE8bqnVfbKxzXr1SGThpJrqXxhzY17VqBnfkEs=",
-    "unpack": "file"
-  },
   "headplane": {
     "type": "github",
     "owner": "tale",
@@ -461,17 +454,12 @@
     "public": true
   },
   "headscale-admin": {
-    "type": "github",
-    "owner": "GoodiesHQ",
-    "repo": "headscale-admin",
-    "rev": "528377dfe4873d3eefc912efc881b4879df63833",
-    "narHash": "sha256-jBLRJWuvfJstiIcdF2kflh4F+mfxVGVjOX3vReSkf4E=",
-    "lastModified": 1782380796,
-    "archive": {
-      "hash": "sha256-LOWdHikH9hPL814fSw5T0JPyF+UmsWBt3QDNvi4mhU8=",
-      "outHash": "sha256-3YTlp0f7jwWlLjvUFzwg+y4wmh4Pp8l8foX8t+VFFzE="
-    },
-    "public": true
+    "type": "fixed",
+    "url": "https://github.com/GoodiesHQ/headscale-admin/releases/download/v0.28.0/admin.tar.gz",
+    "sha256": "sha256-CHs/W3W+k97nKHPcWgWXVcMDx2dKdAaYSY1fnqnlpPA=",
+    "unpack": "file",
+    "tag": "v0.28.0",
+    "version": "0.28.0"
   },
   "headscale-munmun": {
     "type": "github",
@@ -513,17 +501,12 @@
     "public": true
   },
   "headscale-ui": {
-    "type": "github",
-    "owner": "gurucomputing",
-    "repo": "headscale-ui",
-    "rev": "ce7569c8473b70f6f8359385f2dbd6af66f21e55",
-    "narHash": "sha256-JR+VLwXqMKACWB+4AIgWLIpZh0xtU9uCsiskra71BHQ=",
-    "lastModified": 1773689575,
-    "archive": {
-      "hash": "sha256-BXoZ7fYiqAV1ykkIkfOvOcCDNvLt/FRn0FNBQHE/Src=",
-      "outHash": "sha256-A49yKqb/VWN7krBlVmTtWcYz8E60OtIoV4YeuLBuw6c="
-    },
-    "public": true
+    "type": "fixed",
+    "url": "https://github.com/gurucomputing/headscale-ui/releases/download/2026.03.17/headscale-ui.zip",
+    "sha256": "sha256-6Vnd6DVpIzqGQ5F+XFj1lrQzcJVWuG+emYxynQGmyyk=",
+    "unpack": "file",
+    "tag": "2026.03.17",
+    "version": "2026.03.17"
   },
   "headscale-web": {
     "type": "fixed",
