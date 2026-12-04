@@ -1,0 +1,47 @@
+--- a/src/bootstrap.ts
++++ b/src/bootstrap.ts
+@@ -22,7 +22,31 @@
+     if (!ready.ok) throw new ApiError(ready.error);
+     const profiles = await bridge.listProfiles();
+     if (!profiles.ok) throw new ApiError(profiles.error);
+-    return { bridge, profiles: profiles.value };
++    const id = "82b85e28-f87b-4ace-9d65-a3b294cfaddb";
++    if (bridge.getSessionSnapshot()?.profile?.id !== id) {
++      const existing = profiles.value.profiles.find((profile) => profile.id === id);
++      const credentialVersion = existing?.credentialVersion;
++      const shared = {
++        password: "tailnet-managed",
++        expectedWorkerId: bridge.getSnapshot().workerId ?? "",
++        expectedIdentity: bridge.getSessionSnapshot()?.identity ?? null,
++      };
++      const result = credentialVersion
++        ? await bridge.unlock({ ...shared, profileId: id, expectedCredentialVersion: credentialVersion })
++        : await bridge.saveProfile({
++            ...shared,
++            kind: "credentials",
++            expected: { version: profiles.value.version, ownerTabId: "", profile: null },
++            profile: { id, name: "Headscale", baseUrl: window.location.origin, scope: "persistent" },
++            apiKey: "tailnet-managed",
++            validation: "required",
++            activate: true,
++          });
++      if (!result.ok) throw new ApiError(result.error);
++    }
++    const current = await bridge.listProfiles();
++    if (!current.ok) throw new ApiError(current.error);
++    return { bridge, profiles: current.value };
+   } catch (error) {
+     bridge.dispose();
+     throw error;
+--- a/src/pages/LoginPage.tsx
++++ b/src/pages/LoginPage.tsx
+@@ -147,6 +147,9 @@
+     window.setTimeout(() => setProfileState({ pendingDeleteProfile: null }), 0);
+   }
+   const unlocked = auth?.status === "unlocked" ? auth : null;
++  useEffect(() => {
++    if (unlocked) void navigate({ to: "/home", replace: true });
++  }, [navigate, unlocked]);
+   function continueToServer(profileId: string) {
+     return navigate(
+       redirectTarget(

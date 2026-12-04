@@ -128,6 +128,8 @@
         # system.configurationRevision instead of silently reporting null.
         rev = if self ? rev then self.rev else "DIRTY";
       };
+      headscaleUiPackages =
+        pkgs: import ./machines/core.oracldn/headscale-uis/packages.nix { inherit pkgs inputs; };
     in
     {
       nixosModules.sqlite-backup = ./modules/sqlite-backup;
@@ -406,6 +408,15 @@
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };
+          headscale-ui-gateway = import ./machines/core.oracldn/headscale-uis/tests.nix {
+            inherit pkgs;
+            inherit (pkgs) headscale;
+          };
+          headscale-ui-browser = import ./machines/core.oracldn/headscale-uis/tests.nix {
+            pkgs = pkgs.unstable;
+            inherit (pkgs) headscale;
+            packages = headscaleUiPackages pkgs.unstable;
+          };
           inference = import ./checks/inference.nix { inherit pkgs self inputs; };
           # core.tjoda's NIC recovery ladder: it only runs unattended, so its
           # thresholds are exercised here rather than discovered during an outage.
@@ -473,6 +484,8 @@
       }
     )
     // {
-      packages = import ./images { inherit inputs; };
+      packages = builtins.mapAttrs (
+        system: images: images // headscaleUiPackages inputs.nixpkgs-unstable.legacyPackages.${system}
+      ) (import ./images { inherit inputs; });
     };
 }

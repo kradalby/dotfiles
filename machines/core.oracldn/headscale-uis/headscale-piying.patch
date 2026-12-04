@@ -1,0 +1,22 @@
+--- a/src/app/service/local-save.service.ts
++++ b/src/app/service/local-save.service.ts
+@@ -7,9 +7,7 @@
+ export class LocalSaveService {
+   #key$ = linkedSignal(
+     computed(() => {
+-      return typeof localStorage !== 'undefined'
+-        ? (localStorage.getItem(KEY) ?? undefined)
+-        : undefined;
++      return 'tailnet-managed' as string | undefined;
+     }),
+   );
+   #prefix$ = linkedSignal(
+@@ -23,7 +21,7 @@
+   );
+   key$$ = this.#key$.asReadonly();
+   prefix$$ = computed(() => {
+-    return this.#prefix$() ?? '';
++    return '';
+   });
+   setKey(value: string) {
+     this.#key$.set(value);

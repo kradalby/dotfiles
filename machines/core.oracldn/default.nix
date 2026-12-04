@@ -30,6 +30,7 @@
     ./litestream.nix
 
     ./headscale.nix
+    ./headscale-uis
     ./umami.nix
     ./golink.nix
     ./webpage.nix

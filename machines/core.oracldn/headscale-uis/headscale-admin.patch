@@ -1,0 +1,82 @@
+--- a/src/lib/States.svelte.ts
++++ b/src/lib/States.svelte.ts
+@@ -133,8 +133,8 @@
+ 
+     // api info
+     apiValid = $state<boolean>(false);
+-    apiUrl = new StateLocal<string>('apiUrl', '');
+-    apiKey = new StateLocal<string>('apiKey', '');
++    apiUrl = new State<string>(browser ? window.location.origin : '');
++    apiKey = new State<string>('tailnet-managed');
+     apiTtl = new StateLocal<number>('apiTTL', 10000);
+     apiHealth = new State<ApiHealth | null>(null);
+     apiKeyInfo = new StateLocal<ApiKeyInfo>('apiKeyInfo', {
+@@ -236,23 +236,15 @@
+     }
+ 
+     async populateApiKeyInfo(): Promise<boolean> {
+-        const { apiKeys } = await apiGet<ApiApiKeys>(`/api/v1/apikey`);
+-        const myKey = apiKeys.find((key) => this.apiKey.value.startsWith(key.prefix.replace(/\*+$/, "")));
+-        if (myKey === undefined) {
+-            this.apiKeyInfo.value = {
+-                ...this.apiKeyInfo.value,
+-                authorized: false,
+-            };
+-            return false;
+-        }
+-        const apiKeyInfo = this.apiKeyInfo.value;
+-        apiKeyInfo.expires = myKey.expiration;
+-        apiKeyInfo.authorized = true;
+-        this.apiKeyInfo.value = { ...apiKeyInfo };
++        await apiGet<ApiApiKeys>(`/api/v1/apikey`);
++        this.apiKeyInfo.value = { ...this.apiKeyInfo.value, authorized: true, expires: '' };
+         return true;
+     }
+ 
+     async populateAll(handler?: (err: unknown) => void, repeat: boolean = true){
++        if (this.hasApi && !this.hasValidApi) {
++            await this.populateApiKeyInfo().catch(handler);
++        }
+         if (this.hasValidApi) {
+             const promises = []
+             promises.push(this.populateApiHealth());
+--- a/src/routes/+layout.svelte
++++ b/src/routes/+layout.svelte
+@@ -14,8 +14,6 @@
+ 		type DrawerSettings,
+ 	} from '@skeletonlabs/skeleton';
+ 
+-	import { base } from '$app/paths';
+-	import { goto } from '$app/navigation';
+ 
+ 	initializeStores();
+ 
+@@ -55,9 +53,6 @@
+ 		setTheme(App.theme.value || 'skeleton')
+ 		App.populateAll(createPopulateErrorHandler(ToastStore), true)
+ 
+-		if (!App.hasValidApi) {
+-			goto(`${base}/settings`);
+-		}
+ 	});
+ </script>
+ 
+--- a/src/lib/common/api/base.ts
++++ b/src/lib/common/api/base.ts
+@@ -52,14 +52,14 @@
+ 	}
+ 	return {
+ 		headers: {
+-			Authorization: 'Bearer ' + App.apiKey.value,
++			Authorization: 'Bearer tailnet-managed',
+ 			Accept: 'application/json',
+ 		},
+ 	};
+ }
+ 
+ export function toUrl(path: string): string {
+-	return new URL(path, App.apiUrl.value).href
++	return new URL(path, window.location.origin).href
+ }
+ 
+ async function apiFetch<T>(path: string, init?: RequestInit, verbose: boolean = false): Promise<T> {

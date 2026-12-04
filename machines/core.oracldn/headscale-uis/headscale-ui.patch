@@ -1,0 +1,15 @@
+--- a/src/app.html
++++ b/src/app.html
+@@ -4,6 +4,7 @@
+ 		<meta charset="utf-8" />
+ 		<link rel="icon" href="%sveltekit.assets%/favicon.png" />
+ 		<meta name="viewport" content="width=device-width, initial-scale=1" />
++		<script src="%sveltekit.assets%/fleet-session.js"></script>
+ 		%sveltekit.head%
+ 	</head>
+ 	<body>
+--- /dev/null
++++ b/static/fleet-session.js
+@@ -0,0 +1,2 @@
++localStorage.setItem('headscaleURL', location.origin);
++localStorage.setItem('headscaleAPIKey', 'tailnet-managed');

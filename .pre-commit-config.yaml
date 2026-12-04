@@ -7,9 +7,12 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
+      # Unified diffs require their context-line prefixes, including on empty lines.
       - id: trailing-whitespace
+        exclude_types: [diff]
       - id: check-added-large-files
       - id: end-of-file-fixer
+        exclude_types: [diff]
       - id: fix-byte-order-marker
       - id: check-json
       - id: check-toml
