@@ -349,3 +349,35 @@ tag = "v{version}"
 [inputs.images.stirling-pdf]
 url = "gh:Stirling-Tools/Stirling-PDF"
 tag = "v{version}"
+
+[groups.headscale-uis]
+type = "fetch"
+
+[inputs.headscale-uis.headscale-ui]
+url = "gh:gurucomputing/headscale-ui/master"
+
+[inputs.headscale-uis.headplane]
+url = "gh:tale/headplane/main"
+
+[inputs.headscale-uis.headscale-admin]
+url = "gh:GoodiesHQ/headscale-admin/dev"
+
+[inputs.headscale-uis.headscale-piying]
+url = "gh:wszgrcy/headscale-piying/master"
+
+[inputs.headscale-uis.headcontrol]
+url = "gh:ahmadzip/HeadControl/main"
+
+[inputs.headscale-uis.headscale-panel]
+url = "gh:headscale-panel/panel/feat-0.30"
+
+[inputs.headscale-uis.headscale-munmun]
+url = "gh:MunMunMiao/headscale-ui/main"
+
+[inputs.headcontrol-htmx]
+url = "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js"
+type = "fixed"
+
+[inputs.headcontrol-lucide]
+url = "https://unpkg.com/lucide@0.577.0/dist/umd/lucide.min.js"
+type = "fixed"
