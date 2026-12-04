@@ -83,26 +83,54 @@ let
       // extra
     );
   headplaneSource = source "headplane";
-  munmunSrc = source "headscale-munmun";
-  munmunBunCache = pkgs.stdenvNoCC.mkDerivation {
-    pname = "headscale-munmun-bun-cache";
-    version = version "headscale-munmun";
-    src = munmunSrc;
-    nativeBuildInputs = [ pkgs.bun ];
-    buildPhase = ''
-      export BUN_INSTALL_CACHE_DIR="$out"
-      bun install --frozen-lockfile --ignore-scripts --os linux --cpu '*' --concurrent-scripts 1
-    '';
-    installPhase = ''
-      # Bun's cache index must remain usable after Nix relocates the output.
-      while IFS= read -r -d "" link; do
-        ln -srfT "$(readlink "$link")" "$link"
-      done < <(find "$out" -type l -lname "$out/*" -print0)
-    '';
-    dontFixup = true;
-    outputHashMode = "recursive";
-    outputHash = hash "headscale-munmun";
-  };
+  bunCache =
+    name: src: installArgs:
+    pkgs.stdenvNoCC.mkDerivation {
+      pname = "${name}-bun-cache";
+      version = version name;
+      inherit src;
+      nativeBuildInputs = [ pkgs.bun ];
+      buildPhase = ''
+        export BUN_INSTALL_CACHE_DIR="$out"
+        bun install --frozen-lockfile --ignore-scripts --os linux --cpu '*' --concurrent-scripts 1 ${installArgs}
+      '';
+      installPhase = ''
+        # Bun's cache index must remain usable after Nix relocates the output.
+        while IFS= read -r -d "" link; do
+          ln -srfT "$(readlink "$link")" "$link"
+        done < <(find "$out" -type l -lname "$out/*" -print0)
+      '';
+      dontFixup = true;
+      outputHashMode = "recursive";
+      outputHash = hash name;
+    };
+  bunStatic =
+    {
+      name,
+      patch,
+      src ? source name,
+    }:
+    pkgs.stdenvNoCC.mkDerivation {
+      pname = name;
+      version = version name;
+      inherit src;
+      patches = [ patch ];
+      nativeBuildInputs = [
+        pkgs.bun
+        pkgs.nodejs_26
+      ];
+      buildPhase = ''
+        runHook preBuild
+        export BUN_INSTALL_CACHE_DIR=${bunCache name src ""}
+        bun install --frozen-lockfile --ignore-scripts --prefer-offline --concurrent-scripts 1
+        node node_modules/vite/bin/vite.js build
+        runHook postBuild
+      '';
+      installPhase = ''
+        mkdir -p "$out/share"
+        cp -r dist/. "$out/share"
+      '';
+    };
 in
 {
   headscale-ui = npmStatic {
@@ -130,26 +158,9 @@ in
       substituteInPlace angular.json --replace-fail '"outputHashing": "all"' '"optimization": {"fonts": false}, "outputHashing": "all"'
     '';
   };
-  headscale-munmun = pkgs.stdenvNoCC.mkDerivation {
-    pname = "headscale-munmun";
-    version = version "headscale-munmun";
-    src = munmunSrc;
-    patches = [ ./munmun.patch ];
-    nativeBuildInputs = [
-      pkgs.bun
-      pkgs.nodejs_26
-    ];
-    buildPhase = ''
-      runHook preBuild
-      export BUN_INSTALL_CACHE_DIR=${munmunBunCache}
-      bun install --frozen-lockfile --ignore-scripts --prefer-offline --concurrent-scripts 1
-      node node_modules/vite/bin/vite.js build
-      runHook postBuild
-    '';
-    installPhase = ''
-      mkdir -p "$out/share"
-      cp -r dist/. "$out/share"
-    '';
+  headscale-munmun = bunStatic {
+    name = "headscale-munmun";
+    patch = ./munmun.patch;
   };
   headplane =
     (pkgs.callPackage (headplaneSource + "/nix/package.nix") {
@@ -197,5 +208,80 @@ in
     workDir = "frontend";
     nodejs = pkgs.nodejs_26;
     packageManager = pnpm.override { nodejs-slim = pkgs.nodejs-slim_26; };
+  };
+  headscale-web = pkgs.runCommand "headscale-web-${locked.headscale-web.version}" { } ''
+    mkdir -p "$out/share"
+    tar -xf ${inputs.headscale-web} -C "$out/share"
+    cp ${./headscale-web-session.js} "$out/share/fleet-session.js"
+    substituteInPlace "$out/share/index.html" \
+      --replace-fail '</head>' '<script src="/fleet-session.js"></script></head>'
+  '';
+  headscale-webui = npmStatic {
+    name = "headscale-webui";
+    patch = ./headscale-webui.patch;
+    dist = "dist";
+    entry = "/";
+    extra = {
+      npmBuildScript = "build:prod";
+      preBuild = ''
+        # The gateway permits same-origin assets. Use icons from the pinned npm set.
+        ${lib.getExe pkgs.jq} -e '
+          [
+            {prefix, width, height, icons: (.icons | {"arrow-right-up", "close-wifi", ghost, home})},
+            {prefix: "carbon", width, height, icons: (.icons | {
+              "add-large": .plus,
+              "api-key": .key,
+              "deploy": .rocket,
+              "overflow-menu-horizontal": .more,
+              "password": .lock,
+              "radio-button-checked": ."radio-one",
+              "user-avatar-filled": .user,
+              "vpn-policy": .protect,
+              "warning": .attention
+            })}
+          ] | if any(.[].icons[]; . == null) then error("missing bundled icon") else . end
+        ' node_modules/@iconify-json/icon-park-outline/icons.json > src/assets/fleet-icons.json
+      '';
+      postInstall = ''
+        mkdir -p "$out/share/monaco"
+        cp -r node_modules/monaco-editor/min/vs "$out/share/monaco/"
+      '';
+    };
+  };
+  headscale-yoofi = bunStatic {
+    name = "headscale-yoofi";
+    patch = ./headscale-yoofi.patch;
+    src = "${source "headscale-yoofi"}/frontend";
+  };
+  panescale = pkgs.stdenvNoCC.mkDerivation {
+    pname = "panescale";
+    version = version "panescale";
+    src = source "panescale";
+    patches = [ ./panescale.patch ];
+    nativeBuildInputs = [
+      pkgs.bun
+      pkgs.makeWrapper
+    ];
+    buildPhase = ''
+      runHook preBuild
+      export BUN_INSTALL_CACHE_DIR=${bunCache "panescale" (source "panescale") "--filter panescale"}
+      bun install --filter panescale --frozen-lockfile --ignore-scripts --prefer-offline --concurrent-scripts 1
+      (cd apps/panescale && bun run build)
+      # Bun rejects adapter-node's hostname when listening on a Unix socket.
+      substituteInPlace apps/panescale/build/index.js \
+        --replace-fail 'server.listen({ path, host, port },' 'server.listen(path ? { path } : { host, port },'
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out/share"
+      cp -r apps/panescale/build/. "$out/share"
+      makeWrapper ${lib.getExe pkgs.bun} "$out/bin/panescale" \
+        --add-flags "$out/share/index.js" \
+        --set HEADSCALE_URL http://localhost \
+        --set HEADSCALE_API_KEY tailnet-managed
+      runHook postInstall
+    '';
+    meta.mainProgram = "panescale";
   };
 }

@@ -1,0 +1,16 @@
+--- a/src/components/meta/Sidebar.jsx
++++ b/src/components/meta/Sidebar.jsx
+@@ -1,4 +1,4 @@
+-import { KeyIcon, LockIcon, MenuIcon, ServerIcon, SettingsIcon, UsersIcon, XIcon } from "lucide-react"
++import { LockIcon, MenuIcon, ServerIcon, UsersIcon, XIcon } from "lucide-react"
+ import { Link } from "react-router"
+ import { cn } from "../../lib/utils"
+ import { useState } from "react"
+@@ -8,7 +8,6 @@
+   { href: "/admin/nodes", label: "Nodes", icon: <ServerIcon size={19}/> },
+   { href: "/admin/users", label: "Users", icon: <UsersIcon size={19}/> },
+   { href: "/admin/acls", label: "Access Control", icon: <LockIcon size={19}/> },
+-  { href: "/admin/settings", label: "Settings", icon: <SettingsIcon size={20}/> },
+ ]
+ 
+ export default function Sidebar_Admin({ children, pathNow = "/admin/" }) {

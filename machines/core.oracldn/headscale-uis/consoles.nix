@@ -15,6 +15,30 @@
     entry = "/";
     static = true;
   };
+  headscale-web = {
+    entry = "/";
+    static = true;
+  };
+  headscale-webui = {
+    entry = "/";
+    static = true;
+  };
+  headscale-yoofi = {
+    entry = "/";
+    static = true;
+    extraLocations = _: ''
+      location = /admin/settings { return 404; }
+      location = /api/backend/md-checker {
+        if ($request_method != GET) { return 405; }
+        default_type application/json;
+        return 200 '{"status":200,"data":{"username":"kradalby","is_login":true,"have_apikey":true}}';
+      }
+    '';
+  };
+  panescale = {
+    entry = "/";
+    health = "/users";
+  };
   headplane = {
     entry = "/admin/";
     health = "/admin/healthz";

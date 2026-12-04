@@ -169,6 +169,14 @@ in
         WorkingDirectory = "/var/lib/headscale-panel";
       };
     };
+    panescale = lib.recursiveUpdate (backendUnit "panescale") {
+      environment = {
+        SOCKET_PATH = consoles.panescale.socket;
+        ORIGIN = "https://${consoles.panescale.host}";
+        TAILSCALE_LOCALAPI_SOCKET = "/run/panescale/disabled-tailscaled.sock";
+      };
+      serviceConfig.InaccessiblePaths = [ "-/run/tailscale" ];
+    };
     headscale-ui-gateway = {
       description = "Headscale test console ingress and API gateway";
       wantedBy = [ "multi-user.target" ];
