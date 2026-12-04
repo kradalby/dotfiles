@@ -1,67 +1,49 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The test receives a disposable Headscale and the production gateway config.
 api=$1
-first=$2
-second=$3
-first_host=$4
-second_host=$5
-
-request() {
-  local socket=$1 host=$2
-  shift 2
-  curl --silent --show-error --unix-socket "$socket" -H "Host: $host" "$@"
-}
+runtime=$2
+ingress=/run/headscale-uis/ingress
+host=headscale-munmun.dalby.ts.net
+socket=$ingress/headscale-munmun.sock
+users=http://$host/api/v1/user
 
 status() {
   local expected=$1 actual
   shift
-  actual=$(request "$@" -o /dev/null -w '%{http_code}')
+  actual=$(curl -sS -o /dev/null -w '%{http_code}' "$@")
   [[ $actual == "$expected" ]] || {
-    echo "Expected $expected, got $actual for $*" >&2
+    echo "Expected HTTP $expected, got $actual" >&2
     exit 1
   }
 }
 
-[[ $(curl -sS -o /dev/null -w '%{http_code}' "$api/api/v1/user") == 401 ]]
-status 421 "$first" "$second_host" "http://$second_host/api/v1/user"
-status 403 "$first" "$first_host" "http://$first_host/api/v1/user" -H 'Sec-Fetch-Site: cross-site'
-status 200 "$first" "$first_host" "http://$first_host/" \
+status 401 "$api/api/v1/user"
+status 404 "$api/api/v1/config" -K "$runtime/test-auth.curl"
+status 401 --unix-socket "$socket" "$users"
+status 401 --unix-socket "$socket" "$users" -H 'Authorization: Bearer invalid'
+status 200 --unix-socket "$socket" "$users" -K "$runtime/test-auth.curl"
+status 421 --unix-socket "$socket" "$users" -H 'Host: headscale-web.dalby.ts.net'
+status 403 --unix-socket "$socket" "$users" -H 'Sec-Fetch-Site: cross-site'
+status 200 --unix-socket "$socket" "http://$host/" \
   -H 'Sec-Fetch-Site: cross-site' -H 'Sec-Fetch-Mode: navigate' -H 'Sec-Fetch-Dest: document'
-status 403 "$first" "$first_host" "http://$first_host/api/v1/user" -H "Origin: https://$second_host"
-status 403 "$first" "$first_host" "http://$first_host/api/v1/user" -X POST -H 'Content-Type: application/json' --data '{"name":"rejected"}'
-request "$first" "$first_host" "http://$first_host/api/v1/apikey" \
-  -H "Origin: https://$first_host" -H 'Content-Type: application/json' --data '{}' |
-  jq -e '.apiKey | startswith("hskey-api-")' >/dev/null
-status 404 "$first" "$first_host" "http://$first_host/ts2021"
-status 404 "$first" "$first_host" "http://$first_host/api/headscale/v0/users"
-status 200 "$first" "$first_host" "http://$first_host/api/v1/policy/check" \
-  -H "Origin: https://$first_host" -H 'Content-Type: application/json' --data '{"policy":"{\"acls\":[]}"}'
-status 400 "$first" "$first_host" "http://$first_host/api/v1/policy/check" \
-  -H "Origin: https://$first_host" -H 'Content-Type: application/json' --data '{"policy":"malformed"}'
-status 400 "$first" "$first_host" "http://$first_host/api/v1/policy" -X PUT \
-  -H "Origin: https://$first_host" -H 'Content-Type: application/json' --data '{"policy":"{\"acls\":[]}"}'
+status 403 --unix-socket "$socket" "$users" -H 'Origin: https://headscale-web.dalby.ts.net'
+status 403 --unix-socket "$socket" "$users" -X POST -H 'Content-Type: application/json' --data '{"name":"rejected"}'
+status 404 --unix-socket "$socket" "http://$host/ts2021"
+status 404 --unix-socket "$socket" "http://$host/api/headscale/v0/users"
+status 403 --unix-socket "$ingress/headscale-yoofi.sock" 'http://headscale-yoofi.dalby.ts.net/api/v1/user'
 
-request "$first" "$first_host" "http://$first_host/api/v1/user" \
-  -H "Origin: https://$first_host" -H 'Content-Type: application/json' \
-  -H 'Authorization: Bearer browser-placeholder' --data '{"name":"shared-ui-state"}' |
-  jq -e '.user.name == "shared-ui-state"' >/dev/null
-request "$second" "$second_host" "http://$second_host/api/v1/user" |
-  jq -e 'any(.users[]; .name == "shared-ui-state")' >/dev/null
-request "$second" "$second_host" "http://$second_host/api/v1/policy" |
-  jq -e '.policy | type == "string"' >/dev/null
+policy=http://$host/api/v1/policy
+status 200 --unix-socket "$socket" "$policy/check" -K "$runtime/test-auth.curl" \
+  -H "Origin: https://$host" -H 'Content-Type: application/json' --data '{"policy":"{\"acls\":[]}"}'
+status 400 --unix-socket "$socket" "$policy/check" -K "$runtime/test-auth.curl" \
+  -H "Origin: https://$host" -H 'Content-Type: application/json' --data '{"policy":"malformed"}'
+status 400 --unix-socket "$socket" "$policy" -K "$runtime/test-auth.curl" -X PUT \
+  -H "Origin: https://$host" -H 'Content-Type: application/json' --data '{"policy":"{\"acls\":[]}"}'
 
-auth_id=hskey-authreq-0123456789abcdef01234567
-request "$first" "$first_host" "http://$first_host/api/v1/debug/node" \
-  -H "Origin: https://$first_host" -H 'Content-Type: application/json' \
-  --data "{\"user\":\"shared-ui-state\",\"name\":\"shared-router\",\"key\":\"$auth_id\"}" |
-  jq -e '.node.name == "shared-router"' >/dev/null
-node_id=$(request "$first" "$first_host" "http://$first_host/api/v1/node/register?user=shared-ui-state&key=$auth_id" \
-  -H "Origin: https://$first_host" -X POST | jq -er '.node.id')
-request "$second" "$second_host" "http://$second_host/api/v1/node/$node_id/approve_routes" \
-  -H "Origin: https://$second_host" -H 'Content-Type: application/json' \
-  --data '{"routes":["192.0.2.0/24"]}' |
-  jq -e '.node.approvedRoutes == ["192.0.2.0/24"]' >/dev/null
-request "$first" "$first_host" "http://$first_host/api/v1/node/$node_id" |
-  jq -e '.node.approvedRoutes == ["192.0.2.0/24"]' >/dev/null
+[[ ! -e /run/headscale-uis/api.sock ]]
+[[ ! -e /run/headscale-ui-key ]]
+if runuser -u nobody -- curl -fsS --unix-socket "$socket" "http://$host/" 2>/dev/null; then
+  echo 'Unprivileged local process reached a VIP socket' >&2
+  exit 1
+fi

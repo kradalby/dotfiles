@@ -1,28 +1,43 @@
 # Headscale test consoles
 
-`core.oracldn` runs these consoles against the same Headscale database. The login boundary is the owner-only Tailscale service grant in the companion infrastructure repo. The VIPs terminate HTTPS and forward to separate private Unix sockets. The consoles use the fixed Headscale HTTP listener on `127.0.0.1:8080`.
+`core.oracldn` serves these consoles through owner-only Tailscale Services. Open the links from a device signed in to `group:kradalby` on the `dalby.ts.net` tailnet. Each UI manages the same Headscale server. User, node, key and route changes take effect on that server. Its Nix-managed ACL supports reading and validation. Edit [`../headscale.nix`](../headscale.nix) to persist a policy change.
 
-| Console                 | HTTPS entry point                                                                            | Upstream                                                                               |
-| ----------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Headscale-UI            | [headscale-ui.dalby.ts.net/web/](https://headscale-ui.dalby.ts.net/web/)                     | [gurucomputing `master`](https://github.com/gurucomputing/headscale-ui/tree/master)    |
-| Headplane               | [headplane.dalby.ts.net/admin/](https://headplane.dalby.ts.net/admin/)                       | [tale `main`](https://github.com/tale/headplane/tree/main)                             |
-| Headscale-Admin         | [headscale-admin.dalby.ts.net/admin/](https://headscale-admin.dalby.ts.net/admin/)           | [GoodiesHQ `dev`](https://github.com/GoodiesHQ/headscale-admin/tree/dev)               |
-| Headscale Piying        | [headscale-piying.dalby.ts.net/dashboard/](https://headscale-piying.dalby.ts.net/dashboard/) | [wszgrcy `master`](https://github.com/wszgrcy/headscale-piying/tree/master)            |
-| HeadControl             | [headcontrol.dalby.ts.net](https://headcontrol.dalby.ts.net/)                                | [ahmadzip `main`](https://github.com/ahmadzip/HeadControl/tree/main)                   |
-| Headscale Panel         | [headscale-panel.dalby.ts.net/panel/](https://headscale-panel.dalby.ts.net/panel/)           | [headscale-panel `feat-0.30`](https://github.com/headscale-panel/panel/tree/feat-0.30) |
-| MunMunMiao Headscale UI | [headscale-munmun.dalby.ts.net](https://headscale-munmun.dalby.ts.net/)                      | [MunMunMiao `main`](https://github.com/MunMunMiao/headscale-ui/tree/main)              |
-| Headscale Web           | [headscale-web.dalby.ts.net](https://headscale-web.dalby.ts.net/)                            | [Mystery00 releases](https://github.com/Mystery00/headscale-web/releases)              |
-| Headscale WebUI         | [headscale-webui.dalby.ts.net](https://headscale-webui.dalby.ts.net/)                        | [jamebal `main`](https://github.com/jamebal/headscale-webui/tree/main)                 |
-| Headscale UI (Yoofi)    | [headscale-yoofi.dalby.ts.net](https://headscale-yoofi.dalby.ts.net/)                        | [ernestoyoofi `main`](https://github.com/ernestoyoofi/headscale-ui/tree/main)          |
-| Panescale               | [panescale.dalby.ts.net](https://panescale.dalby.ts.net/)                                    | [pleahmacaka `main`](https://github.com/pleahmacaka/tailnet/tree/main/apps/panescale)  |
+## First login
 
-The gateway provisions its bearer through the local Headscale CLI and replaces it on restart. The browser and app processes use placeholders. Each backend has its own Unix listener and service user, with access to the gateway's API socket. Headplane uses its proxy-auth flow. Panel issues its own normal admin session to the owner. HeadControl seeds its fixed connection at startup. Prometheus probes console liveness and authenticated upstream health on loopback.
+On `core.oracldn`, create a Headscale **API key**. The command displays the key once. You can paste the same key into multiple consoles. Create a fresh one and repeat setup when it expires.
 
-The gateway provides Yoofi's owner session check. Its upstream account settings are disabled. Panescale runs its Headscale client through the gateway socket with local tailscaled access disabled. Headscale WebUI uses `fap` for node names, matching Headscale's DNS configuration.
+```sh
+sudo headscale api keys create --expiry 90d
+```
 
-Headscale loads policy from a Nix-managed file. The API can read and validate policy. A policy save returns HTTP 400. Make persistent policy changes in [`../headscale.nix`](../headscale.nix). The consoles also lack Headscale config files, Docker or Kubernetes access, and an agent for Headplane SSH. The pinned Headscale main lacks Panel's baseline running-config endpoint and Headscale-UI's node-owner reassignment endpoint. Owner actions that create users, change nodes or mint keys affect the shared server immediately.
+In the table, **site origin** means `https://` plus the hostname of the UI you opened, with no path. Its reverse proxy forwards `/api/v1` to local Headscale. **Loopback** means `http://127.0.0.1:8080`, for forms where the app's backend makes the request.
 
-Register the Tailscale services and apply their access policy before deploying `core.oracldn`. The URLs require a device allowed by `group:kradalby`. [Tailscale service declarations](https://github.com/kradalby/infrastructure/blob/main/tailscale/services.tf)
+| Open after deployment                                                             | First-run setup                                                                                                                                                                            |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Headplane](https://headplane.dalby.ts.net/admin/login)                           | Sign in with the API key. The server URL is already configured.                                                                                                                            |
+| [gurucomputing Headscale-UI](https://headscale-ui.dalby.ts.net/web/settings.html) | Enter the site origin and key in Settings. Select **Save API Key**.                                                                                                                        |
+| [GoodiesHQ Headscale-Admin](https://headscale-admin.dalby.ts.net/admin/settings)  | Set **API URL** to the site origin, paste the key and select **Save Settings**.                                                                                                            |
+| [Headscale Piying](https://headscale-piying.dalby.ts.net/dashboard/login)         | Keep the default API prefix and sign in with the key.                                                                                                                                      |
+| [MunMunMiao Headscale UI](https://headscale-munmun.dalby.ts.net/)                 | Choose a new profile, enter the site origin and key, and choose a profile password to save it in this browser. The one-time connection also accepts the key.                               |
+| [HeadControl](https://headcontrol.dalby.ts.net/setup)                             | Set **Headscale Base URL** to loopback, paste the key, test the connection and save.                                                                                                       |
+| [Headscale Panel](https://headscale-panel.dalby.ts.net/panel/)                    | Keep the loopback address and **Enable TLS** off. Paste the key and select **Check Connectivity**. Set the Panel admin username, email and password within the 30-minute first-run window. |
+| [Mystery00 Headscale Web](https://headscale-web.dalby.ts.net/)                    | Enter the site origin and key, then select **Connect**. The upstream release targets Headscale 0.29.x and enforces a version check.                                                        |
+| [jamebal Headscale WebUI](https://headscale-webui.dalby.ts.net/)                  | Enter the site origin, `fap` as **Base Domain**, and the key.                                                                                                                              |
+| [Yoofi Headscale UI](https://headscale-yoofi.dalby.ts.net/)                       | Create an admin account, then select **Add API Key**. The server URL is preset. Passwords accept letters, digits and `._#@`.                                                               |
+| [Panescale](https://panescale.dalby.ts.net/)                                      | This server-side app reads `HEADSCALE_API_KEY` from its environment. Set it on the host as described below, then open the UI.                                                              |
+
+For Panescale, run these commands on `core.oracldn` after deployment. They issue a dedicated key directly into the service's environment file. Repeat to replace an expired key. Other consoles can keep their existing keys.
+
+```sh
+sudo sh -eu -c '
+  umask 077
+  key=$(headscale api keys create --expiry 90d)
+  file=/var/lib/headscale-ui-credentials/panescale.env
+  printf "HEADSCALE_API_KEY=%s\n" "$key" > "$file.new"
+  mv "$file.new" "$file"
+  systemctl restart panescale
+'
+```
 
 ## Updates and local checks
 
@@ -33,9 +48,17 @@ nix build --max-jobs 1 --cores 2 .#checks.x86_64-linux.headscale-uis
 nix eval --raw .#nixosConfigurations.core-oracldn.config.system.build.toplevel.drvPath
 ```
 
-The VM check starts the production systemd units with disposable Headscale state. Chromium opens each UI in a fresh session. The check covers shared user and route changes, policy validation, origin isolation, local health probes and key rotation.
+Tack tracks the published static archives for gurucomputing, GoodiesHQ and Mystery00. Other consoles build from their pinned upstream sources. Panel tracks `feat-0.30` for its HTTP client. Dependency hashes live in `hashes.json`. Piying disables remote font inlining for the offline Angular build. The Bun builds fix Vite's launcher shebang for the Nix sandbox. Headplane builds its upstream SSH WASM artifact.
 
-Refresh mismatched dependency hashes in `hashes.json` from the Nix build output. Headplane uses its upstream package's pnpm hash. Review the integration patches whenever a source moves. HeadControl’s vendored browser scripts have fixed URLs in `.tack/pins.toml`. Use `tack update --accept headcontrol-htmx headcontrol-lucide` after changing those URLs. Check Headscale main before updating it. Headscale plans to remove `/api/v1` in 0.33. [Headscale API reference](https://headscale.net/development/ref/api/)
+The VM exercises first-run flows against disposable Headscale state and checks raw listener isolation from a second guest. It serves the original pinned HTMX script to HeadControl's browser test because the build VM has no CDN access. The deployed page retains its upstream CDN URL. Register the [companion Tailscale services and access policy](https://github.com/kradalby/infrastructure/pull/22) before deploying the host.
+
+## Compatibility with the pinned Headscale main
+
+- **Headscale-UI** loads users. Its native user-create form sends JSON as plain text, so Headscale responds with HTTP 415.
+- **Headscale Web** stops at its Headscale 0.29.x version check.
+- **Headscale WebUI** can show an empty Users table immediately after sign-in. Reload to apply the newly saved API URL to its existing client instances.
+- **Headscale Panel** can manage users, but the live running-config view requires `GET /api/v1/config`, which this Headscale build lacks.
+- **Panescale** carries a small node-mapper patch for current `/api/v1/node` responses. It reads `tags`, accepts tag-owned nodes with no user, and keeps support for older tag fields. Remove the patch once the pinned upstream supports these fields.
 
 ## Exclusions
 

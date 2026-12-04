@@ -9,7 +9,6 @@ let
   npmStatic =
     {
       name,
-      patch,
       dist,
       entry,
       extra ? { },
@@ -21,7 +20,6 @@ let
         src = source name;
         npmDepsHash = hash name;
         nodejs = pkgs.nodejs_24;
-        patches = [ patch ];
         installPhase = ''
           runHook preInstall
           mkdir -p "$out/share${entry}"
@@ -35,7 +33,6 @@ let
   pnpmStatic =
     {
       name,
-      patch ? null,
       dist,
       entry ? "/",
       workDir ? ".",
@@ -49,7 +46,6 @@ let
         pname = "${name}-web";
         version = version name;
         src = source name;
-        patches = lib.optional (patch != null) patch;
         nativeBuildInputs = [
           nodejs
           packageManager
@@ -105,16 +101,11 @@ let
       outputHash = hash name;
     };
   bunStatic =
-    {
-      name,
-      patch,
-      src ? source name,
-    }:
+    name: src:
     pkgs.stdenvNoCC.mkDerivation {
       pname = name;
       version = version name;
       inherit src;
-      patches = [ patch ];
       nativeBuildInputs = [
         pkgs.bun
         pkgs.nodejs_26
@@ -123,7 +114,8 @@ let
         runHook preBuild
         export BUN_INSTALL_CACHE_DIR=${bunCache name src ""}
         bun install --frozen-lockfile --ignore-scripts --prefer-offline --concurrent-scripts 1
-        node node_modules/vite/bin/vite.js build
+        patchShebangs node_modules/vite/bin/vite.js
+        bun run build
         runHook postBuild
       '';
       installPhase = ''
@@ -133,61 +125,44 @@ let
     };
 in
 {
-  headscale-ui = npmStatic {
-    name = "headscale-ui";
-    patch = ./headscale-ui.patch;
-    dist = "build";
-    entry = "/web";
-  };
-  headscale-admin = pnpmStatic {
-    name = "headscale-admin";
-    patch = ./headscale-admin.patch;
-    dist = "build";
-    entry = "/admin";
-    extra.env.ENDPOINT = "/admin";
-  };
+  headscale-ui = pkgs.runCommand "headscale-ui-${locked.headscale-ui.version}" { } ''
+    mkdir -p "$out/share"
+    ${pkgs.unzip}/bin/unzip -q ${inputs.headscale-ui} -d "$out/share"
+  '';
+  headscale-admin = pkgs.runCommand "headscale-admin-${locked.headscale-admin.version}" { } ''
+    mkdir -p "$out/share/admin"
+    tar -xf ${inputs.headscale-admin} -C "$out/share/admin"
+  '';
   headscale-piying = npmStatic {
     name = "headscale-piying";
-    patch = ./headscale-piying.patch;
     dist = "dist";
     entry = "/dashboard";
     extra.preBuild = ''
       export NG_BUILD_MAX_WORKERS=2
       export NG_CLI_ANALYTICS=false
       # CI has no font download access.
-      substituteInPlace angular.json --replace-fail '"outputHashing": "all"' '"optimization": {"fonts": false}, "outputHashing": "all"'
+      ./node_modules/.bin/ng config projects.headscale-piying.architect.build.configurations.production.optimization.fonts.inline false
     '';
   };
-  headscale-munmun = bunStatic {
-    name = "headscale-munmun";
-    patch = ./munmun.patch;
-  };
+  headscale-munmun = bunStatic "headscale-munmun" (source "headscale-munmun");
   headplane =
     (pkgs.callPackage (headplaneSource + "/nix/package.nix") {
-      headplane-ssh-wasm = null;
+      headplane-ssh-wasm = pkgs.callPackage (headplaneSource + "/nix/ssh-wasm.nix") {
+        buildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_27; };
+        go = pkgs.go_1_27;
+      };
     }).overrideAttrs
-      (old: {
-        patches = (old.patches or [ ]) ++ [ ./headplane.patch ];
-        buildPhase = ''
-          runHook preBuild
-          pnpm build
-          runHook postBuild
-        '';
-        meta.mainProgram = "headplane";
-      });
+      { meta.mainProgram = "headplane"; };
   headcontrol = pkgs.buildGoModule {
     pname = "headcontrol";
     version = version "headcontrol";
     src = source "headcontrol";
     vendorHash = hash "headcontrol";
-    patches = [ ./HeadControl.patch ];
     env.CGO_ENABLED = 1;
     postInstall = ''
       mv "$out/bin/headcontrol" "$out/bin/headcontrol-ui"
       mkdir -p "$out/share/headcontrol"
       cp -r templates static "$out/share/headcontrol/"
-      cp ${inputs.headcontrol-htmx} "$out/share/headcontrol/static/js/htmx.min.js"
-      cp ${inputs.headcontrol-lucide} "$out/share/headcontrol/static/js/lucide.min.js"
     '';
     meta.mainProgram = "headcontrol-ui";
   };
@@ -196,14 +171,12 @@ in
     version = version "headscale-panel";
     src = source "headscale-panel";
     sourceRoot = "source/backend";
-    patches = [ ./panel-backend.patch ];
     vendorHash = hash "headscale-panel-go";
     env.CGO_ENABLED = 1;
     meta.mainProgram = "headscale-panel";
   };
   headscale-panel-frontend = pnpmStatic {
     name = "headscale-panel";
-    patch = ./panel-frontend.patch;
     dist = "dist";
     workDir = "frontend";
     nodejs = pkgs.nodejs_26;
@@ -212,52 +185,32 @@ in
   headscale-web = pkgs.runCommand "headscale-web-${locked.headscale-web.version}" { } ''
     mkdir -p "$out/share"
     tar -xf ${inputs.headscale-web} -C "$out/share"
-    cp ${./headscale-web-session.js} "$out/share/fleet-session.js"
-    substituteInPlace "$out/share/index.html" \
-      --replace-fail '</head>' '<script src="/fleet-session.js"></script></head>'
   '';
   headscale-webui = npmStatic {
     name = "headscale-webui";
-    patch = ./headscale-webui.patch;
     dist = "dist";
     entry = "/";
-    extra = {
-      npmBuildScript = "build:prod";
-      preBuild = ''
-        # The gateway permits same-origin assets. Use icons from the pinned npm set.
-        ${lib.getExe pkgs.jq} -e '
-          [
-            {prefix, width, height, icons: (.icons | {"arrow-right-up", "close-wifi", ghost, home})},
-            {prefix: "carbon", width, height, icons: (.icons | {
-              "add-large": .plus,
-              "api-key": .key,
-              "deploy": .rocket,
-              "overflow-menu-horizontal": .more,
-              "password": .lock,
-              "radio-button-checked": ."radio-one",
-              "user-avatar-filled": .user,
-              "vpn-policy": .protect,
-              "warning": .attention
-            })}
-          ] | if any(.[].icons[]; . == null) then error("missing bundled icon") else . end
-        ' node_modules/@iconify-json/icon-park-outline/icons.json > src/assets/fleet-icons.json
-      '';
-      postInstall = ''
-        mkdir -p "$out/share/monaco"
-        cp -r node_modules/monaco-editor/min/vs "$out/share/monaco/"
-      '';
-    };
+    extra.npmBuildScript = "build:prod";
   };
-  headscale-yoofi = bunStatic {
-    name = "headscale-yoofi";
-    patch = ./headscale-yoofi.patch;
-    src = "${source "headscale-yoofi"}/frontend";
+  headscale-yoofi-frontend = bunStatic "headscale-yoofi" "${source "headscale-yoofi"}/frontend";
+  headscale-yoofi = pkgs.buildGoModule {
+    pname = "headscale-yoofi";
+    version = version "headscale-yoofi";
+    src = source "headscale-yoofi";
+    sourceRoot = "source/backend";
+    subPackages = [ "cmd/server" ];
+    vendorHash = hash "headscale-yoofi-go";
+    env.CGO_ENABLED = 1;
+    postInstall = ''
+      mv "$out/bin/server" "$out/bin/headscale-yoofi"
+    '';
+    meta.mainProgram = "headscale-yoofi";
   };
   panescale = pkgs.stdenvNoCC.mkDerivation {
     pname = "panescale";
     version = version "panescale";
     src = source "panescale";
-    patches = [ ./panescale.patch ];
+    patches = [ ./panescale-node-fields.patch ];
     nativeBuildInputs = [
       pkgs.bun
       pkgs.makeWrapper
@@ -267,9 +220,6 @@ in
       export BUN_INSTALL_CACHE_DIR=${bunCache "panescale" (source "panescale") "--filter panescale"}
       bun install --filter panescale --frozen-lockfile --ignore-scripts --prefer-offline --concurrent-scripts 1
       (cd apps/panescale && bun run build)
-      # Bun rejects adapter-node's hostname when listening on a Unix socket.
-      substituteInPlace apps/panescale/build/index.js \
-        --replace-fail 'server.listen({ path, host, port },' 'server.listen(path ? { path } : { host, port },'
       runHook postBuild
     '';
     installPhase = ''
@@ -277,9 +227,7 @@ in
       mkdir -p "$out/share"
       cp -r apps/panescale/build/. "$out/share"
       makeWrapper ${lib.getExe pkgs.bun} "$out/bin/panescale" \
-        --add-flags "$out/share/index.js" \
-        --set HEADSCALE_URL http://localhost \
-        --set HEADSCALE_API_KEY tailnet-managed
+        --add-flags "--bun $out/share/index.js"
       runHook postInstall
     '';
     meta.mainProgram = "panescale";
