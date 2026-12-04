@@ -36,9 +36,9 @@ rex ls >/dev/null || {
 
 # Only the agent executable is a stand-in. Rex creates, tags and moves real tabs.
 agent_argv() { printf '%s\0' sleep 300; }
-rex new app --window first --shell=none -- sleep 300 >/dev/null
+rex new app --window zulu --shell=none -- sleep 300 >/dev/null
 rex window new -s app deploy --focus=false --shell=none -- sleep 300 >/dev/null
-rex window new -s app second --focus=false --shell=none -- sleep 300 >/dev/null
+rex window new -s app Beta --focus=false --shell=none -- sleep 300 >/dev/null
 renamed=$(rex window new -s app renamed --focus=false --shell=none --json -- sleep 300)
 rex block rename -s app "$(jq -r '.block_ids[0]' <<<"$renamed")" 'ac|app||triage|claude'
 rex new other --window infra --shell=none -- sleep 300 >/dev/null
@@ -53,12 +53,22 @@ wait "$spawn"
 wait "$standing"
 snapshot() { rex session inspect app --json | jq -c '[.windows[] | [.window_id,.label]]'; }
 before=$(snapshot)
-jq -e 'map(.[1]) == ["deploy","renamed","infra","first","second"]' <<<"$before" >/dev/null
-rex window move -s app first --index 1 >/dev/null
+jq -e 'map(.[1]) == ["deploy","renamed","infra","Beta","zulu"]' <<<"$before" >/dev/null
+rex window move -s app zulu --index 1 >/dev/null
 (main permagent ensure app deploy)
 (main standing)
 [[ "$(snapshot)" == "$before" ]]
 rex window ls -s other --json | jq -e '[.windows[].label] == ["infra"]' >/dev/null
+# Bare ac sorts every session by visible label, including hand-made tabs.
+rex window rename -s app zulu apple
+rex window new -s other Alpha --focus=false --shell=none -- sleep 300 >/dev/null
+(main) >/dev/null
+expected=$(jq -c '.[0:3] + [[.[4][0], "apple"], .[3]]' <<<"$before")
+[[ "$(snapshot)" == "$expected" ]]
+rex window ls -s other --json | jq -e '[.windows[].label] == ["Alpha","infra"]' >/dev/null
+(main ls) >/dev/null
+[[ "$(snapshot)" == "$expected" ]]
+before="$expected"
 # Renaming an adopted window must not release its slot.
 rex window rename -s app deploy release
 (main standing)
