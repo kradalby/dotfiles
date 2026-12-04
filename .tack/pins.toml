@@ -374,6 +374,21 @@ url = "gh:headscale-panel/panel/feat-0.30"
 [inputs.headscale-uis.headscale-munmun]
 url = "gh:MunMunMiao/headscale-ui/main"
 
+[inputs.headscale-uis.headscale-web]
+url = "https://github.com/Mystery00/headscale-web/releases/download/{tag}/headscale-web-static.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+
+[inputs.headscale-uis.headscale-webui]
+url = "gh:jamebal/headscale-webui/main"
+
+[inputs.headscale-uis.panescale]
+url = "gh:pleahmacaka/tailnet/main"
+
+[inputs.headscale-uis.headscale-yoofi]
+url = "gh:ernestoyoofi/headscale-ui/main"
+
 [inputs.headcontrol-htmx]
 url = "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js"
 type = "fixed"

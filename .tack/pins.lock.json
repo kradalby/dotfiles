@@ -38,6 +38,9 @@
     "headscale-panel": "github:headscale-panel/panel/feat-0.30",
     "headscale-piying": "github:wszgrcy/headscale-piying/master",
     "headscale-ui": "github:gurucomputing/headscale-ui/master",
+    "headscale-web": "https://github.com/Mystery00/headscale-web/releases/download/{tag}/headscale-web-static.tar.gz",
+    "headscale-webui": "github:jamebal/headscale-webui/main",
+    "headscale-yoofi": "github:ernestoyoofi/headscale-ui/main",
     "herald": "https://github.com/herald-email/herald-mail-app/releases/download/{tag}/herald-{tag}-linux-amd64.tar.gz",
     "hermes-agent": "github:NousResearch/hermes-agent",
     "home-manager": "github:nix-community/home-manager/release-26.05",
@@ -62,6 +65,7 @@
     "nixpkgs-master": "github:NixOS/nixpkgs/master",
     "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-26.05",
     "nixpkgs-unstable": "github:NixOS/nixpkgs/nixpkgs-unstable",
+    "panescale": "github:pleahmacaka/tailnet/main",
     "pi-aperture-models": "github:raggi/aperture-models",
     "pm-cli": "github:bscott/pm-cli",
     "ragenix": "github:yaxitech/ragenix",
@@ -521,6 +525,40 @@
     },
     "public": true
   },
+  "headscale-web": {
+    "type": "fixed",
+    "url": "https://github.com/Mystery00/headscale-web/releases/download/v0.1.9/headscale-web-static.tar.gz",
+    "sha256": "sha256-sf9c7VGbIXnHziNCFKSgplIlc6mmHrStEel7hOrWoZI=",
+    "unpack": "file",
+    "tag": "v0.1.9",
+    "version": "0.1.9"
+  },
+  "headscale-webui": {
+    "type": "github",
+    "owner": "jamebal",
+    "repo": "headscale-webui",
+    "rev": "9379b962b8638517495f6117bf2bb9ea04f285e9",
+    "narHash": "sha256-6wgS3+L8qE+ZLiyxk9QIF6mcRT0AeBy+AuPkvzisyns=",
+    "lastModified": 1784714971,
+    "archive": {
+      "hash": "sha256-tqdwwe9V6gKV3m+7/oZq4BRPtBahTmJzAnKtGe620oY=",
+      "outHash": "sha256-Xz1zaNfusyiqmnHkqzYA2BQ6FWZFolhxST/1MePlAxg="
+    },
+    "public": true
+  },
+  "headscale-yoofi": {
+    "type": "github",
+    "owner": "ernestoyoofi",
+    "repo": "headscale-ui",
+    "rev": "c21886fbd6529a03a0e5cf88e661a41a984427d3",
+    "narHash": "sha256-hgNj5AwUKm8BE1UIvDG0Xt2BPezI6uKRyNchW34fONU=",
+    "lastModified": 1767195670,
+    "archive": {
+      "hash": "sha256-A20RVla9w+jy7da4Q3myyUrachyPX7bscgXXGMwRX1g=",
+      "outHash": "sha256-aCa/0s/8OdVXzpZhQG4kgya/18tawxLCKOqi1YHdd0U="
+    },
+    "public": true
+  },
   "herald": {
     "type": "fixed",
     "url": "https://github.com/herald-email/herald-mail-app/releases/download/v0.13.0-beta.1/herald-v0.13.0-beta.1-linux-amd64.tar.gz",
@@ -769,6 +807,19 @@
     "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
     "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
     "lastModified": 1796090349,
+    "public": true
+  },
+  "panescale": {
+    "type": "github",
+    "owner": "pleahmacaka",
+    "repo": "tailnet",
+    "rev": "9e0e8b4f1a100dd7708c82bfb71341cc05f517e2",
+    "narHash": "sha256-yE/b9b3/WKM7Bx9E42ny05hgpnhU6mW1q0pRWo3cPrg=",
+    "lastModified": 1788398368,
+    "archive": {
+      "hash": "sha256-gW315AfcYP18ZQCC3s3+t153tw5bazuu1FckPqWiDAo=",
+      "outHash": "sha256-jybkm7xFlyFWXQXNrJ4IuBK4NsxJXW/aqUwAIIbs7rw="
+    },
     "public": true
   },
   "pi-aperture-models": {
