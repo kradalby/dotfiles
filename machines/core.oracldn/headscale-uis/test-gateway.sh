@@ -36,7 +36,10 @@ request "$first" "$first_host" "http://$first_host/api/v1/apikey" \
   jq -e '.apiKey | startswith("hskey-api-")' >/dev/null
 status 404 "$first" "$first_host" "http://$first_host/ts2021"
 status 404 "$first" "$first_host" "http://$first_host/api/headscale/v0/users"
-status 404 "$first" "$first_host" "http://$first_host/api/v1/config"
+status 200 "$first" "$first_host" "http://$first_host/api/v1/policy/check" \
+  -H "Origin: https://$first_host" -H 'Content-Type: application/json' --data '{"policy":"{\"acls\":[]}"}'
+status 400 "$first" "$first_host" "http://$first_host/api/v1/policy/check" \
+  -H "Origin: https://$first_host" -H 'Content-Type: application/json' --data '{"policy":"malformed"}'
 status 400 "$first" "$first_host" "http://$first_host/api/v1/policy" -X PUT \
   -H "Origin: https://$first_host" -H 'Content-Type: application/json' --data '{"policy":"{\"acls\":[]}"}'
 

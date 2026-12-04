@@ -37,6 +37,7 @@ let
       location = /ts2021 { return 404; }
       location ^~ /api/headscale/ { return 404; }
       ${lib.optionalString (console.entry != "/") "location = / { return 302 ${console.entry}; }"}
+      ${(console.extraLocations or (_: "")) (console.socket or null)}
       ${
         if console ? root then
           ''
@@ -62,7 +63,6 @@ let
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection $ui_connection;
             location ^~ /api/v1/ { return 404; }
-            ${(console.extraLocations or (_: "")) console.socket}
             location ${console.entry} { proxy_pass ${backend console}; }
             ${lib.optionalString (console.entry != "/") "location / { return 404; }"}
           ''

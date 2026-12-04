@@ -1,0 +1,66 @@
+--- a/apps/panescale/vite.config.ts
++++ b/apps/panescale/vite.config.ts
+@@ -4,5 +4,6 @@
+ 
+ export default defineConfig({
+   plugins: [tailwindcss(), sveltekit()],
++  ssr: { noExternal: true },
+   server: { host: "127.0.0.1", port: 4270 }
+ })
+--- a/apps/panescale/src/lib/icons.ts
++++ b/apps/panescale/src/lib/icons.ts
+@@ -9,5 +9,6 @@
+  * Regenerate the subset with `bun run icons` after adding an icon.
+  */
+ export function registerIcons() {
+-  addCollection(icons)
++  // The generated subset still carries aliases for excluded icons.
++  addCollection({ prefix: icons.prefix, width: icons.width, height: icons.height, icons: icons.icons })
+ }
+--- a/packages/headscale/src/map.ts
++++ b/packages/headscale/src/map.ts
+@@ -12,9 +12,9 @@
+     name: node.givenName || node.name,
+     // Headscale does not report a fully qualified name; it lives in its config
+     fqdn: "",
+-    owner: { id: node.user.id, name: node.user.name },
++    owner: { id: node.user?.id ?? "", name: node.user?.name ?? "" },
+     addresses: node.ipAddresses,
+-    tags: node.forcedTags.length ? node.forcedTags : node.validTags,
++    tags: node.tags ?? (node.forcedTags?.length ? node.forcedTags : node.validTags ?? []),
+     online: node.online,
+     lastSeen: orNull(node.lastSeen),
+     expires: orNull(node.expiry),
+--- a/packages/headscale/src/types.ts
++++ b/packages/headscale/src/types.ts
+@@ -45,15 +45,16 @@
+   ipAddresses: string[]
+   name: string
+   givenName: string
+-  user: HeadscaleUser
++  user: HeadscaleUser | null
+   lastSeen: string
+   expiry: string
+   preAuthKey?: HeadscalePreAuthKey
+   createdAt: string
+   registerMethod: RegisterMethod
+-  forcedTags: string[]
+-  validTags: string[]
+-  invalidTags: string[]
++  tags?: string[]
++  forcedTags?: string[]
++  validTags?: string[]
++  invalidTags?: string[]
+   online: boolean
+   approvedRoutes: string[]
+   availableRoutes: string[]
+--- a/packages/core/src/http.ts
++++ b/packages/core/src/http.ts
+@@ -110,6 +110,7 @@
+         method: options.method ?? "GET",
+         headers,
+         body,
++        unix: process.env.HEADSCALE_UI_API_SOCKET,
+         signal: controller.signal
+       })
+ 

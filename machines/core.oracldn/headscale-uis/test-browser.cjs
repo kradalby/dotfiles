@@ -19,6 +19,10 @@ const views = {
   headplane: "/admin/users",
   headcontrol: "/users",
   "headscale-panel": "/panel/network-identities",
+  "headscale-web": "/users",
+  "headscale-webui": "/#/user",
+  "headscale-yoofi": "/admin/users",
+  panescale: "/users",
 };
 
 // Model the VIP TLS boundary while preserving browser origins and Secure cookies.
@@ -101,6 +105,29 @@ async function run() {
         }
         if (name === "headscale-panel") {
           await page.getByText("browser-created-user").first().waitFor();
+        }
+        if (name === "headscale-webui") {
+          await page
+            .getByRole("button", { name: "Create User" })
+            .locator("svg")
+            .waitFor();
+          await page.goto(`${origin}/#/policy`);
+          await page
+            .locator(".monaco-editor .view-lines")
+            .getByText(/acls/)
+            .first()
+            .waitFor();
+        }
+        if (name === "panescale") {
+          const add = page.getByRole("button", { name: "Add user" });
+          await add.locator("svg").waitFor();
+          await add.click();
+          const dialog = page.getByRole("dialog", { name: "Add user" });
+          await dialog
+            .getByLabel("Name", { exact: true })
+            .fill("panescale-created-user");
+          await dialog.getByRole("button", { name: "Add user" }).click();
+          await page.getByText("panescale-created-user", { exact: true }).waitFor();
         }
         console.log(
           `${name}: fresh browser displays the shared Headscale user`,
