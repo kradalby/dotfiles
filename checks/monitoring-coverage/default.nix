@@ -126,10 +126,15 @@ let
     in
     lib.head (lib.splitString ":" beforePath);
   targetHosts = map targetHost monitoredTargets;
+  headscaleUIHealth = import ../../machines/core.oracldn/headscale-uis/health.nix;
 
   # Watched if a target is the VIP by name (host:port) or by MagicDNS FQDN
   # (<vip>.dalby.ts.net…). Exact, so a substring can't mask a real gap.
-  vipWatched = name: lib.any (h: h == name || lib.hasPrefix "${name}." h) targetHosts;
+  # For owner-only Headscale consoles, verify the corresponding loopback probe.
+  vipWatched =
+    name:
+    lib.any (h: h == name || lib.hasPrefix "${name}." h) targetHosts
+    || lib.elem (headscaleUIHealth.consoleTargets.${name} or null) monitoredTargets;
 
   exemptVips = {
     "prom" = "scraped locally on core-oracldn (localhost:9090), not by VIP name";

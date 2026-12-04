@@ -1,0 +1,189 @@
+--- a/application/application.go
++++ b/application/application.go
+@@ -26,6 +26,7 @@
+ 	"headscale-panel/pkg/utils/jwt"
+ 	"headscale-panel/router"
+ 	"headscale-panel/router/services"
++	"net"
+ 	"net/http"
+ 	"os"
+ 	"os/signal"
+@@ -82,7 +83,11 @@
+ 	services.InitNetworkDomain(model.DB)
+ 
+ 	// Restore headscale connection settings from DB (survives container restart)
+-	if services.LoadConnectionFromDB() {
++	if os.Getenv("HEADSCALE_UI_API_SOCKET") != "" {
++		if err := services.InitTailnetConsole(context.Background()); err != nil {
++			return nil, err
++		}
++	} else if services.LoadConnectionFromDB() {
+ 		if err := services.HeadscaleInitService.InitializeFromCurrentConfig(context.Background()); err != nil {
+ 			log.L.Warn("headscale init failed; finish the setup wizard in the UI", zap.Error(err))
+ 		}
+@@ -126,7 +131,17 @@
+ 	listenErr := make(chan error, 1)
+ 	go func() {
+ 		log.L.Info("Server starting", zap.String("addr", conf.Conf.System.Port))
+-		if err := s.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
++		serve := s.server.ListenAndServe
++		if socket := os.Getenv("HEADSCALE_UI_SOCKET"); socket != "" {
++			listener, err := net.Listen("unix", socket)
++			if err != nil {
++				listenErr <- err
++				close(listenErr)
++				return
++			}
++			serve = func() error { return s.server.Serve(listener) }
++		}
++		if err := serve(); err != nil && err != http.ErrServerClosed {
+ 			listenErr <- err
+ 		}
+ 		close(listenErr)
+--- a/pkg/hsapi/client.go
++++ b/pkg/hsapi/client.go
+@@ -11,6 +11,7 @@
+ 	"net"
+ 	"net/http"
+ 	"net/url"
++	"os"
+ 	"strings"
+ 	"sync"
+ 	"syscall"
+@@ -91,6 +92,15 @@
+ 		},
+ 	}
+ 	transport.DialContext = dialer.DialContext
++	if socket := os.Getenv("HEADSCALE_UI_API_SOCKET"); socket != "" {
++		if base != "http://localhost" {
++			return nil, fmt.Errorf("the tailnet console uses the fixed Headscale upstream")
++		}
++		transport.Proxy = nil
++		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
++			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
++		}
++	}
+ 
+ 	// Plain http needs no TLS configuration; https gets the caller's options.
+ 	if u.Scheme == "https" {
+--- a/pkg/conf/config.go
++++ b/pkg/conf/config.go
+@@ -21,6 +21,7 @@
+ 	"headscale-panel/pkg/log"
+ 	"net"
+ 	"net/url"
++	"os"
+ 	"strings"
+ 
+ 	"github.com/joho/godotenv"
+@@ -122,6 +123,13 @@
+ 	viper.BindEnv("lifecycle.mode", "HS_LIFECYCLE_MODE")
+ 	viper.BindEnv("lifecycle.container_name", "HS_CONTAINER_NAME")
+ 
++	if path := os.Getenv("JWT_SECRET_FILE"); path != "" {
++		secret, err := os.ReadFile(path)
++		if err != nil {
++			log.L.Fatal("Unable to read JWT secret", zap.Error(err))
++		}
++		viper.Set("jwt.secret", strings.TrimSpace(string(secret)))
++	}
+ 	if err := viper.Unmarshal(&Conf); err != nil {
+ 		log.L.Fatal("Unable to decode into struct", zap.Error(err))
+ 	}
+--- a/router/services/account_session.go
++++ b/router/services/account_session.go
+@@ -17,8 +17,10 @@
+ 
+ import (
+ 	"context"
++	"crypto/rand"
+ 	"errors"
+ 	"headscale-panel/internal/account"
++	"headscale-panel/pkg/conf"
+ 	"headscale-panel/pkg/constants"
+ 	"headscale-panel/pkg/unifyerror"
+ 	"headscale-panel/pkg/utils/jwt"
+@@ -34,6 +36,47 @@
+ }
+ 
+ // LoginResult is what a successful sign-in returns.
++// The ingress authenticates the sole tailnet operator before reaching the private socket.
++const tailnetOperator = "tailnet-owner"
++
++func InitTailnetConsole(ctx context.Context) error {
++	conf.Conf.Headscale.APIAddr = "http://localhost"
++	conf.Conf.Headscale.APIKey = "tailnet-managed"
++	conf.Conf.Headscale.Insecure = true
++	if err := HeadscaleInitService.InitializeFromCurrentConfig(ctx); err != nil {
++		return err
++	}
++	_, err := Accounts.GetByUsername(tailnetOperator)
++	if errors.Is(err, account.ErrNotFound) {
++		role, roleErr := Accounts.RoleByName(constants.SystemAdminRoleName)
++		if roleErr != nil {
++			return roleErr
++		}
++		_, err = CreateAccount(AccountCreateInput{
++			Username: tailnetOperator, Password: rand.Text(), DisplayName: "Tailnet owner", RoleID: role.ID,
++		})
++	}
++	if err != nil {
++		return err
++	}
++	return SetupStateService.MarkInitialized()
++}
++
++func LoginTailnetOperator() (*LoginResult, error) {
++	acc, err := Accounts.GetByUsername(tailnetOperator)
++	if err != nil {
++		return nil, err
++	}
++	if _, err := RequireSystemAdmin(acc.ID); err != nil {
++		return nil, err
++	}
++	token, err := jwt.GenerateToken(acc.ID, acc.Username, acc.RoleID, acc.SessionVersion)
++	if err != nil {
++		return nil, err
++	}
++	return &LoginResult{Token: token, Account: acc, Permissions: Accounts.PermissionCodes(acc)}, nil
++}
++
+ type LoginResult struct {
+ 	Token          string           `json:"token"`
+ 	Account        *account.Account `json:"account"`
+--- a/router/init.go
++++ b/router/init.go
+@@ -20,6 +20,7 @@
+ 	"headscale-panel/pkg/conf"
+ 	"headscale-panel/pkg/constants"
+ 	"headscale-panel/pkg/log"
++	"headscale-panel/pkg/unifyerror"
+ 	"headscale-panel/router/controllers"
+ 	"headscale-panel/router/middleware"
+ 	"headscale-panel/router/services"
+@@ -82,6 +83,25 @@
+ 	api.POST("/auth/login", middleware.RateLimitMiddleware(authLimiter), authController.Login)
+ 	api.POST("/auth/register", middleware.RateLimitMiddleware(authLimiter), authController.Register)
+ 	api.GET("/auth/status", authController.AuthStatus)
++	if os.Getenv("HEADSCALE_UI_SOCKET") != "" && os.Getenv("HEADSCALE_UI_API_SOCKET") != "" {
++		api.POST("/auth/tailnet", func(c *gin.Context) {
++			if c.GetHeader("Remote-User") != "kradalby" {
++				unifyerror.Fail(c, unifyerror.Forbidden())
++				return
++			}
++			result, err := services.LoginTailnetOperator()
++			if err != nil {
++				unifyerror.Fail(c, err)
++				return
++			}
++			c.Header("Cache-Control", "no-store")
++			unifyerror.Success(c, gin.H{
++				"token":       result.Token,
++				"account":     services.BuildMeViewFromAccount(result.Account, result.Permissions),
++				"permissions": result.Permissions,
++			})
++		})
++	}
+ 	api.GET("/auth/panel-sso/login", authController.PanelSSOLogin)
+ 	api.GET("/auth/panel-sso/callback", authController.PanelSSOCallback)
+ 

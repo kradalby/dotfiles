@@ -1,0 +1,186 @@
+--- a/main.go
++++ b/main.go
+@@ -5,11 +5,12 @@
+ 	"headcontrol/internal/handler"
+ 	"headcontrol/internal/store"
+ 	"log"
++	"net"
+ 	"net/http"
++	"os"
+ )
+ 
+ func main() {
+-	port := flag.String("port", "8080", "Server port")
+ 	dbPath := flag.String("db", "headcontrol.db", "SQLite database path")
+ 	flag.Parse()
+ 
+@@ -18,6 +19,9 @@
+ 		log.Fatalf("database: %v", err)
+ 	}
+ 	defer s.Close()
++	if err := s.SaveSettings("http://localhost", "tailnet-managed"); err != nil {
++		log.Fatal(err)
++	}
+ 
+ 	h, err := handler.New(s, "templates")
+ 	if err != nil {
+@@ -26,14 +30,13 @@
+ 
+ 	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
+ 
+-	http.HandleFunc("/setup", h.SetupPage)
+-	http.HandleFunc("/api/test-connection", h.TestConnection)
+-	http.HandleFunc("/api/save-settings", h.SaveSettings)
++	http.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
++		w.WriteHeader(http.StatusOK)
++	})
+ 
+ 	http.HandleFunc("/", h.RequireSetup(h.DashboardPage))
+ 	http.HandleFunc("/users", h.RequireSetup(h.UsersPage))
+ 	http.HandleFunc("/nodes", h.RequireSetup(h.NodesPage))
+-	http.HandleFunc("/settings", h.RequireSetup(h.SettingsPage))
+ 
+ 	http.HandleFunc("/dashboard/summary", h.RequireSetup(h.DashboardSummary))
+ 	http.HandleFunc("/users/table", h.RequireSetup(h.UsersTable))
+@@ -50,10 +53,11 @@
+ 	http.HandleFunc("/api/nodes/tags", h.RequireSetup(h.SetNodeTags))
+ 	http.HandleFunc("/api/nodes/routes", h.RequireSetup(h.SetNodeRoutes))
+ 
+-	http.HandleFunc("/api/update-settings", h.RequireSetup(h.UpdateSettings))
+-
+-	log.Printf("HeadControl starting on http://localhost:%s", *port)
+-	if err := http.ListenAndServe(":"+*port, nil); err != nil {
++	listener, err := net.Listen("unix", os.Getenv("HEADSCALE_UI_SOCKET"))
++	if err != nil {
++		log.Fatal(err)
++	}
++	if err := http.Serve(listener, nil); err != nil {
+ 		log.Fatalf("server: %v", err)
+ 	}
+ }
+--- a/internal/headscale/client.go
++++ b/internal/headscale/client.go
+@@ -2,13 +2,15 @@
+ 
+ import (
+ 	"bytes"
+-	"crypto/tls"
++	"context"
+ 	"encoding/json"
+ 	"fmt"
+ 	"headcontrol/internal/model"
+ 	"io"
+ 	"log"
++	"net"
+ 	"net/http"
++	"os"
+ 	"strings"
+ 	"time"
+ )
+@@ -26,7 +28,9 @@
+ 		HTTPClient: &http.Client{
+ 			Timeout: 15 * time.Second,
+ 			Transport: &http.Transport{
+-				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
++				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
++					return (&net.Dialer{}).DialContext(ctx, "unix", os.Getenv("HEADSCALE_UI_API_SOCKET"))
++				},
+ 			},
+ 		},
+ 	}
+@@ -92,7 +96,7 @@
+ 	if err != nil {
+ 		return err
+ 	}
+-	if status != 200 {
++	if status != 200 && status != 204 {
+ 		return fmt.Errorf("delete failed with status %d", status)
+ 	}
+ 	return nil
+--- a/templates/layout/layout.html
++++ b/templates/layout/layout.html
+@@ -23,8 +23,8 @@
+     <link rel="stylesheet" href="/static/css/theme/nord.css">
+     <link rel="stylesheet" href="/static/css/theme/rose.css">
+     <link rel="stylesheet" href="/static/css/theme/monokai.css">
+-    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+-    <script src="https://unpkg.com/lucide@latest"></script>
++    <script src="/static/js/htmx.min.js"></script>
++    <script src="/static/js/lucide.min.js"></script>
+ </head>
+ 
+ <body>
+--- a/templates/pages/users.html
++++ b/templates/pages/users.html
+@@ -81,7 +81,7 @@
+                 <i data-lucide="x"></i>
+             </button>
+         </div>
+-        <form hx-post="/api/users/create" hx-target="#toast-container" hx-swap="beforeend" hx-on::after-request="if(event.detail.successful){HC.Modal.close('create-user-modal');HC.refreshUsers();}">
++        <form hx-post="/api/users/create" hx-target="#toast-container" hx-swap="beforeend" data-refresh-table="users">
+             <div class="modal-body">
+                 <div class="form-group">
+                     <label class="form-label">Username *</label>
+@@ -115,7 +115,7 @@
+                 <i data-lucide="x"></i>
+             </button>
+         </div>
+-        <form hx-post="/api/users/rename" hx-target="#toast-container" hx-swap="beforeend" hx-on::after-request="if(event.detail.successful){HC.Modal.close('rename-user-modal');HC.refreshUsers();}">
++        <form hx-post="/api/users/rename" hx-target="#toast-container" hx-swap="beforeend" data-refresh-table="users">
+             <div class="modal-body">
+                 <input type="hidden" name="oldId" id="rename-user-id">
+                 <p class="mb-4">Renaming user: <strong id="rename-user-current"></strong></p>
+@@ -143,7 +143,7 @@
+                 <i data-lucide="x"></i>
+             </button>
+         </div>
+-        <form hx-post="/api/users/delete" hx-target="#toast-container" hx-swap="beforeend" hx-on::after-request="if(event.detail.successful){HC.Modal.close('delete-user-modal');HC.refreshUsers();}">
++        <form hx-post="/api/users/delete" hx-target="#toast-container" hx-swap="beforeend" data-refresh-table="users">
+             <div class="modal-body">
+                 <input type="hidden" name="id" id="delete-user-id">
+                 <p>Are you sure you want to delete user <strong id="delete-user-name"></strong>?</p>
+--- a/templates/pages/nodes.html
++++ b/templates/pages/nodes.html
+@@ -124,7 +124,7 @@
+                 <i data-lucide="x"></i>
+             </button>
+         </div>
+-        <form hx-post="/api/nodes/rename" hx-target="#toast-container" hx-swap="beforeend" hx-on::after-request="if(event.detail.successful){HC.Modal.close('rename-node-modal');HC.refreshNodes();}">
++        <form hx-post="/api/nodes/rename" hx-target="#toast-container" hx-swap="beforeend" data-refresh-table="nodes">
+             <div class="modal-body">
+                 <input type="hidden" name="nodeId" id="rename-node-id">
+                 <p class="mb-4">Renaming node: <strong id="rename-node-current"></strong></p>
+@@ -152,7 +152,7 @@
+                 <i data-lucide="x"></i>
+             </button>
+         </div>
+-        <form hx-post="/api/nodes/expire" hx-target="#toast-container" hx-swap="beforeend" hx-on::after-request="if(event.detail.successful){HC.Modal.close('expire-node-modal');HC.refreshNodes();}">
++        <form hx-post="/api/nodes/expire" hx-target="#toast-container" hx-swap="beforeend" data-refresh-table="nodes">
+             <div class="modal-body">
+                 <input type="hidden" name="nodeId" id="expire-node-id">
+                 <p>Are you sure you want to expire node <strong id="expire-node-name"></strong>?</p>
+@@ -177,7 +177,7 @@
+                 <i data-lucide="x"></i>
+             </button>
+         </div>
+-        <form hx-post="/api/nodes/delete" hx-target="#toast-container" hx-swap="beforeend" hx-on::after-request="if(event.detail.successful){HC.Modal.close('delete-node-modal');HC.refreshNodes();}">
++        <form hx-post="/api/nodes/delete" hx-target="#toast-container" hx-swap="beforeend" data-refresh-table="nodes">
+             <div class="modal-body">
+                 <input type="hidden" name="nodeId" id="delete-node-id">
+                 <p>Are you sure you want to delete node <strong id="delete-node-name"></strong>?</p>
+--- a/static/js/app.js
++++ b/static/js/app.js
+@@ -243,3 +243,13 @@
+ document.addEventListener('htmx:pushedIntoHistory', function () {
+     HC.Nav.update();
+ });
++
++// Keep modal refresh in the bundled script so the browser can enforce CSP.
++document.body.addEventListener('htmx:afterRequest', function (event) {
++    var form = event.detail.elt;
++    var table = form.dataset.refreshTable;
++    if (!event.detail.successful || !table) return;
++    HC.Modal.close(form.closest('.modal-overlay').id);
++    if (table === 'users') HC.refreshUsers();
++    if (table === 'nodes') HC.refreshNodes();
++});

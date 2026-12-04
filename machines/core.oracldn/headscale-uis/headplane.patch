@@ -1,0 +1,48 @@
+--- a/runtime/http.ts
++++ b/runtime/http.ts
+@@ -244,7 +244,7 @@
+     ? createHttpsServer(opts.tls, opts.listener)
+     : createHttpServer(opts.listener);
+ 
+-  server.listen(opts.port, opts.host, () => {
++  const onListen = () => {
+     const proto = opts.tls ? "https" : "http";
+     log.info("Listening on %s://%s:%s", proto, opts.host, opts.port);
+ 
+@@ -254,7 +254,10 @@
+         log.error("Failed to write listen file %s: %s", path, err);
+       });
+     }
+-  });
++  };
++  const socket = process.env.HEADSCALE_UI_SOCKET;
++  if (socket) server.listen(socket, onListen);
++  else server.listen(opts.port, opts.host, onListen);
+ 
+   const shutdown = async (signal: string) => {
+     log.info("Received %s, shutting down...", signal);
+--- a/app/server/app.ts
++++ b/app/server/app.ts
+@@ -52,7 +52,7 @@
+ // TODO: Move reverse proxy translation from OIDC logic to here. That kind of
+ // translation is needed for other things too, we should have it here.
+ function getLoadContext(request: Request, client: ClientAddress) {
+-  ctx.auth.registerRequestClientAddress(request, client.address);
++  ctx.auth.registerRequestClientAddress(request, process.env.HEADSCALE_UI_SOCKET ? "127.0.0.1" : client.address);
+   return createRouterContext(ctx);
+ }
+ 
+--- a/app/server/headscale/api/transport.ts
++++ b/app/server/headscale/api/transport.ts
+@@ -58,7 +58,10 @@
+ }
+ 
+ export async function createTransport(opts: TransportOptions): Promise<Transport> {
+-  const agent = await createUndiciAgent(opts.certPath);
++  const socketPath = process.env.HEADSCALE_UI_API_SOCKET;
++  const agent = socketPath
++    ? new Agent({ connect: { socketPath } })
++    : await createUndiciAgent(opts.certPath);
+   const baseUrl = opts.url;
+ 
+   async function rawRequest(
