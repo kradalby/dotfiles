@@ -11,6 +11,7 @@ pkgs.runCommand "ac-test"
       jq
       flock
       rex-cli
+      util-linux
       python3
       codex
       ruff
