@@ -11,66 +11,78 @@ let
     inherit inputs;
   };
   headscale = config.services.headscale;
+  upstream = "http://${headscale.settings.listen_addr}";
   runtime = "/run/headscale-uis";
-  keyDir = "/run/headscale-ui-key";
+  credentials = "/var/lib/headscale-ui-credentials";
   inherit (import ./health.nix) healthPort;
   gatewayUser = "headscale-ui-gateway";
-  apiGroup = "headscale-ui-api";
   definitions = import ./consoles.nix;
-  backends = lib.filterAttrs (_: definition: !(definition.static or false)) definitions;
+  backends = lib.filterAttrs (_: definition: definition ? port) definitions;
+  backendPorts = lib.concatMapStringsSep ", " (backend: toString backend.port) (
+    builtins.attrValues backends
+  );
+  addr = name: "127.0.0.1:${toString backends.${name}.port}";
   consoles = lib.mapAttrs (
     name: definition:
     definition
     // {
       host = "${name}.dalby.ts.net";
     }
-    // (
-      if definition.static or false then
-        { root = "${packages.${name}}/share"; }
-      else
-        { socket = "/run/${name}/http.sock"; }
-    )
+    // lib.optionalAttrs (!(definition ? port)) { root = "${packages.${name}}/share"; }
   ) definitions;
   gatewayConf = import ./gateway.nix {
     inherit
-      keyDir
       pkgs
       consoles
       runtime
+      upstream
       healthPort
       ;
-    upstream = headscale.settings.listen_addr;
   };
-  key = pkgs.writeShellApplication {
-    name = "headscale-ui-key";
-    runtimeInputs = [
-      headscale.package
-      pkgs.jq
-    ];
-    text = builtins.readFile ./key.sh;
-  };
+  backendFirewall = pkgs.writeText "headscale-ui-backends.nft" ''
+    destroy table inet headscale_ui_backends
+    table inet headscale_ui_backends {
+      chain input {
+        type filter hook input priority -10; policy accept;
+        iifname != "lo" tcp dport { ${backendPorts} } drop
+      }
+      chain output {
+        type filter hook output priority -10; policy accept;
+        oifname "lo" tcp dport { ${backendPorts} } meta skuid != "${gatewayUser}" reject with tcp reset
+      }
+    }
+  '';
   headplaneConfig = pkgs.writeText "headplane.yaml" (
     builtins.toJSON {
       server = {
         host = "127.0.0.1";
-        port = 3000;
+        port = backends.headplane.port;
         base_path = "/admin";
         base_url = "https://${consoles.headplane.host}";
-        cookie_secret_path = "/run/headplane/cookie-secret";
+        cookie_secret_path = "/var/lib/headplane/cookie-secret";
         cookie_secure = true;
-        proxy_auth = {
-          enabled = true;
-          user_header = "Remote-User";
-        };
         data_path = "/var/lib/headplane";
       };
       headscale = {
-        url = "http://localhost";
+        url = upstream;
         public_url = headscale.settings.server_url;
-        api_key = "tailnet-managed";
       };
     }
   );
+  withJWTSecret =
+    name:
+    pkgs.writeShellScript "${name}-start" ''
+      set -eu
+      umask 077
+      secret="$STATE_DIRECTORY/encryption-key"
+      if [ ! -s "$secret" ]; then
+        ${lib.getExe pkgs.openssl} rand -hex 32 > "$secret.new"
+        mv "$secret.new" "$secret"
+      fi
+      read -r JWT_SECRET < "$secret"
+      export JWT_SECRET
+      exec ${lib.getExe packages.${name}}
+    '';
   sandbox = {
     NoNewPrivileges = true;
     ProtectSystem = "strict";
@@ -81,27 +93,33 @@ let
     ProtectControlGroups = true;
     RestrictSUIDSGID = true;
     LimitCORE = 0;
+    RestrictAddressFamilies = [
+      "AF_UNIX"
+      "AF_INET"
+      "AF_INET6"
+    ];
+    IPAddressDeny = "any";
+    IPAddressAllow = "localhost";
   };
   backendUnit = name: {
     description = "${name} Headscale test console";
     wantedBy = [ "multi-user.target" ];
-    wants = [ "headscale-ui-gateway.service" ];
-    after = [ "headscale-ui-gateway.service" ];
+    requires = [ "headscale-ui-backends.service" ];
+    wants = [ "headscale.service" ];
+    after = [
+      "headscale-ui-backends.service"
+      "headscale.service"
+    ];
     environment = {
-      HEADSCALE_UI_API_SOCKET = "${runtime}/api.sock";
-      HEADSCALE_UI_SOCKET = consoles.${name}.socket;
       GOMAXPROCS = "2";
       UV_THREADPOOL_SIZE = "2";
     };
     serviceConfig = sandbox // {
       User = name;
       Group = name;
-      SupplementaryGroups = [ apiGroup ];
-      RuntimeDirectory = name;
-      RuntimeDirectoryMode = "0750";
-      UMask = "0007";
-      PrivateNetwork = true;
-      RestrictAddressFamilies = [ "AF_UNIX" ];
+      StateDirectory = name;
+      StateDirectoryMode = "0700";
+      UMask = "0077";
       Restart = "on-failure";
       RestartSec = 5;
       ExecStart = lib.getExe packages.${name};
@@ -113,103 +131,92 @@ in
     endpoints."tcp:443" = "tls-terminated-tcp://unix:${runtime}/ingress/${name}.sock";
   }) consoles;
 
-  users.groups = lib.genAttrs (
-    [
-      apiGroup
-      gatewayUser
-    ]
-    ++ builtins.attrNames backends
-  ) (_: { });
-  # The privileged key helper must only open files in a root-owned directory.
-  systemd.tmpfiles.rules = [ "d ${keyDir} 0750 root ${gatewayUser} -" ];
-  users.users =
-    lib.mapAttrs (name: _: {
-      isSystemUser = true;
-      group = name;
-    }) backends
-    // {
-      ${gatewayUser} = {
-        isSystemUser = true;
-        group = apiGroup;
-      };
-    };
+  users.groups = lib.genAttrs ([ gatewayUser ] ++ builtins.attrNames backends) (_: { });
+  users.users = lib.genAttrs (builtins.attrNames backends ++ [ gatewayUser ]) (name: {
+    isSystemUser = true;
+    group = name;
+  });
+  systemd.tmpfiles.rules = [ "d ${credentials} 0700 root root -" ];
 
   systemd.services = lib.mapAttrs (name: _: backendUnit name) backends // {
+    # Tailnet grants must also cover apps that trust every connection to their backend.
+    headscale-ui-backends = {
+      description = "Private Headscale console listeners";
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${lib.getExe pkgs.nftables} -f ${backendFirewall}";
+        ExecReload = "${lib.getExe pkgs.nftables} -f ${backendFirewall}";
+        ExecStop = "${lib.getExe pkgs.nftables} delete table inet headscale_ui_backends";
+      };
+    };
     headplane = lib.recursiveUpdate (backendUnit "headplane") {
       environment.HEADPLANE_CONFIG_PATH = headplaneConfig;
       preStart = ''
-        umask 077
-        ${lib.getExe pkgs.openssl} rand -hex 16 | tr -d '\n' > "$RUNTIME_DIRECTORY/cookie-secret"
+        secret="$STATE_DIRECTORY/cookie-secret"
+        if [ ! -s "$secret" ]; then
+          printf '%s' "$(${lib.getExe pkgs.openssl} rand -hex 16)" > "$secret.new"
+          mv "$secret.new" "$secret"
+        fi
       '';
-      serviceConfig = {
-        StateDirectory = "headplane";
-        StateDirectoryMode = "0700";
-      };
     };
     headcontrol = lib.recursiveUpdate (backendUnit "headcontrol") {
-      serviceConfig.WorkingDirectory = "${packages.headcontrol}/share/headcontrol";
-      serviceConfig.ExecStart = "${lib.getExe packages.headcontrol} -db /run/headcontrol/settings.db";
+      serviceConfig = {
+        WorkingDirectory = "${packages.headcontrol}/share/headcontrol";
+        ExecStart = "${lib.getExe packages.headcontrol} -port ${toString backends.headcontrol.port} -db /var/lib/headcontrol/settings.db";
+      };
     };
     headscale-panel = lib.recursiveUpdate (backendUnit "headscale-panel") {
       environment = {
+        SYSTEM_PORT = addr "headscale-panel";
         SYSTEM_BASE_URL = "https://${consoles.headscale-panel.host}";
         FRONTEND_DIR = "${packages.headscale-panel-frontend}/share";
-        JWT_SECRET_FILE = "/var/lib/headscale-panel/encryption-key";
       };
-      preStart = ''
-        umask 077
-        if [ ! -s "$JWT_SECRET_FILE" ]; then
-          ${lib.getExe pkgs.openssl} rand -hex 32 > "$JWT_SECRET_FILE.new"
-          mv "$JWT_SECRET_FILE.new" "$JWT_SECRET_FILE"
-        fi
-      '';
       serviceConfig = {
-        StateDirectory = "headscale-panel";
-        StateDirectoryMode = "0700";
         WorkingDirectory = "/var/lib/headscale-panel";
+        ExecStart = withJWTSecret "headscale-panel";
       };
+    };
+    headscale-yoofi = lib.recursiveUpdate (backendUnit "headscale-yoofi") {
+      environment = {
+        SERVER_LISTEN = addr "headscale-yoofi";
+        HEADSCALE_SERVER = upstream;
+        DIST_FRONTEND = "${packages.headscale-yoofi-frontend}/share";
+        SQLITE_LOCATION = "/var/lib/headscale-yoofi/database.db";
+        RE_GENERATE_R = "/var/lib/headscale-yoofi/encryption-key";
+        PRODUCTION_BUILD = "true";
+      };
+      serviceConfig.ExecStart = withJWTSecret "headscale-yoofi";
     };
     panescale = lib.recursiveUpdate (backendUnit "panescale") {
       environment = {
-        SOCKET_PATH = consoles.panescale.socket;
+        HOST = "127.0.0.1";
+        PORT = toString backends.panescale.port;
         ORIGIN = "https://${consoles.panescale.host}";
+        HEADSCALE_URL = upstream;
         TAILSCALE_LOCALAPI_SOCKET = "/run/panescale/disabled-tailscaled.sock";
       };
-      serviceConfig.InaccessiblePaths = [ "-/run/tailscale" ];
+      serviceConfig = {
+        EnvironmentFile = "-${credentials}/panescale.env";
+        InaccessiblePaths = [ "-/run/tailscale" ];
+      };
     };
     headscale-ui-gateway = {
-      description = "Headscale test console ingress and API gateway";
+      description = "Headscale test console ingress";
       wantedBy = [ "multi-user.target" ];
-      requires = [ "headscale.service" ];
-      after = [ "headscale.service" ];
-      partOf = [ "headscale.service" ];
-      environment.HEADSCALE_UNIX_SOCKET = headscale.settings.unix_socket;
-      path = [ pkgs.coreutils ];
+      requires = [ "headscale-ui-backends.service" ];
+      after = [ "headscale-ui-backends.service" ];
       serviceConfig = sandbox // {
         User = gatewayUser;
-        Group = apiGroup;
-        SupplementaryGroups = [ gatewayUser ] ++ builtins.attrNames backends;
+        Group = gatewayUser;
         RuntimeDirectory = "headscale-uis";
-        RuntimeDirectoryMode = "0750";
-        UMask = "0007";
-        ExecStartPre = [
-          "${pkgs.coreutils}/bin/install -d -m 0700 ${runtime}/ingress"
-          "+${lib.getExe key} ${keyDir} create"
-          "+${pkgs.coreutils}/bin/chgrp ${gatewayUser} ${keyDir}/authorization.conf"
-          "+${pkgs.coreutils}/bin/chmod 0440 ${keyDir}/authorization.conf"
-        ];
+        RuntimeDirectoryMode = "0700";
+        UMask = "0077";
+        ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0700 ${runtime}/ingress";
         ExecStart = "${lib.getExe pkgs.nginx} -e stderr -c ${gatewayConf}";
-        ExecStopPost = "+${lib.getExe key} ${keyDir} revoke";
         KillSignal = "SIGQUIT";
-        RestrictAddressFamilies = [
-          "AF_UNIX"
-          "AF_INET"
-        ];
-        IPAddressDeny = "any";
-        IPAddressAllow = "localhost";
         Restart = "always";
         RestartSec = 5;
-        RuntimeMaxSec = "24h";
       };
     };
   };
