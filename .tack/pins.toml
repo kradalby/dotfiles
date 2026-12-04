@@ -349,3 +349,53 @@ tag = "v{version}"
 [inputs.images.stirling-pdf]
 url = "gh:Stirling-Tools/Stirling-PDF"
 tag = "v{version}"
+
+[groups.headscale-uis]
+type = "fetch"
+
+[inputs.headscale-uis.headscale-ui]
+url = "https://github.com/gurucomputing/headscale-ui/releases/download/{tag}/headscale-ui.zip"
+type = "fixed"
+unpack = "file"
+tag = "{version}"
+
+[inputs.headscale-uis.headplane]
+url = "gh:tale/headplane/main"
+
+[inputs.headscale-uis.headscale-admin]
+url = "https://github.com/GoodiesHQ/headscale-admin/releases/download/{tag}/admin.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+
+[inputs.headscale-uis.headscale-piying]
+url = "gh:wszgrcy/headscale-piying/master"
+
+[inputs.headscale-uis.headcontrol]
+url = "gh:ahmadzip/HeadControl/main"
+
+[inputs.headscale-uis.headscale-panel]
+url = "gh:headscale-panel/panel/feat-0.30"
+
+[inputs.headscale-uis.headscale-munmun]
+url = "gh:MunMunMiao/headscale-ui/main"
+
+[inputs.headscale-uis.headscale-web]
+url = "https://github.com/Mystery00/headscale-web/releases/download/{tag}/headscale-web-static.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+
+[inputs.headscale-uis.headscale-webui]
+url = "gh:jamebal/headscale-webui/main"
+
+[inputs.headscale-uis.panescale]
+url = "gh:pleahmacaka/tailnet/main"
+
+[inputs.headscale-uis.headscale-yoofi]
+url = "gh:ernestoyoofi/headscale-ui/main"
+
+# Original HeadControl setup script for the offline browser test.
+[inputs.headcontrol-htmx]
+url = "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js"
+type = "fixed"

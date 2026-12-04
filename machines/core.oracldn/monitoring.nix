@@ -6,6 +6,8 @@
   ...
 }:
 let
+  headscaleUIHealth = import ./headscale-uis/health.nix;
+
   # Dot-free flake keys match tailnet names and select each host once.
   allHosts = lib.filter (host: !(lib.hasInfix "." host)) (
     lib.attrNames inputs.self.nixosConfigurations
@@ -781,6 +783,11 @@ in
             # 503 until the first upstream poll succeeds
             "http://${config.services.github-star-feed.listenAddr}/feed"
           ];
+        }
+        {
+          target = "core-oracldn";
+          labels.__param_module = "http_inference";
+          targets = headscaleUIHealth.targets;
         }
         {
           target = "dev-oracfurt";

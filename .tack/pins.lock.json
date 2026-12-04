@@ -28,7 +28,18 @@
     "grafana-incus": "https://grafana.com/api/dashboards/19727/revisions/2/download",
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
     "grafana-sloth": "https://grafana.com/api/dashboards/14348/revisions/5/download",
+    "headcontrol": "github:ahmadzip/HeadControl/main",
+    "headcontrol-htmx": "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js",
+    "headplane": "github:tale/headplane/main",
     "headscale": "github:juanfont/headscale/main",
+    "headscale-admin": "https://github.com/GoodiesHQ/headscale-admin/releases/download/{tag}/admin.tar.gz",
+    "headscale-munmun": "github:MunMunMiao/headscale-ui/main",
+    "headscale-panel": "github:headscale-panel/panel/feat-0.30",
+    "headscale-piying": "github:wszgrcy/headscale-piying/master",
+    "headscale-ui": "https://github.com/gurucomputing/headscale-ui/releases/download/{tag}/headscale-ui.zip",
+    "headscale-web": "https://github.com/Mystery00/headscale-web/releases/download/{tag}/headscale-web-static.tar.gz",
+    "headscale-webui": "github:jamebal/headscale-webui/main",
+    "headscale-yoofi": "github:ernestoyoofi/headscale-ui/main",
     "herald": "https://github.com/herald-email/herald-mail-app/releases/download/{tag}/herald-{tag}-linux-amd64.tar.gz",
     "hermes-agent": "github:NousResearch/hermes-agent",
     "home-manager": "github:nix-community/home-manager/release-26.05",
@@ -53,6 +64,7 @@
     "nixpkgs-master": "github:NixOS/nixpkgs/master",
     "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-26.05",
     "nixpkgs-unstable": "github:NixOS/nixpkgs/nixpkgs-unstable",
+    "panescale": "github:pleahmacaka/tailnet/main",
     "pi-aperture-models": "github:raggi/aperture-models",
     "pm-cli": "github:bscott/pm-cli",
     "ragenix": "github:yaxitech/ragenix",
@@ -400,6 +412,38 @@
     "sha256": "sha256-kmJoFy8ZmSKN0WsoBUQEepOpfNfmTjGciKFzhcFgeCU=",
     "unpack": "file"
   },
+  "headcontrol": {
+    "type": "github",
+    "owner": "ahmadzip",
+    "repo": "HeadControl",
+    "rev": "cfdfc63c766af3658851ef766bd84ab678fe005a",
+    "narHash": "sha256-7BjRmJbGeMld0oDM5oL7qCTKiVEDIP8UNNkceprqlcU=",
+    "lastModified": 1770924669,
+    "archive": {
+      "hash": "sha256-Va+/AocmzZWMdBZhlOjhQhelmY+0e8K3H4dLWIEKPec=",
+      "outHash": "sha256-4NDSgxR+b1+58kH++0kFUg+ZXWDmgREA610d/+F3TgA="
+    },
+    "public": true
+  },
+  "headcontrol-htmx": {
+    "type": "fixed",
+    "url": "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js",
+    "sha256": "sha256-RJMXreeIHpSVENthSZHhlcOgmcTHkcJNrOxV+fSipFI=",
+    "unpack": "file"
+  },
+  "headplane": {
+    "type": "github",
+    "owner": "tale",
+    "repo": "headplane",
+    "rev": "4d97ffd5bebfee56ee4427d5acebdb165aa68dd1",
+    "narHash": "sha256-rtkCSjvz/nXA5I1OMmiL5OwHePetArRHJSg6la06cCI=",
+    "lastModified": 1795250739,
+    "archive": {
+      "hash": "sha256-u2e18Xoj4/JCbd8CPMJqLqeiKjL4lFuEEAjNJOI844U=",
+      "outHash": "sha256-hrBVDHX0C0tyUt3KaqQ9NbSwBvSDepejIoC99qNpkL8="
+    },
+    "public": true
+  },
   "headscale": {
     "type": "github",
     "owner": "juanfont",
@@ -407,6 +451,95 @@
     "rev": "f0c10b2a80a683ef496f2ae90ddc9e77753a1a8c",
     "narHash": "sha256-W0SfnINJ0o2OhRK5+pLJisUP4NUc/Z7CHQaWa8LcAmw=",
     "lastModified": 1796328364,
+    "public": true
+  },
+  "headscale-admin": {
+    "type": "fixed",
+    "url": "https://github.com/GoodiesHQ/headscale-admin/releases/download/v0.28.0/admin.tar.gz",
+    "sha256": "sha256-CHs/W3W+k97nKHPcWgWXVcMDx2dKdAaYSY1fnqnlpPA=",
+    "unpack": "file",
+    "tag": "v0.28.0",
+    "version": "0.28.0"
+  },
+  "headscale-munmun": {
+    "type": "github",
+    "owner": "MunMunMiao",
+    "repo": "headscale-ui",
+    "rev": "9448425f77b33d97996220a4ea4ffea5aee34c68",
+    "narHash": "sha256-+Wvpe2jKlVkpqpSWoL9dVAG680ZNULXl7avcDgMQ798=",
+    "lastModified": 1794956348,
+    "archive": {
+      "hash": "sha256-a/DI7OerwAuWlARUG79bMjNDJO6VTD3TIxGA7Ep6grM=",
+      "outHash": "sha256-Id/ZMxyo1W1hw51Ul1Y/6PvBChqwC0esJ62WWzSQrrU="
+    },
+    "public": true
+  },
+  "headscale-panel": {
+    "type": "github",
+    "owner": "headscale-panel",
+    "repo": "panel",
+    "rev": "80c628c48e1d1e74e8a86fece1173a764230d7a5",
+    "narHash": "sha256-LQs4mx7cEVZuKsZydG4X5NWO0We603QCRnQ+d4hIoGg=",
+    "lastModified": 1795324152,
+    "archive": {
+      "hash": "sha256-c1kgaqDCMuj0JJssRL7HfxyCU5NA8hgssnmfr/ppNEw=",
+      "outHash": "sha256-mRPkdRdNw8eUuNMFWB+iby6WQROLrBSvw/3fo9XWAPU="
+    },
+    "public": true
+  },
+  "headscale-piying": {
+    "type": "github",
+    "owner": "wszgrcy",
+    "repo": "headscale-piying",
+    "rev": "2050ae94addd572c62484310af25186679a8c426",
+    "narHash": "sha256-FmcNQCrml/sGYgZHWCCYRBj5J37nlUJrcfc40goZjT8=",
+    "lastModified": 1773373092,
+    "archive": {
+      "hash": "sha256-24TNMQEhIktZ9A1N523KfaM2R78ipgVy6ATFZBNv2nM=",
+      "outHash": "sha256-trJIKgyH+5DCgMF6+8lBllDcmk++IYMAA5mcb4JIp40="
+    },
+    "public": true
+  },
+  "headscale-ui": {
+    "type": "fixed",
+    "url": "https://github.com/gurucomputing/headscale-ui/releases/download/2026.03.17/headscale-ui.zip",
+    "sha256": "sha256-6Vnd6DVpIzqGQ5F+XFj1lrQzcJVWuG+emYxynQGmyyk=",
+    "unpack": "file",
+    "tag": "2026.03.17",
+    "version": "2026.03.17"
+  },
+  "headscale-web": {
+    "type": "fixed",
+    "url": "https://github.com/Mystery00/headscale-web/releases/download/v0.1.9/headscale-web-static.tar.gz",
+    "sha256": "sha256-sf9c7VGbIXnHziNCFKSgplIlc6mmHrStEel7hOrWoZI=",
+    "unpack": "file",
+    "tag": "v0.1.9",
+    "version": "0.1.9"
+  },
+  "headscale-webui": {
+    "type": "github",
+    "owner": "jamebal",
+    "repo": "headscale-webui",
+    "rev": "9379b962b8638517495f6117bf2bb9ea04f285e9",
+    "narHash": "sha256-6wgS3+L8qE+ZLiyxk9QIF6mcRT0AeBy+AuPkvzisyns=",
+    "lastModified": 1784714971,
+    "archive": {
+      "hash": "sha256-tqdwwe9V6gKV3m+7/oZq4BRPtBahTmJzAnKtGe620oY=",
+      "outHash": "sha256-Xz1zaNfusyiqmnHkqzYA2BQ6FWZFolhxST/1MePlAxg="
+    },
+    "public": true
+  },
+  "headscale-yoofi": {
+    "type": "github",
+    "owner": "ernestoyoofi",
+    "repo": "headscale-ui",
+    "rev": "c21886fbd6529a03a0e5cf88e661a41a984427d3",
+    "narHash": "sha256-hgNj5AwUKm8BE1UIvDG0Xt2BPezI6uKRyNchW34fONU=",
+    "lastModified": 1767195670,
+    "archive": {
+      "hash": "sha256-A20RVla9w+jy7da4Q3myyUrachyPX7bscgXXGMwRX1g=",
+      "outHash": "sha256-aCa/0s/8OdVXzpZhQG4kgya/18tawxLCKOqi1YHdd0U="
+    },
     "public": true
   },
   "herald": {
@@ -657,6 +790,19 @@
     "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
     "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
     "lastModified": 1796090349,
+    "public": true
+  },
+  "panescale": {
+    "type": "github",
+    "owner": "pleahmacaka",
+    "repo": "tailnet",
+    "rev": "9e0e8b4f1a100dd7708c82bfb71341cc05f517e2",
+    "narHash": "sha256-yE/b9b3/WKM7Bx9E42ny05hgpnhU6mW1q0pRWo3cPrg=",
+    "lastModified": 1788398368,
+    "archive": {
+      "hash": "sha256-gW315AfcYP18ZQCC3s3+t153tw5bazuu1FckPqWiDAo=",
+      "outHash": "sha256-jybkm7xFlyFWXQXNrJ4IuBK4NsxJXW/aqUwAIIbs7rw="
+    },
     "public": true
   },
   "pi-aperture-models": {
