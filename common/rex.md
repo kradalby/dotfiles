@@ -1,8 +1,7 @@
 # Rex rollout
 
-The `Rex snapshot` workflow checks the upstream snapshot channel daily. It
-opens a draft when the pin changes, then dispatches the ARM and Darwin cache
-builds. Review the pin and CI before deployment.
+Update Rex with `tack update rex` through the usual pin review and CI process.
+Deploy the reviewed generation before checking running versions.
 
 On NixOS, `ac` talks to the system-managed login server over its Unix socket
 using the caller's UID. The login server starts the account server when needed.
