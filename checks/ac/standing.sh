@@ -20,11 +20,12 @@ socket="unix://$root/rex.sock"
 # A missing server must stay missing even when ambient settings allow autostart.
 if (
   export REX_AUTOSTART=true
-  rex ls >/dev/null 2>&1
+  main standing >/dev/null 2>&1
 ); then
   echo 'ac started a Rex server outside systemd' >&2
   exit 1
 fi
+[[ ! -S "$XDG_RUNTIME_DIR/rex/server.sock" ]]
 rex() {
   if [[ "${fail_inspect:-}" == 1 && "$*" == "--autostart=false session inspect "* ]]; then
     return 1
