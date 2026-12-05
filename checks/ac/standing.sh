@@ -6,6 +6,7 @@ source "$1"
 root=$(mktemp -d)
 export GIT_ROOT="$root/git" XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache"
 export XDG_RUNTIME_DIR="$root/run" XDG_STATE_HOME="$root/state"
+unset REX_SERVER REX_BLOCK REX_RUNTIME_DIR
 SHELL=$(command -v bash)
 export SHELL
 mkdir -m 700 "$XDG_RUNTIME_DIR"
@@ -16,6 +17,14 @@ cat >"$XDG_CONFIG_HOME/ac/standing.json" <<'JSON'
  {"repo":"infra","role":"","session":"app","tab":"infra"}]
 JSON
 socket="unix://$root/rex.sock"
+# A missing server must stay missing even when ambient settings allow autostart.
+if (
+  export REX_AUTOSTART=true
+  rex ls >/dev/null 2>&1
+); then
+  echo 'ac started a Rex server outside systemd' >&2
+  exit 1
+fi
 rex() {
   if [[ "${fail_inspect:-}" == 1 && "$*" == "--autostart=false session inspect "* ]]; then
     return 1

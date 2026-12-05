@@ -20,8 +20,7 @@
           ExecStart = "${pkgs.ac-web}/bin/ac-web";
           Restart = "always";
           RestartSec = 15;
-          # `ac spawn` autostarts the rex server when none runs, which puts it
-          # and every agent in this unit's cgroup. A restart must not kill them.
+          # Preserve sessions launched by older generations during migration.
           KillMode = "process";
           # Profile bin has `ac` (which bundles rex); system bin has git/tailscale
           # that ac and ac-web shell out to.

@@ -19,6 +19,17 @@ TAB=""
 
 # --- helpers ---
 
+rex() {
+  local server
+  if [[ -e /etc/rex/ac-server ]]; then
+    IFS= read -r server </etc/rex/ac-server || return 1
+    [[ -n "$server" ]] || return 1
+    command rex --server "$server" --autostart=false "$@"
+  else
+    command rex --autostart=false "$@"
+  fi
+}
+
 die() {
   echo "error: $*" >&2
   exit 1
@@ -452,8 +463,7 @@ ensure_job() (
     if [[ -z "$TAB" && "$slot" != "{}" ]]; then
       tab=$(jq -r .tab <<<"$slot") || return 1
     fi
-    # rex ls starts the server and restores its saved sessions before lookup.
-    # A failed inspection must never look like permission to create a tab.
+    # Require a complete inventory from the managed server before changing tabs.
     sessions=$(rex ls --json) || return 1
     inventory=$(job_windows "$sessions" "$fixed" "$known") || return 1
     target=$(jq -r --arg m "$meta" '
