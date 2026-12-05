@@ -106,14 +106,19 @@ in
     };
 
     systemd.user.services.ac-standing = {
-      Unit.Description = "ac — ensure standing agent tabs exist";
+      Unit = {
+        Description = "ac — ensure standing agent tabs exist";
+      }
+      // lib.optionalAttrs (config.services.rex.enable or false) {
+        Requires = [ "rex.service" ];
+        After = [ "rex.service" ];
+      };
       Service = {
         Type = "oneshot";
-        # An autostarted Rex server and its agents outlive reconciliation.
+        # Preserve sessions launched by older generations during migration.
         KillMode = "process";
         ExecStart = "${ac} standing";
-        # Agents inherit an autostarted server's env. /run/wrappers/bin first,
-        # per NixOS: without it `sudo` resolves to the non-setuid store symlink.
+        # Keep NixOS wrappers ahead of their non-setuid store binaries.
         Environment = [
           "PATH=/run/wrappers/bin:${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/usr/bin:/bin"
           "HOME=${config.home.homeDirectory}"
