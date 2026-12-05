@@ -20,14 +20,7 @@ TAB=""
 # --- helpers ---
 
 rex() {
-  local server
-  if [[ -e /etc/rex/ac-server ]]; then
-    IFS= read -r server </etc/rex/ac-server || return 1
-    [[ -n "$server" ]] || return 1
-    command rex --server "$server" --autostart=false "$@"
-  else
-    command rex --autostart=false "$@"
-  fi
+  command rex --autostart=false "$@"
 }
 
 die() {
