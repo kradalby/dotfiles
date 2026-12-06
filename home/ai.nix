@@ -6,7 +6,11 @@
 # JSON via builtins.toJSON and writes them into home.file entries;
 # machine configs can lib.mkForce those entries to substitute their
 # own merged version.
-{ lib, ... }:
+{
+  lib,
+  claudePlugins ? [ ],
+  ...
+}:
 {
   claude = {
     permissions = {
@@ -39,6 +43,9 @@
         "/usr/sbin"
         "/sbin"
       ];
+    }
+    // lib.optionalAttrs (claudePlugins != [ ]) {
+      CLAUDE_CODE_PLUGIN_DIRS = lib.concatMapStringsSep ":" toString claudePlugins;
     };
 
     alwaysThinkingEnabled = true;
