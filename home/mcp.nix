@@ -13,6 +13,7 @@ let
   home = config.home.homeDirectory;
   state = "${config.xdg.stateHome}/mcp";
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  claudePluginDirs = config.my.mutableJson.claude-settings.value.env.CLAUDE_CODE_PLUGIN_DIRS or null;
 
   # `{ url; }` or `{ command; args; }`.
   servers =
@@ -149,7 +150,7 @@ let
   merge = file: path: value: ''
     f=${lib.escapeShellArg file}
     v=${lib.escapeShellArg (builtins.toJSON value)}
-    if [ -f "$f" ] && ! ${jq} -e --argjson v "$v" ${lib.escapeShellArg "${path} == $v"} "$f" >/dev/null; then
+    if [ -z "''${DRY_RUN:-}" ] && [ -f "$f" ] && ! ${jq} -e --argjson v "$v" ${lib.escapeShellArg "${path} == $v"} "$f" >/dev/null; then
       tmp="$(mktemp "$f.XXXXXX")"
       if ${jq} -e --argjson v "$v" ${lib.escapeShellArg ''if type == "object" then ${path} = $v else error("expected a JSON object") end''} "$f" >"$tmp"; then
         run mv "$tmp" "$f"
@@ -188,6 +189,13 @@ in
         ${merge "${home}/.claude/settings.json" ".env.PATH" ai.claude.env.PATH}
       fi
     ''
+  );
+
+  # Claude reads the pinned plugins from settings so Rex never has to replay their paths.
+  config.home.activation.claudePluginDirs = lib.mkIf (claudePluginDirs != null) (
+    lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" ] (
+      merge "${home}/.claude/settings.json" ".env.CLAUDE_CODE_PLUGIN_DIRS" claudePluginDirs
+    )
   );
 
   # Clients rewrite these files, so they cannot be home.file symlinks.
