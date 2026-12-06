@@ -105,7 +105,35 @@ in
 
   config.programs.claude-code = lib.mkIf config.my.packages.ai.enable {
     enable = true;
-    package = pkgs.master.claude-code;
+    # Keep Claude's original launch path through Home Manager's plugin wrapper
+    # so Rex can identify the process when the resume hook reports it.
+    package =
+      let
+        claude = pkgs.master.claude-code;
+      in
+      pkgs.symlinkJoin {
+        name = "claude-code-launcher";
+        paths = [ claude ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          rm "$out/bin/claude"
+          makeWrapper ${lib.getExe claude} "$out/bin/claude" --run ${lib.escapeShellArg ''
+            # Rex replays the plugin flags that Home Manager prepends.
+            plugins=()
+            while [[ ''${1-} == --plugin-dir && $# -ge 2 ]]; do
+              plugins+=("$1" "$2")
+              shift 2
+            done
+            plugin_args=''${#plugins[@]}
+            if [[ ''${1-} == --resume ]] && (( plugin_args && $# >= plugin_args + 2 )) &&
+               [[ "$(printf '%q ' "''${@:3:plugin_args}")" == "$(printf '%q ' "''${plugins[@]}")" ]]; then
+              set -- "$1" "$2" "''${@:plugin_args + 3}"
+            fi
+            set -- "''${plugins[@]}" "$@"
+          ''}
+        '';
+        inherit (claude) meta;
+      };
     plugins = pkgs.claude-plugins;
   };
 
