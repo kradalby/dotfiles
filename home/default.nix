@@ -85,6 +85,14 @@ in
     };
   };
 
+  # Claude settings are only seeded once. Let the pinned Rex installer merge
+  # its resume hook into the live file as the upstream hook changes.
+  config.home.activation.rexClaudeHook = lib.mkIf config.programs.claude-code.enable (
+    lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" ] ''
+      run env CLAUDE_CONFIG_DIR="$HOME/.claude" ${pkgs.rex-cli}/bin/rex --autostart=false skill setup --agent claude
+    ''
+  );
+
   # These files are seeded once, so migrate just our hook and environment
   # setting. Preserve other tools' entries, user hooks, project trust, and providers.
   config.home.activation.codexSessionEnvironment = lib.mkIf (config.my.mutableJson ? codex) (
