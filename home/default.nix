@@ -5,7 +5,10 @@
   ...
 }:
 let
-  ai = import ./ai.nix { inherit lib; };
+  ai = import ./ai.nix {
+    inherit lib;
+    claudePlugins = lib.optionals config.my.packages.ai.enable pkgs.claude-plugins;
+  };
   agentsBase = builtins.readFile ../rc/AGENTS.md;
   agentsExtra = config.my.agents.extraInstructions;
   agentsContent = agentsBase + lib.optionalString (agentsExtra != "") ("\n" + agentsExtra);
@@ -106,7 +109,6 @@ in
   config.programs.claude-code = lib.mkIf config.my.packages.ai.enable {
     enable = true;
     package = pkgs.master.claude-code;
-    plugins = pkgs.claude-plugins;
   };
 
   # XDG-compliant configs. Anything the program insists on reading from $HOME
