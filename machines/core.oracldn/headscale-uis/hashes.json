@@ -1,0 +1,11 @@
+{
+  "headcontrol": "sha256-WA7PLEaT7lpBkIQHXbRSrQO7mfip4mRS7xMck6lVAFs=",
+  "headscale-munmun": "sha256-jBWTiMTGKI2aDlx/nHwQLcGncF19RZuoE3YA0GJ/OiU=",
+  "headscale-panel": "sha256-VlKhR8PJYr7QFKQXU9gLHcfyK3zRRtdSaLaMpfgfHDU=",
+  "headscale-panel-go": "sha256-ojmmCwYeq/FJ7dWxxozH5uIg1pieyjjq8ial8zuct5A=",
+  "headscale-piying": "sha256-eZrQ497BRZWiswqKgsJDxmikgqhHv0HHC4AXnKnbKEc=",
+  "headscale-webui": "sha256-jucmWUu+2IhSu36boQn7lV4iobEpQAWQgh/oaDV3W/8=",
+  "headscale-yoofi": "sha256-WtYivtaDkIHtnof0FkoRPsdLuFzt/3MncMtEhPMO02w=",
+  "headscale-yoofi-go": "sha256-tNIP8hmjRglxQN7wYUKbxn9LNtdwwbdPqklVgDw7AWQ=",
+  "panescale": "sha256-dqXhAqJnIPKFUgcHw+TEwWC6qEzmu3vVDZhkIjGV+dE="
+}
