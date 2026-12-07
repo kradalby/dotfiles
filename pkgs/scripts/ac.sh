@@ -118,16 +118,17 @@ job_windows() {
         | if $i == null then . else .[$i] += {slot: $job.meta, rank: $slot.key} end)'
 }
 
-pin_windows() {
-  local sid="$1" windows="$2" moves wid index
-  moves=$(jq -r '
-    map(.id) as $current
-    | ([.[] | select(.rank != null)] | sort_by(.rank)) +
-      [.[] | select(.rank == null and .role)]
-    | map(.id) | select(. != $current[:length])
-    | to_entries[] | [.key + 1, .value] | @tsv' <<<"$windows") || return 1
+sort_windows() {
+  local inventory="$1" session="${2:-}" moves sid wid index
+  moves=$(jq -r --arg session "$session" '
+    group_by(.session_id)[] | .[0].session_id as $sid
+    | select($session == "" or $session == $sid)
+    | map(.id) as $current
+    | sort_by(.rank == null, .rank, (.role | not), (.label // "" | ascii_downcase))
+    | map(.id) | select(. != $current)
+    | to_entries[] | [$sid, .key + 1, .value] | @tsv' <<<"$inventory") || return 1
   [[ -n "$moves" ]] || return 0
-  while IFS=$'\t' read -r index wid; do
+  while IFS=$'\t' read -r sid index wid; do
     rex window move -s "$sid" "$wid" --index "$index" >/dev/null || return 1
   done <<<"$moves"
 }
@@ -436,18 +437,22 @@ agent_argv() {
   printf '%s\0' "${cmd[@]}"
 }
 
-# Serialize lookup, creation and tagging across the CLI, web and standing unit.
-ensure_job() (
-  local dir="$1" repo="$2" branch="$3"
-  shift 3
-  local state="${XDG_STATE_HOME:-$HOME/.local/state}/ac" known=/dev/null
+# Sorting and job creation both depend on a consistent snapshot of Rex windows.
+with_window_lock() (
+  local operation="$1" state="${XDG_STATE_HOME:-$HOME/.local/state}/ac" known=/dev/null
+  shift
   mkdir -p "$state" || return 1
   exec 9>"$state/ensure.lock" || return 1
   flock -x 9 || return 1
+  [[ ! -f "$state/standing-windows.json" ]] || known="$state/standing-windows.json"
+  "$operation" "$known" "$state" "$@"
+)
 
+ensure_job() {
+  local known="$1" state="$2" dir="$3" repo="$4" branch="$5"
+  shift 5
   local fixed sessions inventory agent meta slot session tab target sid wid bid cmd=() created first=""
   fixed=$(standing_config) || return 1
-  [[ ! -f "$state/standing-windows.json" ]] || known="$state/standing-windows.json"
   for agent in "$@"; do
     meta=$(tab_meta "$repo" "$branch" "$agent")
     slot=$(jq -c --arg m "$meta" 'map(select(.meta == $m)) | first // {}' <<<"$fixed") || return 1
@@ -497,14 +502,12 @@ ensure_job() (
       known="$state/standing-windows.json"
       mv "$tmp" "$known" || return 1
     fi
-    local windows
-    windows=$(jq -c --arg s "$sid" 'map(select(.session_id == $s))' <<<"$inventory") || return 1
-    pin_windows "$sid" "$windows" || return 1
+    sort_windows "$inventory" "$sid" || return 1
     [[ -n "$first" ]] || first="$sid"$'\t'"$wid"
   done
   [[ -n "$first" ]] || return 1
   echo "$first"
-)
+}
 
 cmd_create_or_attach() {
   local repo="$1" branch="${2:-}"
@@ -522,7 +525,7 @@ cmd_create_or_attach() {
   fi
 
   local target sid wid
-  target=$(ensure_job "$dir" "$repo" "$branch" "$@")
+  target=$(with_window_lock ensure_job "$dir" "$repo" "$branch" "$@")
   [[ -n "$target" ]] || die "no agent started for $(display "$repo" "$branch")"
   IFS=$'\t' read -r sid wid <<<"$target"
 
@@ -549,7 +552,7 @@ cmd_spawn() {
     dir=$(find_main_worktree "$repo") || return 1
   fi
 
-  ensure_job "$dir" "$repo" "$branch" "$@" >/dev/null || return 1
+  with_window_lock ensure_job "$dir" "$repo" "$branch" "$@" >/dev/null || return 1
   echo "ensured: $(display "$repo" "$branch")"
 }
 
@@ -560,7 +563,7 @@ cmd_permagent() {
   ROLE="$role"
   local dir
   dir=$(find_main_worktree "$repo") || return 1
-  ensure_job "$dir" "$repo" "" "$@" >/dev/null || return 1
+  with_window_lock ensure_job "$dir" "$repo" "" "$@" >/dev/null || return 1
   echo "ensured: $(display "$repo" "")"
 }
 
@@ -595,7 +598,16 @@ cmd_list_porcelain() {
   done < <(ac_tabs)
 }
 
+sort_existing_sessions() {
+  local known="$1" sessions fixed inventory
+  sessions=$(rex --autostart=false ls --json 2>/dev/null) || return 0
+  fixed=$(standing_config) || return 1
+  inventory=$(job_windows "$sessions" "$fixed" "$known") || return 1
+  sort_windows "$inventory"
+}
+
 cmd_list_human() {
+  with_window_lock sort_existing_sessions || return 1
   local sid label wid meta repo branch role agent rows=""
   while IFS=$'\t' read -r sid label wid _ meta; do
     IFS='|' read -r _ repo branch role agent <<<"$meta"
@@ -705,15 +717,14 @@ Usage: ac [flags] [command|repo] [branch]
 Agent code tab manager. A job — a repo's main checkout, a role, or a branch —
 is one rex tab per agent, inside the rex session named after the repo (or -s).
 Claude only, unless -c/-x/-o ask for others. ac tags its panes, so it finds
-its tabs wherever they are and never opens one twice; your own tabs and
-sessions are left alone. Configured standing jobs reserve their tab names in
-their own session. ac remembers their window IDs and keeps roles, then fixed
-main agents, at the top in configuration order.
+its tabs wherever they are and never opens one twice. Configured standing jobs
+keep their positions at the top. Other role tabs follow, then the remaining
+tabs. Within each of those two groups, ac sorts by visible tab name (A–Z).
 
 Commands:
   <repo> [branch]        Open the job's tab if missing, then focus it and ask
                          the Rex app to show it
-  ls                     List ac tabs (also: no arguments)
+  ls                     Sort tabs in each session and list ac tabs (default)
   ls --porcelain         Tab-separated listing (for ac-web)
   spawn <repo> [branch]  Open the job's tab without showing it
   rm <handle|job>        Gracefully stop the agents and close their tabs.
@@ -837,7 +848,7 @@ main() {
 
   if [[ ${#args[@]} -eq 0 ]]; then
     cmd_list_human
-    return 0
+    return
   fi
 
   local first="${args[0]}"
