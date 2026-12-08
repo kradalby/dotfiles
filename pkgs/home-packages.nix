@@ -248,7 +248,7 @@ in
           ac
           (import ./scripts/gh-await-issue.nix { inherit pkgs; })
           (import ./scripts/gh-await-ci.nix { inherit pkgs; })
-          pkgs.unstable.mcp-nixos
+          pkgs.mcp-nixos
         ]
         ++ (with pkgs; [
           nodejs_26
@@ -281,9 +281,6 @@ in
           syncthing
           silicon
           nix-forecast
-          # nixos-26.05 ships a current lima/colima, so the stable set is no
-          # longer EOL. Unstable's lima 2.1.4 crashes cctools ld while linking
-          # limactl (SIGTRAP); 26.05's 2.1.3 is the last version that links.
           lima-full
           colima
         ]);

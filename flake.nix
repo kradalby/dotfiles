@@ -42,8 +42,8 @@
             ];
         };
 
-        # Stable's 0.5.11 can drop WAL pages on replication and its checkpoint
-        # test is flaky; both are fixed in 0.5.15. Drop once stable ships it.
+        # 0.5.19 stops replicating uncommitted WAL frames after a writer crash
+        # (benbjohnson/litestream#1581). Drop once stable ships >= 0.5.19.
         litestream = prev.unstable.litestream;
       };
 

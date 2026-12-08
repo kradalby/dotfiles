@@ -1,21 +1,10 @@
 {
   config,
-  lib,
-  pkgs,
-  inputs,
   ...
 }:
 {
-  imports = [
-    {
-      disabledModules = [ "services/home-automation/zigbee2mqtt.nix" ];
-      imports = [ "${inputs.nixpkgs-unstable}/nixos/modules/services/home-automation/zigbee2mqtt.nix" ];
-    }
-  ];
-
   services.zigbee2mqtt = {
     enable = true;
-    package = pkgs.unstable.zigbee2mqtt;
 
     settings = {
       homeassistant = {

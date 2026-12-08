@@ -132,7 +132,7 @@ in
     # Do install the docker CLI to talk to podman.
     # Not needed when virtualisation.docker.enable = true;
     (pkgs.docker_29.override { clientOnly = true; })
-    pkgs.unstable.lima-full
+    pkgs.lima-full
     pkgs.nodejs_26
     pkgs.incus
   ];
