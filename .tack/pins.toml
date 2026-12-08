@@ -108,9 +108,11 @@ url = "gh:yaxitech/ragenix"
 
 # Stock nixpkgs sd-image-aarch64 has no Pi5 support (no bcm2712 DTB, u-boot,
 # or [pi5] config.txt). Its own nixpkgs lacks lib/services, which
-# home-manager 26.05 needs.
+# home-manager needs.
+# TODO: back to main once it carries the glibc 2.44 __u128 kernel fix
+# (nvmd/nixos-raspberrypi#296, #308); only develop has it.
 [inputs.stable.nixos-raspberrypi]
-url = "gh:nvmd/nixos-raspberrypi/main"
+url = "gh:nvmd/nixos-raspberrypi/develop"
 
 # Prebuilt Rex. The login server dlopens the host's PAM modules, so keep one
 # pam and glibc in the process.
@@ -179,12 +181,12 @@ url = "kra:z2m-homekit"
 
 # Self-hosted garnix CI: our fork of znaniye/garnix-ci (selfhost), held on
 # branch nixos-2611: the reviewed GC and eval fixes plus the NixOS 26.11
-# journald fix, ahead of integration. Rebase the fork onto selfhost before
+# journald and fluent-bit fixes, ahead of integration. Rebase the fork onto selfhost before
 # moving the url back. Follows nothing: garnix pins its own nixpkgs and libkrun for
 # krun; overriding them risks breaking the action-runner.
 [inputs.ci.garnix-ci]
 url = "kra:garnix/nixos-2611"
-frozen = "b4a5771aae1061e66849bc29ac93981b197fff86"
+frozen = "feada108da16dc5c6417dae56005990c3034e03a"
 exclude_follow = ["*"]
 
 # garnix CI build logs as plain text, on the garnix VM.

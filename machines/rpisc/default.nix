@@ -21,6 +21,9 @@ in
   _module.args.nixos-raspberrypi = pi;
   nixpkgs.overlays = [
     pi.overlays.bootloader
+    pi.overlays.vendor-kernel
+    pi.overlays.vendor-firmware
+    pi.overlays.kernel-and-firmware
     pi.overlays.vendor-pkgs
   ];
   # Only the onboard Wi-Fi needs loadable firmware on this headless Pi 4B.

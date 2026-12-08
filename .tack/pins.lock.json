@@ -48,7 +48,7 @@
     "nefit-homekit": "github:kradalby/nefit-homekit",
     "nix-index-database": "github:nix-community/nix-index-database",
     "nix-rosetta-builder": "github:cpick/nix-rosetta-builder",
-    "nixos-raspberrypi": "github:nvmd/nixos-raspberrypi/main",
+    "nixos-raspberrypi": "github:nvmd/nixos-raspberrypi/develop",
     "nixpkgs-darwin": "github:NixOS/nixpkgs/nixpkgs-26.11",
     "nixpkgs-master": "github:NixOS/nixpkgs/master",
     "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-26.11",
@@ -290,9 +290,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "garnix",
-    "rev": "b4a5771aae1061e66849bc29ac93981b197fff86",
-    "narHash": "sha256-AKxeLI8ZX3b8EkefY7sZ/GLU/0EmjlodJoKhVXCc0h4=",
-    "lastModified": 1796722209,
+    "rev": "feada108da16dc5c6417dae56005990c3034e03a",
+    "narHash": "sha256-K72uwuu5ihPmlr9sCuCOreQT+xUUou372mqAmlX8sl0=",
+    "lastModified": 1796755949,
     "public": true
   },
   "garnixlogs": {
@@ -618,9 +618,9 @@
     "type": "github",
     "owner": "nvmd",
     "repo": "nixos-raspberrypi",
-    "rev": "7920be4944456464b22fb8ce6c387a346b3047e5",
-    "narHash": "sha256-NgCYUbNgGcrTyIzNpaCVSiRR3TmCDCfx4QX02NebE9A=",
-    "lastModified": 1795132576,
+    "rev": "7f464df5bc596ef61b72e74e87a9dba343eb356b",
+    "narHash": "sha256-rLVOXHGWZZu3FnlERh/fMIKMLe0YFy6uf1ImnAj+VJQ=",
+    "lastModified": 1796751134,
     "public": true
   },
   "nixpkgs-darwin": {
