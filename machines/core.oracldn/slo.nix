@@ -6,7 +6,8 @@ let
   # ticket → warning: both slot into the existing Discord routes. Alert
   # windows top out at 3d — no 30d of history needed before this works; only
   # the error-budget metadata rules take the full window to converge.
-  yaml = pkgs.formats.yaml { };
+  # yaml (1.1) prepends a %YAML directive that sloth cannot load.
+  yaml = pkgs.formats.yaml_1_2 { };
 
   sloSpec = yaml.generate "homelab-slos.yaml" (import ./slo-spec.nix);
 

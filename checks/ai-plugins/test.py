@@ -7,10 +7,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
-
-import tomllib
 
 
 class Marketplace(TypedDict):

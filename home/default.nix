@@ -295,10 +295,10 @@ in
       enable = true;
       enableFishIntegration = true;
 
-      changeDirWidgetCommand = "${pkgs.fd}/bin/fd --type d";
+      changeDirWidget.command = "${pkgs.fd}/bin/fd --type d";
       defaultCommand = "${pkgs.fd}/bin/fd --type f --strip-cwd-prefix";
 
-      fileWidgetOptions = [
+      fileWidget.options = [
         "--preview '${pkgs.bat}/bin/bat -n --color=always {}'"
         "--bind 'ctrl-/:change-preview-window(down|hidden|)'"
         "--tmux center,85%"

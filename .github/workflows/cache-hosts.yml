@@ -28,7 +28,9 @@ jobs:
       matrix:
         include:
           - host: core.oracldn
+          # Builds the vendor kernel from source.
           - host: rpisc
+            timeout: 180
           - host: dev.oracfurt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
