@@ -446,6 +446,7 @@
         # (incl. the sloth-generated burn-rate rules) and a VM test of the
         # prometheus → alertmanager → webhook delivery pipeline.
         linuxChecks = {
+          age-pq = import ./checks/age-pq.nix { inherit pkgs inputs; };
           kristine-air = import ./machines/kristine-air/check.nix { inherit pkgs self; };
           ai-plugins = import ./checks/ai-plugins { inherit pkgs; };
           claude-plugins = import ./checks/claude-plugins { inherit pkgs; };

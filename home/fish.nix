@@ -109,20 +109,12 @@
       push = "${pkgs.git}/bin/git push origin -u (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
       yolo = "${pkgs.git}/bin/git push -f origin (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
 
+      # Stores <host>'s post-quantum age recipient; run from secrets/.
       age-update-key = ''
         set host $argv[1]
         set hostDash (echo $host | ${pkgs.gnused}/bin/sed 's/\./-/g')
-
-        set sshKey (ssh-keyscan -t ed25519 $host.fap.no | ${pkgs.gnused}/bin/sed 's/.*ssh/ssh/')
-
-        echo "New key: $sshKey"
-
-        set sedString "/$hostDash = \"ssh-ed25519/c\ $hostDash = \"$sshKey\";"
-
-        ${pkgs.gnused}/bin/sed -i $sedString secrets.nix
-
-        ${pkgs.nixfmt}/bin/nixfmt secrets.nix
-        ${pkgs.agenix}/bin/agenix -r
+        ssh root@$hostDash cat /etc/age/host-pq.pub >pq/$hostDash.pub
+        and echo "pq/$hostDash.pub: "(head -c 20 pq/$hostDash.pub)…
       '';
 
       depspush = ''
