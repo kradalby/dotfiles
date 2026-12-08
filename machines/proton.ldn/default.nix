@@ -67,7 +67,7 @@ in
     };
 
     home.packages = [
-      pkgs.unstable.himalaya
+      pkgs.himalaya
 
       (pkgs.writeShellScriptBin "herald" ''
         export VISUAL=${pkgs.neovim}/bin/nvim
@@ -99,7 +99,6 @@ in
       };
     };
 
-    # The pinned Home Manager account generator uses the pre-v2 schema.
     # Verify with `himalaya account check` and `himalaya mailbox list`.
     xdg.configFile."himalaya/config.toml".source =
       (pkgs.formats.toml { }).generate "himalaya-config.toml"

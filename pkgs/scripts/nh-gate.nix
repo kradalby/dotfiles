@@ -2,8 +2,7 @@
 # its bin/nh wins while nh's man pages and shell completions survive.
 { pkgs, ... }:
 let
-  # unstable: 4.5 is the first nh with `os dry-activate`.
-  nh = pkgs.unstable.nh;
+  inherit (pkgs) nh;
   gate = pkgs.writeShellApplication {
     name = "nh";
     runtimeInputs = [ (import ./git-ready.nix { inherit pkgs; }) ];
