@@ -113,17 +113,6 @@
             nefit-homekit = inputs.nefit-homekit.packages."${system}".default;
             tasmota-homekit = inputs.tasmota-homekit.packages."${system}".default;
             z2m-homekit = inputs.z2m-homekit.packages."${system}".default;
-
-            # direnv 2.37.1's bash test suite hangs on darwin because some
-            # test scenarios contain literal backspace/CR characters in
-            # directory names which trip up macOS filesystem ops. Skip the
-            # check phase on darwin until upstream fixes this.
-            direnv = prev.direnv.overrideAttrs (
-              _old:
-              prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
-                doCheck = false;
-              }
-            );
           }
         )
       ];
