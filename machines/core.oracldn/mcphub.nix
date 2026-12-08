@@ -25,6 +25,28 @@ let
   };
   local = port: own "http://127.0.0.1:${toString port}/mcp";
 
+  # Physical KVMs, keyed by the group name suffix. Each gets a hub-only group
+  # (kvm-<name>), absent from metadata groups, so no client loads one by
+  # default: a session opts in with `mcp-hub kvm-<name>` (home/mcp.nix).
+  # Tailnet names; the hub reaches them via the core-oracldn -> tag:kvm grant.
+  comets = {
+    studio-ldn = {
+      host = "studio-ldn-kvm";
+      port = 63482;
+    };
+    black = {
+      host = "black-kvm";
+      port = 63483;
+    };
+  };
+  # NanoKVMs serve MCP themselves; the Bearer key is from Settings > MCP.
+  nanokvms = {
+    core-ldn = "core-ldn-kvm";
+    core-tjoda = "core-tjoda-kvm";
+  };
+  nanokvmKey = name: "NANOKVM_${lib.toUpper (lib.replaceStrings [ "-" ] [ "_" ] name)}_KEY";
+  kvms = lib.attrNames comets ++ lib.attrNames nanokvms;
+
   servers = {
     grafana = local 63471;
     # TODO: community MCP — check periodically for an official alternative
@@ -57,9 +79,18 @@ let
     tailscale = local 63479;
     # TODO: community MCP — check periodically for an official alternative
     unifi = local 63480;
-    # TODO: NanoKVM (built-in MCP at http://<device>/api/mcp, Bearer key from its UI) once devices are known.
     # TODO: Gradient (`gradient mcp`, read-only without --control) when it replaces garnix.
-  };
+  }
+  // lib.mapAttrs' (name: c: lib.nameValuePair "kvm-${name}" (local c.port)) comets
+  // lib.mapAttrs' (
+    name: host:
+    lib.nameValuePair "kvm-${name}" (
+      own "http://${host}.dalby.ts.net/api/mcp"
+      // {
+        headers.Authorization = "Bearer \${${nanokvmKey name}}";
+      }
+    )
+  ) nanokvms;
 
   # Metadata groups are what clients load. github-write is hub-only, so a
   # client opts in per session; the tailnet ACL, not a group, is the boundary.
@@ -76,6 +107,7 @@ let
       personal = [ "freshrss" ];
       github-write = [ "github-write" ];
     }
+    (lib.genAttrs' kvms (name: lib.nameValuePair "kvm-${name}" [ "kvm-${name}" ]))
   ];
 
   # Stdio children would inherit the hub's secrets, so every local upstream is
@@ -103,6 +135,33 @@ let
       "--"
       (lib.getExe pkg)
     ];
+  # One comet-kvm per device, so a group can only ever reach its own KVM.
+  # The password stays in a root-owned credential; comet-kvm reads it on login.
+  comet =
+    name: c:
+    lib.recursiveUpdate
+      (unit (proxied c.port pkgs.comet-kvm) {
+        COMET_KVM_CONFIG = pkgs.writeText "comet-${name}.json" (
+          builtins.toJSON {
+            comets.${name} = {
+              url = "http://${c.host}.dalby.ts.net";
+              password_command = [
+                "${pkgs.coreutils}/bin/cat"
+                "/run/credentials/mcp-comet-${name}.service/password"
+              ];
+            };
+          }
+        );
+        # Its one-agent-at-a-time input lock.
+        XDG_STATE_HOME = "/var/lib/mcp-comet-${name}";
+      } null)
+      {
+        restartTriggers = [ config.age.secrets."mcphub-comet-${name}".file ];
+        serviceConfig = {
+          StateDirectory = "mcp-comet-${name}";
+          LoadCredential = "password:${config.age.secrets."mcphub-comet-${name}".path}";
+        };
+      };
   github =
     port: extra:
     lib.escapeShellArgs (
@@ -118,16 +177,20 @@ let
 in
 {
   # mcphub-env: JWT_SECRET, ADMIN_PASSWORD (first boot only) and the header
-  # tokens above; the others are each upstream's own environment.
+  # tokens above (NANOKVM_<NAME>_KEY included); mcphub-comet-<name> holds only
+  # that Comet's admin password; the others are each upstream's own environment.
   age.secrets =
     lib.genAttrs
-      [
-        "mcphub-env"
-        "mcphub-uptime-kuma"
-        "mcphub-freshrss"
-        "mcphub-tailscale"
-        "mcphub-unifi"
-      ]
+      (
+        [
+          "mcphub-env"
+          "mcphub-uptime-kuma"
+          "mcphub-freshrss"
+          "mcphub-tailscale"
+          "mcphub-unifi"
+        ]
+        ++ map (name: "mcphub-comet-${name}") (lib.attrNames comets)
+      )
       (name: {
         file = ../../secrets/${name}.age;
       });
@@ -177,7 +240,8 @@ in
     mcp-unifi = lib.recursiveUpdate (unit (proxied 63480 pkgs.unifi-mcp) {
       UNIFI_CACHE_DIR = "/var/cache/mcp-unifi";
     } "mcphub-unifi") { serviceConfig.CacheDirectory = "mcp-unifi"; };
-  };
+  }
+  // lib.mapAttrs' (name: c: lib.nameValuePair "mcp-comet-${name}" (comet name c)) comets;
 
   services.tailscale.services.mcp.endpoints."tcp:443" =
     "tls-terminated-tcp://127.0.0.1:${toString proxyPort}";
