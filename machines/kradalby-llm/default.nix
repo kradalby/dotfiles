@@ -142,7 +142,7 @@ in
       format = "yaml";
       value = {
         # Keep in sync with hermes_cli/config_defaults.py in the locked input.
-        _config_version = 56;
+        _config_version = 59;
         skills.external_dirs = [ "~/.agents/skills" ];
         model = {
           default = defaultModel;
