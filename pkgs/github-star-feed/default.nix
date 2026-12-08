@@ -14,7 +14,7 @@ buildGoModule {
 
   meta = {
     description = "GitHub private feed filtered to star and follow events";
-    license = lib.licenses.mit;
+    license = lib.licenses.eupl12;
     mainProgram = "github-star-feed";
   };
 }

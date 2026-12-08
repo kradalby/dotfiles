@@ -14,7 +14,7 @@ buildGoModule {
 
   meta = {
     description = "Compiled Mach-O wrapper for RusticBackup.app FDA grant on macOS";
-    license = lib.licenses.mit;
+    license = lib.licenses.eupl12;
     mainProgram = "rustic-wrapper";
   };
 }
