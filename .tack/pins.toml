@@ -279,6 +279,10 @@ tag = "v2.0.{version}"
 url = "gh:yo61/unifi-mcp"
 tag = "v{version}"
 
+# Untagged upstream; follows main.
+[inputs.src.comet-kvm]
+url = "gh:AVGVSTVS96/comet-kvm-plugin"
+
 [inputs.src.pm-cli]
 url = "gh:bscott/pm-cli"
 tag = "v{version}"
