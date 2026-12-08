@@ -16,6 +16,7 @@ Starting a new project? Read this file, then the file for your stack.
 - **prek** runs format+lint hooks (`treefmt --fail-on-change` for formatting); `prek run --all-files` before commit. → [git.md](git.md)
 - **Commits: `package: imperative summary`** — lowercase, no period, no Conventional-Commits prefixes. → [git.md](git.md)
 - **Secrets never in git.** Dev: `.envrc` + 1Password `op read`. Prod: ragenix `age.secrets`. → [secrets.md](secrets.md)
+- **License: EUPL-1.2.** Every repo ships the verbatim EUPL text as `LICENSE`; metadata says `EUPL-1.2` (`lib.licenses.eupl12` in Nix). Third-party notices stay in `NOTICE`.
 - **No speculative abstraction.** Smallest thing that works; no abstraction for a single caller.
 
 ## Per-stack
