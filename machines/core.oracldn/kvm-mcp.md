@@ -37,8 +37,10 @@ Needs firmware 2.5.0 or later.
 1. Tag it `tag:kvm`.
 2. On the device: Settings > MCP, set the AI control mode to MCP, and copy
    the API key.
-3. Add `NANOKVM_<NAME>_KEY=<key>` to `mcphub-env.age`, and the device to
-   `nanokvms` in `mcphub.nix`.
+3. Add the device to `nanokvms` in `mcphub.nix`, and
+   `mcphub-nanokvm-<name>.age` to `secrets/secrets.nix`. Put one line in it,
+   `NANOKVM_<NAME>_KEY=<key>`:
+   `ragenix --rules secrets/secrets.nix -e secrets/mcphub-nanokvm-<name>.age`.
 
 ## Limits
 

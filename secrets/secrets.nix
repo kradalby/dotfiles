@@ -81,6 +81,8 @@ with builtins;
   "mcphub-unifi.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "mcphub-comet-studio-ldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "mcphub-comet-black.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-nanokvm-core-ldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-nanokvm-core-tjoda.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "umami-app-secret.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   "alertmanager-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
