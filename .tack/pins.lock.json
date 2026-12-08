@@ -499,9 +499,10 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "leidenquiz",
-    "rev": "2350cec162144d1364ed570c69776893081df917",
-    "narHash": "sha256-hHiXy9RnFMCDp88d69ZWV3BQlW1z631gmC583DQWVOo=",
-    "lastModified": 1796246781
+    "rev": "e02743bc5c016815540625e7c6828f6d6acf0c9e",
+    "narHash": "sha256-BNIjuKWXlEFjpul9SyBD8rYiExbGLTAcp8LO+rD0kDA=",
+    "lastModified": 1796712983,
+    "public": true
   },
   "mcp-picnic": {
     "type": "github",
