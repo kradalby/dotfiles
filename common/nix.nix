@@ -90,14 +90,5 @@ in
       # SD-card hosts and pure overhead on boxes that rarely rebuild.
       dates = [ "weekly" ];
     };
-
-    # This is an attempt to make nix-index work:
-    # https://github.com/nix-community/nix-index/issues/212
-    # currently does not look like its working on Darwin
-    # nixPath = ["nixpkgs=${pkgs.outPath}"];
-    # channel.enable = true;
   };
-
-  # TODO: why doesnt this always work?
-  # system.copySystemConfiguration = true;
 }
