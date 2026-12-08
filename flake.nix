@@ -187,39 +187,40 @@
               name = "rpisc";
             };
 
-            "rpi5.ldn" = box.nixosBox {
-              arch = "aarch64-linux";
-              # AI tools + userland (home/ai.nix) come with home-manager, same
-              # as the other workstation-class hosts. The SD image stays a bare
-              # bootstrap; everything above that is deployed here.
-              homeBase = home-manager;
-              name = "rpi5.ldn";
-              # First deploy, before it joins tailscale:
-              #   nh os switch . -H rpi5.ldn --target-host root@10.65.0.196
-              modules = with inputs; [
-                # raspberry-pi-5 modules consume nixos-raspberrypi as a
-                # module argument (normally set by the flake's own
-                # lib.nixosSystem via specialArgs). box.nixosBox calls
-                # plain nixpkgs.lib.nixosSystem so we wire the arg in.
-                ({ ... }: { _module.args.nixos-raspberrypi = nixos-raspberrypi; })
-                nixos-raspberrypi.nixosModules.raspberry-pi-5.base
-                nixos-raspberrypi.nixosModules.raspberry-pi-5.page-size-16k
-                nixos-raspberrypi.nixosModules.nixpkgs-rpi
-                nixos-raspberrypi.nixosModules.trusted-nix-caches
-                (
-                  { ... }:
-                  {
-                    nixpkgs.overlays = [
-                      nixos-raspberrypi.overlays.bootloader
-                      nixos-raspberrypi.overlays.vendor-kernel
-                      nixos-raspberrypi.overlays.vendor-firmware
-                      nixos-raspberrypi.overlays.kernel-and-firmware
-                      nixos-raspberrypi.overlays.vendor-pkgs
-                    ];
-                  }
-                )
-              ];
-            };
+            # Parked: no drive, unused. Uncomment to bring it back.
+            # "rpi5.ldn" = box.nixosBox {
+            #   arch = "aarch64-linux";
+            #   # AI tools + userland (home/ai.nix) come with home-manager, same
+            #   # as the other workstation-class hosts. The SD image stays a bare
+            #   # bootstrap; everything above that is deployed here.
+            #   homeBase = home-manager;
+            #   name = "rpi5.ldn";
+            #   # First deploy, before it joins tailscale:
+            #   #   nh os switch . -H rpi5.ldn --target-host root@10.65.0.196
+            #   modules = with inputs; [
+            #     # raspberry-pi-5 modules consume nixos-raspberrypi as a
+            #     # module argument (normally set by the flake's own
+            #     # lib.nixosSystem via specialArgs). box.nixosBox calls
+            #     # plain nixpkgs.lib.nixosSystem so we wire the arg in.
+            #     ({ ... }: { _module.args.nixos-raspberrypi = nixos-raspberrypi; })
+            #     nixos-raspberrypi.nixosModules.raspberry-pi-5.base
+            #     nixos-raspberrypi.nixosModules.raspberry-pi-5.page-size-16k
+            #     nixos-raspberrypi.nixosModules.nixpkgs-rpi
+            #     nixos-raspberrypi.nixosModules.trusted-nix-caches
+            #     (
+            #       { ... }:
+            #       {
+            #         nixpkgs.overlays = [
+            #           nixos-raspberrypi.overlays.bootloader
+            #           nixos-raspberrypi.overlays.vendor-kernel
+            #           nixos-raspberrypi.overlays.vendor-firmware
+            #           nixos-raspberrypi.overlays.kernel-and-firmware
+            #           nixos-raspberrypi.overlays.vendor-pkgs
+            #         ];
+            #       }
+            #     )
+            #   ];
+            # };
 
             "storage.ldn" = box.nixosBox {
               arch = "x86_64-linux";

@@ -158,7 +158,7 @@ option.
    still be unreachable; `tailscale status` reports how long one has been
    offline, and a host that has not been seen for weeks is not a deploy
    target. Check before queueing it, not after the push hangs.
-2. **arm64** — `core.oracldn`, `dev.oracfurt`, `rpi5.ldn`. Only after the
+2. **arm64** — `core.oracldn`, `dev.oracfurt`. Only after the
    `cache-hosts.yml` run for `HEAD` succeeded.
 3. **dev.ldn** — after approval. Last, because it is the sole builder: hosts
    get `max-jobs = 0` from `lib/box.nix` unless they set `buildOnTarget`, so
@@ -241,7 +241,7 @@ fleet-wide signals this list does not.
     inhibits its dependents by design. What matters is that it clears. The
     `Watchdog` alert must be present; its absence means the dead-man is broken.
 
-6.  On home-manager hosts (dev.ldn, rpi5.ldn) check **user** units too. A failed
+6.  On home-manager hosts (dev.ldn, proton.ldn) check **user** units too. A failed
     home-manager activation freezes user services on the old generation, so the
     system units can look perfect while nothing new was adopted.
 

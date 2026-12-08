@@ -5,7 +5,7 @@
 # `include` falls back to garnix's own default — which lists
 # darwinConfigurations. garnix has no macOS builder, so drop it here.
 #
-# The three aarch64 hosts go too: dev-oracfurt is the only aarch64 builder and
+# The aarch64 hosts go too: dev-oracfurt is the only aarch64 builder and
 # runs maxJobs 1, so they built one after another and added 30-60 min to every
 # commit.
 #
@@ -21,4 +21,3 @@ builds:
     - "nixosConfigurations.core-oracldn"
     - "nixosConfigurations.dev-oracfurt"
     - "nixosConfigurations.rpisc"
-    - "nixosConfigurations.rpi5-ldn"

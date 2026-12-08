@@ -810,12 +810,13 @@ in
         }
       ])
 
-      (probeJobT "inference-probes" "http_inference" [
-        {
-          target = "rpi5-ldn";
-          targets = [ "http://llm-rpi5.dalby.ts.net/api/version" ];
-        }
-      ])
+      # rpi5.ldn parked (flake.nix); restore with it.
+      # (probeJobT "inference-probes" "http_inference" [
+      #   {
+      #     target = "rpi5-ldn";
+      #     targets = [ "http://llm-rpi5.dalby.ts.net/api/version" ];
+      #   }
+      # ])
 
       # The Jotta offsite path: VIP → rclone serve restic on core.tjoda. Every
       # fleet host's only offsite copy rides this endpoint, so it gets its own
@@ -1484,24 +1485,25 @@ in
                   description = "The model failed its last generation probe or has not been checked in two hours. Check inference-healthcheck.service and ollama.service.";
                 };
               }
-              {
-                alert = "InferenceMetricsMissing";
-                expr = ''
-                  absent(llm_inference_probe_success{service="llm-rpi5", model="qwen3.5:2b-q4_K_M"})
-                  or absent(llm_inference_probe_timestamp_seconds{service="llm-rpi5", model="qwen3.5:2b-q4_K_M"})
-                  or absent(llm_inference_probe_success{service="llm-rpi5", model="gemma4:e2b-it-q4_K_M"})
-                  or absent(llm_inference_probe_timestamp_seconds{service="llm-rpi5", model="gemma4:e2b-it-q4_K_M"})
-                '';
-                for = "1h";
-                labels = {
-                  severity = "warning";
-                  target = "rpi5-ldn";
-                };
-                annotations = {
-                  summary = "Inference metrics are missing for {{ $labels.model }}";
-                  description = "The model probe metric is absent. Check inference-healthcheck.timer and the node-exporter textfile collector on rpi5-ldn.";
-                };
-              }
+              # rpi5.ldn parked (flake.nix); restore with it.
+              # {
+              #   alert = "InferenceMetricsMissing";
+              #   expr = ''
+              #     absent(llm_inference_probe_success{service="llm-rpi5", model="qwen3.5:2b-q4_K_M"})
+              #     or absent(llm_inference_probe_timestamp_seconds{service="llm-rpi5", model="qwen3.5:2b-q4_K_M"})
+              #     or absent(llm_inference_probe_success{service="llm-rpi5", model="gemma4:e2b-it-q4_K_M"})
+              #     or absent(llm_inference_probe_timestamp_seconds{service="llm-rpi5", model="gemma4:e2b-it-q4_K_M"})
+              #   '';
+              #   for = "1h";
+              #   labels = {
+              #     severity = "warning";
+              #     target = "rpi5-ldn";
+              #   };
+              #   annotations = {
+              #     summary = "Inference metrics are missing for {{ $labels.model }}";
+              #     description = "The model probe metric is absent. Check inference-healthcheck.timer and the node-exporter textfile collector on rpi5-ldn.";
+              #   };
+              # }
               {
                 alert = "DeadmanNotifierUnreachable";
                 expr = ''probe_success{job="deadman-transport"} == 0'';

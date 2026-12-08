@@ -136,9 +136,6 @@ tests:
             exp_annotations:
               summary: "Inference probe failed or stopped for qwen3.5:2b-q4_K_M on rpi5-ldn"
               description: "The model failed its last generation probe or has not been checked in two hours. Check inference-healthcheck.service and ollama.service."
-      - eval_time: 15m
-        alertname: InferenceMetricsMissing
-        exp_alerts: []
   - interval: 1m
     input_series:
       - series: 'llm_inference_probe_success{service="llm-rpi5", model="qwen3.5:2b-q4_K_M", host="rpi5-ldn", target="rpi5-ldn", job="nodes"}'
@@ -166,24 +163,6 @@ tests:
             exp_annotations:
               summary: "Inference probe failed or stopped for qwen3.5:2b-q4_K_M on rpi5-ldn"
               description: "The model failed its last generation probe or has not been checked in two hours. Check inference-healthcheck.service and ollama.service."
-  - interval: 1m
-    input_series:
-      - series: 'llm_inference_probe_success{service="llm-rpi5", model="qwen3.5:2b-q4_K_M"}'
-        values: "1x70"
-      - series: 'llm_inference_probe_timestamp_seconds{service="llm-rpi5", model="qwen3.5:2b-q4_K_M"}'
-        values: "0+60x70"
-    alert_rule_test:
-      - eval_time: 65m
-        alertname: InferenceMetricsMissing
-        exp_alerts:
-          - exp_labels:
-              service: llm-rpi5
-              model: gemma4:e2b-it-q4_K_M
-              target: rpi5-ldn
-              severity: warning
-            exp_annotations:
-              summary: "Inference metrics are missing for gemma4:e2b-it-q4_K_M"
-              description: "The model probe metric is absent. Check inference-healthcheck.timer and the node-exporter textfile collector on rpi5-ldn."
   - name: Smokeping annotations identify the destination rather than the exporter
     interval: 1m
     input_series:
