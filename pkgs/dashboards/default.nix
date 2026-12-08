@@ -26,7 +26,7 @@ buildGoModule (finalAttrs: {
 
   meta = {
     description = "Grafana dashboards that chart several fleet services side by side";
-    license = lib.licenses.mit;
+    license = lib.licenses.eupl12;
     mainProgram = "dashboards";
   };
 })

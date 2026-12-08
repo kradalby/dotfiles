@@ -14,7 +14,7 @@ buildGoModule {
 
   meta = {
     description = "Ledger of what energy costs this home, from NextEnergy, day-ahead prices and the P1 meter";
-    license = lib.licenses.mit;
+    license = lib.licenses.eupl12;
     mainProgram = "energyd";
   };
 }

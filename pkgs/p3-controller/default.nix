@@ -17,7 +17,7 @@ buildGoModule {
 
   meta = {
     description = "HTTP controller for OwnTone radio playback with schedule-based speaker selection";
-    license = lib.licenses.mit;
+    license = lib.licenses.eupl12;
     mainProgram = "p3-controller";
   };
 }

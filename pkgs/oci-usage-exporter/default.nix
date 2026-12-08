@@ -14,7 +14,7 @@ buildGoModule {
 
   meta = {
     description = "Prometheus exporter for current-month Oracle Cloud spend";
-    license = lib.licenses.mit;
+    license = lib.licenses.eupl12;
     mainProgram = "oci-usage-exporter";
   };
 }
