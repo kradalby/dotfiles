@@ -28,7 +28,7 @@
       "/var/log/logrotate.status"
     ];
 
-    services.journald.extraConfig = "RuntimeMaxUse=32M";
+    services.journald.settings.Journal.RuntimeMaxUse = "32M";
     services.tailscale.disableUpstreamLogging = lib.mkDefault true;
     systemd.coredump.settings.Coredump = {
       Storage = "none";

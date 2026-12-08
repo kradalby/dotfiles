@@ -19,8 +19,13 @@ in
     ../../profiles/sd-card.nix
   ];
   _module.args.nixos-raspberrypi = pi;
+  # Without the kernel/firmware overlays pkgs.raspberrypifw is nixpkgs' own,
+  # older firmware; nixos-raspberrypi only mkDefaults its packages.
   nixpkgs.overlays = [
     pi.overlays.bootloader
+    pi.overlays.vendor-kernel
+    pi.overlays.vendor-firmware
+    pi.overlays.kernel-and-firmware
     pi.overlays.vendor-pkgs
   ];
   # Only the onboard Wi-Fi needs loadable firmware on this headless Pi 4B.
@@ -85,7 +90,7 @@ in
     ];
   };
   # Keep a clock floor across power loss on the Pi 4, which lacks an RTC.
-  services.timesyncd.extraConfig = "SaveIntervalSec=1d";
+  services.timesyncd.settings.Time.SaveIntervalSec = "1d";
   documentation.man.enable = false;
   boot.loader.generic-extlinux-compatible.configurationLimit = 3;
   nix.gc.automatic = lib.mkForce false;

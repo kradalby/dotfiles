@@ -17,8 +17,8 @@ stdenv.mkDerivation (finalAttrs: {
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_12;
-    fetcherVersion = 3;
-    hash = "sha256-jZWlv9UgjOinmI/fYUv8Ly78JxjzKOP1OCGUbjt1/zM=";
+    fetcherVersion = 5;
+    hash = "sha256-CxhE03ORy3MSrp/VCWRIjEeD1fnMKblOoMFiiDjewo4=";
   };
 
   nativeBuildInputs = [
