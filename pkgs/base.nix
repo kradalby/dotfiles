@@ -25,9 +25,7 @@
       mosh
       tmux
       lsof
-
-      # jemalloc, which bind depends on, is broken on darwin aarch64
-      (lib.mkIf (!(pkgs.stdenv.hostPlatform.isDarwin && pkgs.stdenv.hostPlatform.isAarch64)) dig)
+      dig
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       ncdu

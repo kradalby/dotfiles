@@ -101,20 +101,4 @@ in
   gofumpt = tc.withGo prev.gofumpt;
   golines = tc.withGo prev.golines;
   gotestsum = tc.withGo prev.gotestsum;
-
-  # Stable still has rich 14.x's aarch64 broken-pipe test failure; unstable's
-  # rich 15.x no longer needs the workaround.
-  pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
-    (pyfinal: pyprev: {
-      rich =
-        if prev.stdenv.hostPlatform.isAarch64 && prev.lib.versionOlder pyprev.rich.version "15" then
-          pyprev.rich.overridePythonAttrs (old: {
-            disabledTests = (old.disabledTests or [ ]) ++ [ "test_brokenpipeerror" ];
-          })
-        else
-          pyprev.rich;
-    })
-  ];
-
-  # osxphotos = prev.callPackage ./osxphotos.nix {};
 }
