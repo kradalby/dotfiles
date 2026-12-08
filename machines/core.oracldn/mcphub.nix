@@ -39,12 +39,14 @@ let
       port = 63483;
     };
   };
-  # NanoKVMs serve MCP themselves; the Bearer key is from Settings > MCP.
+  # NanoKVMs serve MCP themselves; the Bearer key is from Settings > MCP and
+  # lives in its own mcphub-nanokvm-<name> env file, so a missing one fails CI.
   nanokvms = {
     core-ldn = "core-ldn-kvm";
     core-tjoda = "core-tjoda-kvm";
   };
   nanokvmKey = name: "NANOKVM_${lib.toUpper (lib.replaceStrings [ "-" ] [ "_" ] name)}_KEY";
+  nanokvmSecrets = map (name: "mcphub-nanokvm-${name}") (lib.attrNames nanokvms);
   kvms = lib.attrNames comets ++ lib.attrNames nanokvms;
 
   servers = {
@@ -177,8 +179,9 @@ let
 in
 {
   # mcphub-env: JWT_SECRET, ADMIN_PASSWORD (first boot only) and the header
-  # tokens above (NANOKVM_<NAME>_KEY included); mcphub-comet-<name> holds only
-  # that Comet's admin password; the others are each upstream's own environment.
+  # tokens above; mcphub-nanokvm-<name> holds only NANOKVM_<NAME>_KEY=;
+  # mcphub-comet-<name> holds only that Comet's admin password; the others are
+  # each upstream's own environment.
   age.secrets =
     lib.genAttrs
       (
@@ -190,6 +193,7 @@ in
           "mcphub-unifi"
         ]
         ++ map (name: "mcphub-comet-${name}") (lib.attrNames comets)
+        ++ nanokvmSecrets
       )
       (name: {
         file = ../../secrets/${name}.age;
@@ -201,7 +205,7 @@ in
     enable = true;
     inherit port proxyPort;
     baseUrl = meta.url;
-    environmentFiles = [ config.age.secrets.mcphub-env.path ];
+    environmentFiles = map (name: config.age.secrets.${name}.path) ([ "mcphub-env" ] ++ nanokvmSecrets);
     settings = {
       mcpServers = lib.mapAttrs (_: s: { type = "streamable-http"; } // s) servers;
       groups = lib.mapAttrsToList (name: servers: { inherit name servers; }) groups;
@@ -213,7 +217,9 @@ in
   services.nginx.virtualHosts."umami.kradalby.no".locations."/mcp".return = "404";
 
   systemd.services = {
-    mcphub.restartTriggers = [ config.age.secrets.mcphub-env.file ];
+    mcphub.restartTriggers = map (name: config.age.secrets.${name}.file) (
+      [ "mcphub-env" ] ++ nanokvmSecrets
+    );
     mcp-nixos = unit (lib.getExe pkgs.unstable.mcp-nixos) {
       MCP_NIXOS_TRANSPORT = "http";
       MCP_NIXOS_HOST = "127.0.0.1";
