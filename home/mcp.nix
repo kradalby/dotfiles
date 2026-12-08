@@ -172,6 +172,21 @@ in
     };
   };
 
+  # Hub-only groups (KVMs, github-write) are served but never registered, so
+  # a session opts in: `claude --mcp-config "$(mcp-hub kvm-core-ldn)"`.
+  config.home.packages = lib.optional cfg.hub (
+    pkgs.writeShellApplication {
+      name = "mcp-hub";
+      runtimeInputs = [ pkgs.jq ];
+      text = ''
+        [ $# -gt 0 ] || { echo "usage: mcp-hub GROUP..." >&2; exit 2; }
+        jq -n --arg url ${lib.escapeShellArg "${hub.url}/mcp/"} \
+          '{mcpServers: ($ARGS.positional | map({key: "hub-\(.)", value: {type: "http", url: ($url + .)}}) | from_entries)}' \
+          --args "$@"
+      '';
+    }
+  );
+
   config.assertions = [
     {
       assertion = !(cfg.hub && cfg.work);
