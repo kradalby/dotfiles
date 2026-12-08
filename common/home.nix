@@ -14,6 +14,15 @@
   # "active (exited)" so switch reconciles it on every change.
   systemd.services.home-manager-kradalby.serviceConfig.RemainAfterExit = lib.mkForce true;
 
+  # Home Manager cannot write /etc. Copies, so each agent sees a regular file.
+  environment.etc = lib.mapAttrs' (
+    path: source:
+    lib.nameValuePair (lib.removePrefix "/etc/" path) {
+      inherit source;
+      mode = "0444";
+    }
+  ) config.home-manager.users.kradalby.my.ai.layer;
+
   home-manager = {
     verbose = true;
     # Force-overwrite backups instead of backupFileExtension, which aborts

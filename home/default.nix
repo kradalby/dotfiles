@@ -5,22 +5,17 @@
   ...
 }:
 let
-  ai = import ./ai.nix {
-    inherit lib;
-    claudePlugins = lib.optionals config.my.packages.ai.enable pkgs.claude-plugins;
-  };
   agentsBase = builtins.readFile ../rc/AGENTS.md;
   agentsExtra = config.my.agents.extraInstructions;
   agentsContent = agentsBase + lib.optionalString (agentsExtra != "") ("\n" + agentsExtra);
 
   # Hook script that makes Claude Code's non-interactive Bash tool adopt
   # per-directory dev envs (direnv primary, `nix print-dev-env` fallback).
-  # Wired into settings.json hooks via home/ai.nix.
+  # Wired into Claude's hooks via home/ai.nix.
   nixDevEnvHook = import ../pkgs/scripts/nix-dev-env.nix { inherit pkgs; };
 
   # Codex captures the environment at SessionStart; Bash loads the snapshot.
   codexDevEnvHook = import ../pkgs/scripts/codex-nix-dev-env-hook.nix { inherit pkgs; };
-  codexEnvMigrate = import ../pkgs/scripts/codex-session-env-migrate.nix { inherit pkgs; };
 in
 {
   # Available options
@@ -44,65 +39,37 @@ in
     ../modules/claude-code
 
     ./mutable-json.nix
+    ./ai-layer.nix
     ./mcp.nix
 
     ../pkgs/home-packages.nix
   ];
 
-  # settings.json/opencode.json are written by their clients at runtime, so
-  # they cannot be read-only store symlinks. Deploy mutable copies + diff
-  # helpers (claude-settings-diff/reset, opencode-diff/reset) instead.
-  config.my.mutableJson = {
-    claude-settings = {
-      target = ".claude/settings.json";
-      value = ai.claude;
-    };
-    opencode = {
-      target = ".config/opencode/opencode.json";
-      value = ai.opencode;
-    };
-  }
-  // lib.optionalAttrs config.my.packages.ai.codex {
-    # Both mutable: codex records hook trust and project trust into
-    # config.toml, and other tools merge their hooks into hooks.json.
-    codex = {
-      target = ".codex/config.toml";
-      format = "toml";
-      value = ai.codex;
-    };
-    codex-hooks = {
-      target = ".codex/hooks.json";
-      value = ai.codexHooks;
-    };
-  }
   # The ChatGPT desktop app (every darwin host) reads ~/.codex too.
-  // lib.optionalAttrs (config.my.packages.ai.codex || pkgs.stdenv.hostPlatform.isDarwin) {
-    codex-keybindings = {
-      target = ".codex/keybindings.json";
-      value = [
-        {
-          command = "openAvatarOverlay";
-          key = null;
-        }
-      ];
-    };
-  };
+  config.my.mutableJson =
+    lib.mkIf (config.my.packages.ai.codex || pkgs.stdenv.hostPlatform.isDarwin)
+      {
+        codex-keybindings = {
+          target = ".codex/keybindings.json";
+          value = [
+            {
+              command = "openAvatarOverlay";
+              key = null;
+            }
+          ];
+        };
+      };
 
-  # Claude settings are only seeded once. Let the pinned Rex installer merge
-  # its resume hook into the live file as the upstream hook changes.
-  config.home.activation.rexClaudeHook = lib.mkIf config.programs.claude-code.enable (
-    lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" ] ''
-      run env CLAUDE_CONFIG_DIR="$HOME/.claude" ${pkgs.rex-cli}/bin/rex --autostart=false skill setup --agent claude
-    ''
+  # An env setting, not --plugin-dir: a wrapper hides the `claude` process name
+  # from Rex and puts store paths into the command Rex replays on resume.
+  config.my.ai.claude.env.CLAUDE_CODE_PLUGIN_DIRS = lib.concatMapStringsSep ":" toString (
+    lib.optionals config.my.packages.ai.enable pkgs.claude-plugins ++ [ config.my.mcp.claudePlugin ]
   );
 
-  # These files are seeded once, so migrate just our hook and environment
-  # setting. Preserve other tools' entries, user hooks, project trust, and providers.
-  config.home.activation.codexSessionEnvironment = lib.mkIf (config.my.mutableJson ? codex) (
-    lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" ] ''
-      run ${codexEnvMigrate}/bin/codex-session-env-migrate "$HOME/.codex" ${
-        config.home.file.".codex/hooks.json.nix".source
-      }
+  # Rex keeps its resume hook in Claude's own writable settings.
+  config.home.activation.rexClaudeHook = lib.mkIf config.programs.claude-code.enable (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run env CLAUDE_CONFIG_DIR="$HOME/.claude" ${pkgs.rex-cli}/bin/rex --autostart=false skill setup --agent claude
     ''
   );
 
@@ -226,13 +193,11 @@ in
 
       ".claude/output-styles/ELI5.md".source = ../rc/claude/output-styles/ELI5.md;
 
-      # Stable path for the per-directory dev-env hook. A symlink (not a
-      # store path inlined into the seeded-once settings.json) so it tracks
-      # the current build on every switch. Hooks registered in home/ai.nix.
+      # Stable path for the per-directory dev-env hook, so a running session
+      # keeps a working hook across rebuilds and GC. Registered in home/ai.nix.
       ".claude/hooks/nix-dev-env.sh".source = "${nixDevEnvHook}/bin/nix-dev-env";
 
-      # Same deal for codex. The stable path is what keeps the `/hooks` trust
-      # recorded in the mutable config.toml valid across rebuilds and GC.
+      # Same deal for codex.
       ".codex/hooks/nix-dev-env.sh" = lib.mkIf config.my.packages.ai.codex {
         source = "${codexDevEnvHook}/bin/codex-nix-dev-env-hook";
       };

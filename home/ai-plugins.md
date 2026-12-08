@@ -6,7 +6,7 @@ are maintained.
 
 | Client   | Managed components                                                                                         |
 | -------- | ---------------------------------------------------------------------------------------------------------- |
-| Claude   | All ten plugins through Home Manager's native loader, including background instances                       |
+| Claude   | All ten plugins through `CLAUDE_CODE_PLUGIN_DIRS` in managed settings, including background instances      |
 | Codex    | Ponytail, Superpowers, Caveman, frontend-design, UI/UX Pro Max, and Floorplan                              |
 | OpenCode | Native Ponytail, Superpowers, and Caveman plugins; Caveman and design skills; Cavecrew agents and commands |
 

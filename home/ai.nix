@@ -1,16 +1,6 @@
-# Base AI tool configurations shared across all hosts.
-#
-# Machine-specific overrides (e.g. corp proxy, custom PATH) should
-# import this file and apply lib.recursiveUpdate on top of the
-# base attrsets. The shared home/default.nix serialises these to
-# JSON via builtins.toJSON and writes them into home.file entries;
-# machine configs can lib.mkForce those entries to substitute their
-# own merged version.
-{
-  lib,
-  claudePlugins ? [ ],
-  ...
-}:
+# Base agent settings shared across all hosts, fed to `my.ai` (home/ai-layer.nix).
+# Hosts override single keys there with lib.mkForce.
+{ lib, ... }:
 {
   claude = {
     permissions = {
@@ -43,9 +33,6 @@
         "/usr/sbin"
         "/sbin"
       ];
-    }
-    // lib.optionalAttrs (claudePlugins != [ ]) {
-      CLAUDE_CODE_PLUGIN_DIRS = lib.concatMapStringsSep ":" toString claudePlugins;
     };
 
     alwaysThinkingEnabled = true;
@@ -204,9 +191,7 @@
     shell_environment_policy.set.BASH_ENV = "$HOME/.codex/hooks/session-env.sh";
   };
 
-  # ~/.codex/hooks.json — the single hook layer. Other tools may merge their
-  # own entries into this file, and the migration keeps them. Codex still needs a one-time `/hooks` trust per entry, which it
-  # records in config.toml.
+  # Hooks in the system layer are trusted without a `/hooks` prompt.
   #
   # Capture the dev env once per thread, including phone-initiated resumes.
   # Bash reads it through BASH_ENV without changing the displayed command.
