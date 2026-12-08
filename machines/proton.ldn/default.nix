@@ -67,7 +67,7 @@ in
     };
 
     home.packages = [
-      pkgs.unstable.himalaya
+      pkgs.himalaya
 
       (pkgs.writeShellScriptBin "herald" ''
         export VISUAL=${pkgs.neovim}/bin/nvim

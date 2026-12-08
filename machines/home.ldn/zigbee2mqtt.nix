@@ -1,7 +1,5 @@
 {
   config,
-  lib,
-  pkgs,
   inputs,
   ...
 }:
@@ -15,7 +13,6 @@
 
   services.zigbee2mqtt = {
     enable = true;
-    package = pkgs.unstable.zigbee2mqtt;
 
     settings = {
       homeassistant = {

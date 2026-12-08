@@ -151,7 +151,7 @@ in
 
   systemd.services = {
     mcphub.restartTriggers = [ config.age.secrets.mcphub-env.file ];
-    mcp-nixos = unit (lib.getExe pkgs.unstable.mcp-nixos) {
+    mcp-nixos = unit (lib.getExe pkgs.mcp-nixos) {
       MCP_NIXOS_TRANSPORT = "http";
       MCP_NIXOS_HOST = "127.0.0.1";
       MCP_NIXOS_PORT = "63473";
