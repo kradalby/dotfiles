@@ -227,6 +227,9 @@ url = "gh:openai/codex-plugin-cc"
 [inputs.ai-plugins.claude-floorplan]
 url = "gh:haydenschmitty/floorplan"
 
+[inputs.ai-plugins.hermes-official-plugins]
+url = "gh:NousResearch/hermes-official-plugins"
+
 # Pi extension that registers Aperture's /v1/models catalog as providers.
 [inputs.ai-plugins.pi-aperture-models]
 url = "gh:raggi/aperture-models"
