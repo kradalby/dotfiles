@@ -8,7 +8,7 @@ let
   commandDirectory = ../rc/claude/commands;
   pbtExplorer = ../rc/skills/pbt-explorer;
 
-  # Claude and OpenCode consume these files directly. Codex and Hermes use the
+  # Claude and OpenCode consume these files directly. The other agents use the
   # Agent Skills standard, so wrap the same source without duplicating prompts.
   commandSkills =
     lib.mapAttrs'
@@ -43,8 +43,8 @@ let
           argumentHint = field "argument-hint";
           body = lib.concatStringsSep "\n" (dropThrough (line: line == "---") (builtins.tail lines));
         in
-        lib.nameValuePair ".agents/skills/${skillName}/SKILL.md" {
-          text =
+        lib.nameValuePair skillName (
+          pkgs.writeTextDir "SKILL.md" (
             if description == null then
               throw "${fileName} must define a description in its frontmatter"
             else
@@ -64,55 +64,41 @@ let
                 ${lib.optionalString (argumentHint != null) "Expected arguments: ${argumentHint}"}
 
                 ${body}
-              '';
-        }
+              ''
+          )
+        )
       )
       (
         lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".md" name) (
           builtins.readDir commandDirectory
         )
       );
-  # Codex discovers skills under its own CODEX_HOME, not ~/.agents/skills, so
-  # publish the same generated content a second time.
-  #
-  # The whole skill directory is linked, not SKILL.md inside it: codex walks
-  # the skills root and skips a symlinked SKILL.md, which is exactly what
-  # home-manager writes for a `text` entry. A symlinked directory it follows,
-  # so writeTextDir puts a real file behind the link.
-  codexSkills = lib.mapAttrs' (
-    path: value:
-    lib.nameValuePair (lib.removeSuffix "/SKILL.md" (
-      lib.replaceStrings [ ".agents/skills/" ] [ ".codex/skills/" ] path
-    )) { source = pkgs.writeTextDir "SKILL.md" value.text; }
-  ) commandSkills;
+  skills = commandSkills // {
+    pbt-explorer = pbtExplorer;
+    rex = pkgs.rex-skill;
+  };
 in
 {
   home.file =
-    commandSkills
-    // lib.optionalAttrs config.my.packages.ai.codex (
-      codexSkills // { ".codex/skills/pbt-explorer".source = pbtExplorer; }
-    )
+    # Codex, OpenCode, Pi and Hermes all read this directory. Whole directories
+    # are linked because Codex skips a symlinked SKILL.md. Force lets a link
+    # replace the folder an earlier generation or `rex skill setup` left there.
+    lib.mapAttrs' (
+      name: source:
+      lib.nameValuePair ".agents/skills/${name}" {
+        inherit source;
+        force = true;
+      }
+    ) skills
     // {
-      ".agents/skills/pbt-explorer".source = pbtExplorer;
       ".claude/skills/pbt-explorer".source = pbtExplorer;
       ".claude/commands" = {
         source = commandDirectory;
         recursive = true;
       };
-      # Force replaces a copy `rex skill setup` or the Rex app wrote. Not gated on
-      # my.packages.ai: some hosts run these agents with those options off.
+      # Not gated on my.packages.ai: some hosts run these agents with those options off.
       ".claude/skills/rex/SKILL.md" = {
         source = "${pkgs.rex-skill}/SKILL.md";
-        force = true;
-      };
-      # OpenCode, Pi and Hermes read this directory.
-      ".agents/skills/rex/SKILL.md" = {
-        source = "${pkgs.rex-skill}/SKILL.md";
-        force = true;
-      };
-      # Codex follows directory links, but skips a symlinked SKILL.md.
-      ".codex/skills/rex" = {
-        source = pkgs.rex-skill;
         force = true;
       };
     };

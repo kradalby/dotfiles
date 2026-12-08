@@ -9,8 +9,8 @@ let
   codexInstall = import ../pkgs/scripts/codex-plugin-install.nix { inherit pkgs; };
 in
 {
-  home.activation.codexPlugins = lib.mkIf (config.my.mutableJson ? codex) (
-    lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" "codexSessionEnvironment" ] (
+  home.activation.codexPlugins = lib.mkIf config.my.packages.ai.codex (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] (
       lib.concatStrings (
         lib.mapAttrsToList (_: source: ''
           run ${codexInstall}/bin/codex-plugin-install ${source.root}

@@ -5,14 +5,12 @@
   ...
 }:
 let
-  ai = import ./ai.nix { inherit lib; };
   cfg = config.my.mcp;
   hub = import ../metadata/mcp.nix;
   jq = lib.getExe pkgs.jq;
-  codex = lib.getExe pkgs.master.codex;
   home = config.home.homeDirectory;
   state = "${config.xdg.stateHome}/mcp";
-  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  json = pkgs.formats.json { };
 
   # `{ url; }` or `{ command; args; }`.
   servers =
@@ -37,128 +35,41 @@ let
     args = s.args or [ ];
   };
 
-  # JSON clients: file, server table, and the entry shape each one wants.
-  clients = {
-    claude = {
-      file = ".claude.json";
-      path = ".mcpServers";
-      entry =
-        s:
-        if s ? url then
-          {
-            type = "http";
-            inherit (s) url;
-          }
-        else
-          { type = "stdio"; } // stdio s;
+  claudeEntry =
+    s:
+    if s ? url then
+      {
+        type = "http";
+        inherit (s) url;
+      }
+    else
+      { type = "stdio"; } // stdio s;
+
+  # Claude's managed settings take https servers only. The rest ride in a
+  # plugin, which names their tools mcp__plugin_nix_<server>__*.
+  managed = lib.filterAttrs (_: s: lib.hasPrefix "https://" (s.url or "")) servers;
+  claudePlugin = pkgs.linkFarm "claude-nix-mcp-plugin" {
+    ".claude-plugin/plugin.json" = json.generate "plugin.json" {
+      name = "nix";
+      description = "MCP servers from Nix that managed settings cannot carry.";
     };
-    opencode = {
-      file = ".config/opencode/opencode.json";
-      path = ".mcp.servers";
-      entry =
-        s:
-        if s ? url then
-          {
-            type = "remote";
-            inherit (s) url;
-          }
-        else
-          {
-            type = "local";
-            command = [ s.command ] ++ s.args or [ ];
-          };
-    };
-  }
-  // lib.optionalAttrs isDarwin {
-    # Desktop only launches stdio servers; mcp-remote bridges to http ones,
-    # OAuth included.
-    claude-desktop = {
-      file = "Library/Application Support/Claude/claude_desktop_config.json";
-      path = ".mcpServers";
-      entry =
-        s:
-        if s ? url then
-          {
-            command = lib.getExe pkgs.mcp-remote;
-            args = [ s.url ];
-          }
-        else
-          stdio s;
+    ".mcp.json" = json.generate "mcp.json" {
+      mcpServers = lib.mapAttrs (_: claudeEntry) (removeAttrs servers (lib.attrNames managed));
     };
   };
 
-  # Names this module wrote before it kept state, removed on first run.
-  # TODO: drop once every host has activated with state.
-  legacy = builtins.toJSON [
-    "picnic"
-    "grafana"
-    "superlogical"
-    "nixos"
-    "cook"
-    "aperture"
-  ];
-
-  # Replaces the servers we wrote last time with the wanted ones; other
-  # entries and keys stay. Only touches files the client already created.
-  syncJson =
-    name: c:
-    let
-      f = lib.escapeShellArg "${home}/${c.file}";
-      s = lib.escapeShellArg "${state}/${name}.json";
-      want = lib.escapeShellArg (builtins.toJSON (lib.mapAttrs (_: c.entry) servers));
-    in
-    ''
-      if [ -f ${f} ]; then
-        prev=$(cat ${s} 2>/dev/null || echo ${lib.escapeShellArg legacy})
-        new=$(${jq} --argjson want ${want} --argjson prev "$prev" \
-          '${c.path} = ((${c.path} // {}) | with_entries(select(.key as $k | $prev | index($k) | not))) + $want
-           | if .mcp | type == "object" then .mcp |= with_entries(select(.key as $k | $prev | index($k) | not)) else . end' ${f})
-        if [ "$new" != "$(${jq} . ${f})" ]; then
-          printf '%s\n' "$new" >${f}.tmp && run mv ${f}.tmp ${f}
-        fi
-        printf '%s\n' ${lib.escapeShellArg (builtins.toJSON (builtins.attrNames servers))} >${s}
-      fi
-    '';
-
-  # Codex owns its TOML, so its own CLI edits it; state holds what we added.
-  syncCodex =
-    let
-      s = lib.escapeShellArg "${state}/codex.json";
-      want = builtins.toJSON servers;
-    in
-    ''
-      if [ -d ${lib.escapeShellArg "${home}/.codex"} ] && [ "$(cat ${s} 2>/dev/null)" != ${lib.escapeShellArg want} ]; then
-        for n in $(${jq} -r 'if type == "object" then keys[] else .[] end' ${s} 2>/dev/null || ${jq} -rn ${lib.escapeShellArg legacy}'[]'); do
-          run ${codex} mcp remove "$n" >/dev/null 2>&1 || true
-        done
-        ${lib.concatStrings (
-          lib.mapAttrsToList (n: v: ''
-            run ${codex} mcp add ${lib.escapeShellArg n} ${
-              if v ? url then
-                "--url ${lib.escapeShellArg v.url}"
-              else
-                "-- ${lib.escapeShellArgs ([ v.command ] ++ v.args or [ ])}"
-            } >/dev/null
-          '') servers
-        )}
-        printf '%s\n' ${lib.escapeShellArg want} >${s}
-      fi
-    '';
-
-  # Sets one key in a client-owned JSON file.
-  merge = file: path: value: ''
-    f=${lib.escapeShellArg file}
-    v=${lib.escapeShellArg (builtins.toJSON value)}
-    if [ -f "$f" ] && ! ${jq} -e --argjson v "$v" ${lib.escapeShellArg "${path} == $v"} "$f" >/dev/null; then
-      tmp="$(mktemp "$f.XXXXXX")"
-      if ${jq} -e --argjson v "$v" ${lib.escapeShellArg ''if type == "object" then ${path} = $v else error("expected a JSON object") end''} "$f" >"$tmp"; then
-        run mv "$tmp" "$f"
-      else
-        rm -f "$tmp"
-        exit 1
-      fi
-    fi
-  '';
+  # Desktop only launches stdio servers; mcp-remote bridges to http ones,
+  # OAuth included.
+  desktopFile = "${home}/Library/Application Support/Claude/claude_desktop_config.json";
+  desktopEntry =
+    s:
+    if s ? url then
+      {
+        command = lib.getExe pkgs.mcp-remote;
+        args = [ s.url ];
+      }
+    else
+      stdio s;
 in
 {
   options.my.mcp = {
@@ -170,30 +81,65 @@ in
       default = { };
       description = "Host-specific MCP servers (`{ url; }` or `{ command; args; }`) for every client.";
     };
+    claudePlugin = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = "Claude plugin with the servers that managed settings refuse.";
+    };
   };
 
-  config.assertions = [
-    {
-      assertion = !(cfg.hub && cfg.work);
-      message = "work hosts must not use the personal MCP hub";
-    }
-  ];
+  config = {
+    assertions = [
+      {
+        assertion = !(cfg.hub && cfg.work);
+        message = "work hosts must not use the personal MCP hub";
+      }
+    ];
 
-  # Mutable settings retain their seed; migrate only the previous declared PATH.
-  config.home.activation.claudePath = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
-    lib.hm.dag.entryAfter [ "mutableJson" ] ''
-      settings=${lib.escapeShellArg "${home}/.claude/settings.json"}
-      previous=${lib.escapeShellArg (lib.removePrefix "/run/wrappers/bin:" ai.claude.env.PATH)}
-      if [ -f "$settings" ] && ${jq} -e --arg previous "$previous" '.env.PATH == $previous' "$settings" >/dev/null; then
-        ${merge "${home}/.claude/settings.json" ".env.PATH" ai.claude.env.PATH}
-      fi
-    ''
-  );
+    my.mcp.claudePlugin = claudePlugin;
 
-  # Clients rewrite these files, so they cannot be home.file symlinks.
-  config.home.activation.mcpServers = lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" ] (
-    "mkdir -p ${lib.escapeShellArg state}\n"
-    + lib.concatStrings (lib.mapAttrsToList syncJson clients)
-    + syncCodex
-  );
+    my.ai = {
+      claude.managedMcpServers = lib.mapAttrs (_: claudeEntry) managed;
+      codex.mcp_servers = lib.mkIf config.my.packages.ai.codex (
+        lib.mapAttrs (_: s: if s ? url then { inherit (s) url; } else stdio s) servers
+      );
+      opencode.mcp.servers = lib.mapAttrs (
+        _: s:
+        if s ? url then
+          {
+            type = "remote";
+            inherit (s) url;
+          }
+        else
+          {
+            type = "local";
+            command = [ s.command ] ++ s.args or [ ];
+          }
+      ) servers;
+    };
+
+    # Claude Desktop has no system layer and rewrites its own file, so swap
+    # only the servers written last time; other entries and keys stay.
+    home.activation.mcpServers = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
+      lib.hm.dag.entryAfter [ "writeBoundary" ] (
+        let
+          f = lib.escapeShellArg desktopFile;
+          s = lib.escapeShellArg "${state}/claude-desktop.json";
+          want = lib.escapeShellArg (builtins.toJSON (lib.mapAttrs (_: desktopEntry) servers));
+        in
+        ''
+          if [ -f ${f} ]; then
+            mkdir -p ${lib.escapeShellArg state}
+            prev=$(cat ${s} 2>/dev/null || echo '[]')
+            new=$(${jq} --argjson want ${want} --argjson prev "$prev" \
+              '.mcpServers = ((.mcpServers // {}) | with_entries(select(.key as $k | $prev | index($k) | not))) + $want' ${f})
+            if [ "$new" != "$(${jq} . ${f})" ]; then
+              printf '%s\n' "$new" >${f}.tmp && run mv ${f}.tmp ${f}
+            fi
+            printf '%s\n' ${lib.escapeShellArg (builtins.toJSON (builtins.attrNames servers))} >${s}
+          fi
+        ''
+      )
+    );
+  };
 }

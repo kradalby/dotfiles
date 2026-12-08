@@ -1,0 +1,74 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.my.ai;
+  ai = import ./ai.nix { inherit lib; };
+  json = pkgs.formats.json { };
+  toml = pkgs.formats.toml { };
+  # macOS keeps Claude's and OpenCode's system config outside /etc.
+  system = if pkgs.stdenv.hostPlatform.isDarwin then "/Library/Application Support" else "/etc";
+  claudeDir = if pkgs.stdenv.hostPlatform.isDarwin then "ClaudeCode" else "claude-code";
+  settings =
+    description:
+    lib.mkOption {
+      inherit (json) type;
+      default = { };
+      inherit description;
+    };
+in
+{
+  options.my.ai = {
+    claude = settings "Claude Code managed settings.";
+    codex = settings "Codex system config.toml.";
+    codexHooks = settings "Codex system hooks.json.";
+    opencode = settings "OpenCode system opencode.json.";
+
+    layer = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      readOnly = true;
+      description = ''
+        System config files, by absolute path. Each agent reads its file on
+        every start and never writes it, so a rebuild always reaches the agent
+        while its own config under $HOME stays writable. Home Manager cannot
+        write outside $HOME: the host installs these (environment.etc on
+        NixOS, `install` elsewhere).
+      '';
+    };
+
+    install = lib.mkOption {
+      type = lib.types.lines;
+      readOnly = true;
+      description = "Root shell commands that install `layer`, for hosts without environment.etc.";
+    };
+  };
+
+  config.my.ai = {
+    inherit (ai) claude;
+    codex = lib.mkIf config.my.packages.ai.codex ai.codex;
+    codexHooks = lib.mkIf config.my.packages.ai.codex ai.codexHooks;
+    # The ollama provider lives on the personal tailnet.
+    opencode = if config.my.mcp.work then removeAttrs ai.opencode [ "provider" ] else ai.opencode;
+
+    layer = {
+      "${system}/${claudeDir}/managed-settings.json" =
+        json.generate "claude-managed-settings.json" cfg.claude;
+      "${system}/opencode/opencode.json" = json.generate "opencode.json" cfg.opencode;
+    }
+    // lib.optionalAttrs config.my.packages.ai.codex {
+      "/etc/codex/config.toml" = toml.generate "codex-config.toml" cfg.codex;
+      "/etc/codex/hooks.json" = json.generate "codex-hooks.json" cfg.codexHooks;
+    };
+
+    # shortcut: a file dropped from `layer` stays on disk; remove it by hand.
+    install = lib.concatStrings (
+      lib.mapAttrsToList (path: source: ''
+        mkdir -p ${lib.escapeShellArg (dirOf path)}
+        install -m444 ${source} ${lib.escapeShellArg path}
+      '') cfg.layer
+    );
+  };
+}

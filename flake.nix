@@ -379,8 +379,8 @@
           claude-plugins = import ./checks/claude-plugins { inherit pkgs; };
           codex-session-env = import ./checks/codex-session-env { inherit pkgs; };
           mcp-servers = import ./checks/mcp-servers { inherit pkgs; };
-          claude-mcp = import ./checks/claude-mcp { inherit pkgs self inputs; };
-          claude-path = import ./checks/claude-path { inherit pkgs inputs; };
+          ai-layer = import ./checks/ai-layer { inherit pkgs self; };
+          claude-path = import ./checks/claude-path { inherit pkgs; };
           mutable-json = import ./checks/mutable-json { inherit pkgs self inputs; };
           syncthing-init = import ./checks/syncthing-init { inherit pkgs inputs; };
           tmp-cleanup = import ./checks/tmp-cleanup { inherit pkgs; };

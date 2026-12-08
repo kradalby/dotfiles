@@ -84,6 +84,10 @@ in
     home = machine.homeDir;
   };
 
+  # Home Manager cannot write system paths, and two of these are outside /etc.
+  system.activationScripts.postActivation.text =
+    config.home-manager.users.${machine.username}.my.ai.install;
+
   home-manager = {
     verbose = true;
     # Force-overwrite backups instead of backupFileExtension, which aborts
