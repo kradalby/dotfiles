@@ -65,6 +65,8 @@ in
 
   unifi-mcp = prev.callPackage ./unifi-mcp.nix (pin "unifi-mcp");
 
+  comet-kvm = prev.callPackage ./comet-kvm.nix (pin "comet-kvm");
+
   authkey = callGo ./authkey { };
 
   rnb = callGo ./rnb { };

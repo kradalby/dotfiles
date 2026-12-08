@@ -8,6 +8,7 @@
     "claude-superpowers": "github:obra/superpowers",
     "claude-ui-ux-pro-max": "github:nextlevelbuilder/ui-ux-pro-max-skill",
     "codex-plugin-cc": "github:openai/codex-plugin-cc",
+    "comet-kvm": "github:AVGVSTVS96/comet-kvm-plugin",
     "cook-cli": "github:cooklang/cookcli",
     "cook-mcp": "github:cook-md/cook-mcp",
     "darwin": "github:nix-darwin/nix-darwin/nix-darwin-26.05",
@@ -171,6 +172,19 @@
     "archive": {
       "hash": "sha256-wtdT80VOexFCKLdaj9ciCdFHowHUuURTTKCR2ZmkX7M=",
       "outHash": "sha256-QUfTYSlBtKpLe0PpTliVFXhHjvmK05YLnoCIfmh1Rn4="
+    },
+    "public": true
+  },
+  "comet-kvm": {
+    "type": "github",
+    "owner": "AVGVSTVS96",
+    "repo": "comet-kvm-plugin",
+    "rev": "ca5f9fd5d1063a2fa2c9aa12461aeafaf91bbb51",
+    "narHash": "sha256-f25Y/sx/SLi+JZoFD2JDDNmJoOCIRFbq68cNA8tYqm4=",
+    "lastModified": 1796004591,
+    "archive": {
+      "hash": "sha256-QDCM0ujlB5DVbiKw8V7Xpa5tn6dHE4ocdxbvTX+bkeQ=",
+      "outHash": "sha256-INR6+ZjW+JgMH6FKdLpxX8fdlvycQi9fLKYC7hbYV2I="
     },
     "public": true
   },

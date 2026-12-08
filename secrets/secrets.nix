@@ -79,6 +79,8 @@ with builtins;
   "mcphub-freshrss.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "mcphub-tailscale.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "mcphub-unifi.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-comet-studio-ldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-comet-black.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "umami-app-secret.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   "alertmanager-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
