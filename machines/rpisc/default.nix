@@ -85,7 +85,7 @@ in
     ];
   };
   # Keep a clock floor across power loss on the Pi 4, which lacks an RTC.
-  services.timesyncd.extraConfig = "SaveIntervalSec=1d";
+  services.timesyncd.settings.Time.SaveIntervalSec = "1d";
   documentation.man.enable = false;
   boot.loader.generic-extlinux-compatible.configurationLimit = 3;
   nix.gc.automatic = lib.mkForce false;

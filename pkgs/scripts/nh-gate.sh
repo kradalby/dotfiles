@@ -44,7 +44,7 @@ fi
 
 # build, dry-activate, search, clean and --help are never gated: build is how
 # you preview a dirty tree.
-if ((!gated)) || git-ready; then
+if ((! gated)) || git-ready; then
   exec "$NH" "$@"
 fi
 

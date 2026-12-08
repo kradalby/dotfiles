@@ -6,9 +6,8 @@ import os
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 script = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("ac.sh")).resolve()
 with tempfile.TemporaryDirectory(prefix="ac-trust-test-") as temporary:

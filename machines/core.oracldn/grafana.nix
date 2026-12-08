@@ -73,8 +73,12 @@ in
     enable = true;
 
     # The Infinity datasource (below) reads ghdl's JSON API. declarativePlugins
-    # pins the plugin set, so any future plugin must be added here too.
-    declarativePlugins = [ pkgs.grafanaPlugins.yesoreyeram-infinity-datasource ];
+    # pins the plugin set, built-in datasources included, so every datasource
+    # type provisioned below must be listed here.
+    declarativePlugins = with pkgs.grafanaPlugins; [
+      prometheus
+      yesoreyeram-infinity-datasource
+    ];
 
     settings = {
       # WAL mode: litestream replicates this db (litestream.nix) and requires

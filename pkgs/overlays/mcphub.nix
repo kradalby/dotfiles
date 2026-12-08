@@ -4,7 +4,7 @@
   lib,
   stdenv,
   nodejs_22,
-  pnpm_10_latest,
+  pnpm_10,
   fetchPnpmDeps,
   pnpmConfigHook,
   makeWrapper,
@@ -15,14 +15,14 @@ stdenv.mkDerivation (finalAttrs: {
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
-    pnpm = pnpm_10_latest;
+    pnpm = pnpm_10;
     fetcherVersion = 3;
     hash = "sha256-+Sw79+KZTyaE89UFYiHaMy8U++6iBf+XrXqbFrzfPgQ=";
   };
 
   nativeBuildInputs = [
     nodejs_22
-    pnpm_10_latest
+    pnpm_10
     pnpmConfigHook
     makeWrapper
   ];

@@ -11,7 +11,8 @@ let
     builtins.head self.nixosConfigurations.core-oracldn.config.services.prometheus.rules
   );
 
-  yaml = pkgs.formats.yaml { };
+  # yaml (1.1) prepends a %YAML directive that sloth cannot load.
+  yaml = pkgs.formats.yaml_1_2 { };
   sloSpec = yaml.generate "homelab-slos.yaml" (import ../../machines/core.oracldn/slo-spec.nix);
   slothRules = pkgs.runCommand "sloth-rules.yaml" { nativeBuildInputs = [ pkgs.sloth ]; } ''
     sloth generate -i ${sloSpec} -o $out
