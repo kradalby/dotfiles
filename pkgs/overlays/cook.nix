@@ -43,10 +43,6 @@ rustPlatform.buildRustPackage (finalAttrs: {
     npm run build-js
   '';
 
-  # cargo-auditable panics on cookcli's edge_cases_test under the
-  # current rustc; skip the test build until upstream is fixed.
-  doCheck = false;
-
   meta = {
     changelog = "https://github.com/cooklang/cookcli/releases/tag/v${finalAttrs.version}";
     description = "Suite of tools to create shopping lists and maintain recipes";
