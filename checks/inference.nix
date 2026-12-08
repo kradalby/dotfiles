@@ -55,11 +55,13 @@ let
       }
     ];
   };
-  pi = self.nixosConfigurations.rpi5-ldn.config;
 in
 assert valid base;
 assert valid health;
 assert base.config.services.ollama.loadModels == models;
+assert base.config.services.ollama.environmentVariables.OLLAMA_MAX_LOADED_MODELS == "1";
+assert base.config.services.ollama.environmentVariables.OLLAMA_NUM_PARALLEL == "1";
+assert base.config.services.ollama.environmentVariables.OLLAMA_NO_CLOUD == "1";
 assert
   base.config.services.tailscale.services.llm-test.endpoints."tcp:80" == "http://127.0.0.1:11434";
 assert
@@ -109,10 +111,6 @@ assert
 assert
   mac.config.services.tailscales.kradalby.services.llm-test.endpoints."tcp:80"
   == "http://127.0.0.1:21435";
-assert pi.services.ollama.loadModels == models;
-assert pi.services.ollama.environmentVariables.OLLAMA_MAX_LOADED_MODELS == "1";
-assert pi.services.ollama.environmentVariables.OLLAMA_NUM_PARALLEL == "1";
-assert pi.services.ollama.environmentVariables.OLLAMA_NO_CLOUD == "1";
 pkgs.runCommand "inference-config-check" { } ''
   test -x ${health.config.systemd.services.inference-healthcheck.serviceConfig.ExecStart}
   touch $out

@@ -5,7 +5,7 @@
 # decouples the cache from CI — warm it on demand, no laptop dependency.
 #
 #   nix run .#cache-arm            # all arm hosts
-#   nix run .#cache-arm rpi5.ldn   # just one
+#   nix run .#cache-arm rpisc      # just one
 {
   pkgs,
   inputs,
@@ -13,7 +13,7 @@
 }:
 let
   cfgs = inputs.self.nixosConfigurations;
-  # aarch64 hosts, minus the dot-free dupes garnix needs (rpi5.ldn -> rpi5-ldn).
+  # aarch64 hosts, minus the dot-free dupes garnix needs (core.oracldn -> core-oracldn).
   # Reads each host's arch only (upstream of pkgs, so no recursion) — add an arm
   # host, nothing to edit.
   isDupe =

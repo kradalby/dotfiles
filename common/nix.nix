@@ -47,7 +47,7 @@ in
       # any `nix build/run` of a third-party flake auto-applies that flake's
       # nixConfig — extra-substituters + post-build-hook — i.e. arbitrary code
       # from an untrusted flake. The nixos-raspberrypi cache lives only on the
-      # hosts that build rpi closures (rpi5.ldn, dev.ldn, dev.oracfurt).
+      # hosts that build rpi closures (dev.ldn, dev.oracfurt).
       # Let remote builders substitute missing deps from the configured
       # caches instead of failing when the local store lacks a closure.
       builders-use-substitutes = true;
