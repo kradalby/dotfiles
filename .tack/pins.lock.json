@@ -1,5 +1,6 @@
 {
   "$declared": {
+    "agenix": "github:ryantm/agenix",
     "asparges": "github:kradalby/asparges",
     "asparges-beta": "github:kradalby/asparges?rev=84a33d44408825cff128cddc9b4e6944874c8cda",
     "bulwark-webmail": "https://github.com/bulwarkmail/webmail/releases/download/{tag}/bulwark-lite-stalwart.zip",
@@ -61,7 +62,6 @@
     "nixpkgs-unstable": "github:NixOS/nixpkgs/nixpkgs-unstable",
     "pi-aperture-models": "github:raggi/aperture-models",
     "pm-cli": "github:bscott/pm-cli",
-    "ragenix": "github:yaxitech/ragenix",
     "rex": "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz",
     "setec": "github:tailscale/setec",
     "splash": "https://github.com/incoai/splash/releases/download/{tag}/splash-{tag}-arm64-macos26.tar.gz",
@@ -87,6 +87,15 @@
     "unifi-mcp": "github:yo61/unifi-mcp",
     "vim-plist": "github:darfink/vim-plist",
     "z2m-homekit": "github:kradalby/z2m-homekit"
+  },
+  "agenix": {
+    "type": "github",
+    "owner": "ryantm",
+    "repo": "agenix",
+    "rev": "60b6a60f2503f93d131b74c2f7f8600dc6ffbb28",
+    "narHash": "sha256-yPlK2RCDORlzdflKxIudPZ1fspEGTvHxrdUl54R1mOk=",
+    "lastModified": 1795823210,
+    "public": true
   },
   "asparges": {
     "type": "github",
@@ -766,15 +775,6 @@
     "public": true,
     "tag": "v0.2.7",
     "version": "0.2.7"
-  },
-  "ragenix": {
-    "type": "github",
-    "owner": "yaxitech",
-    "repo": "ragenix",
-    "rev": "33d479cc390c0d567ae56e238fd121546d90a23e",
-    "narHash": "sha256-NaRpoXujMm4is3ixIBKMg7uBmQj/qXHeZt4jXAO8+Uo=",
-    "lastModified": 1796303877,
-    "public": true
   },
   "rex": {
     "type": "tarball",

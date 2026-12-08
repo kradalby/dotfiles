@@ -8,7 +8,7 @@
 }:
 let
   commonModules = pkgBase: [
-    inputs.ragenix.nixosModules.age
+    inputs.agenix.nixosModules.age
     {
       nixpkgs = {
         inherit overlays;

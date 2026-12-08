@@ -96,6 +96,7 @@
             neovim = final.neovim-kradalby;
             tailscale = tailscale.packages."${system}".tailscale;
             tack = inputs.tack.packages."${system}".tack;
+            agenix = inputs.agenix.packages."${system}".agenix;
             # Named apart from nixpkgs' rex, an unrelated automation tool.
             rex-cli = inputs.rex.packages."${system}".rex;
             # The stub `rex skill setup` writes, so `rex skill status` reads current.

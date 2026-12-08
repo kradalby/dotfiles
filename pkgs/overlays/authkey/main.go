@@ -1,5 +1,5 @@
 // authkey issues and rotates Tailscale/headscale pre-auth keys for use in this
-// repository. It is not meant as a standalone tool — the ragenix rotation is
+// repository. It is not meant as a standalone tool — the agenix rotation is
 // specific to my setup.
 //
 // One binary, three control planes selected by a short name:
@@ -38,7 +38,7 @@ type platform struct {
 	baseURL  string // "" → api.tailscale.com (Tailscale SaaS)
 	tokenURL string
 	tailnet  string
-	secret   string // default ragenix .age file to rotate
+	secret   string // default agenix .age file to rotate
 	credID   string // ts1p secret name holding the OAuth client id
 	credKey  string // ts1p secret name holding the OAuth client secret
 }
@@ -76,10 +76,10 @@ var order = []string{"kradalby", "headscale", "sfiber"}
 
 var (
 	tags     = flag.String("tags", "tag:server", "comma-separated tags to stamp on the key")
-	secret   = flag.String("secret", "", "ragenix .age secret to rotate, overrides the platform default")
+	secret   = flag.String("secret", "", "agenix .age secret to rotate, overrides the platform default")
 	expiry   = flag.Duration("expiry", 24*time.Hour, "key expiry")
 	reusable = flag.Bool("reusable", false, "issue a reusable key (default: single-use)")
-	rotate   = flag.Bool("rotate", false, "write the key into the ragenix secret (default: print to stdout)")
+	rotate   = flag.Bool("rotate", false, "write the key into the agenix secret (default: print to stdout)")
 	commit   = flag.Bool("commit", false, "git commit the rotated secret (implies -rotate)")
 )
 
@@ -230,7 +230,7 @@ func keyCapabilities(tagList []string, reusable bool) tailscale.KeyCapabilities 
 }
 
 // resolveSecret reads a value from the ts1p vault via the `secret` CLI (on PATH,
-// like ragenix/git below).
+// like agenix/git below).
 func resolveSecret(name string) (string, error) {
 	out, err := exec.Command("secret", name).Output()
 	if err != nil {
@@ -243,7 +243,7 @@ func resolveSecret(name string) (string, error) {
 	return v, nil
 }
 
-// rotateSecret writes key into the ragenix .age file and optionally commits it.
+// rotateSecret writes key into the agenix .age file and optionally commits it.
 func rotateSecret(secretFile, key string, commit bool) error {
 	root, err := dotfilesRoot()
 	if err != nil {
@@ -252,14 +252,13 @@ func rotateSecret(secretFile, key string, commit bool) error {
 	rulesPath := path.Join(root, "secrets", "secrets.nix")
 	keyPath := path.Join(root, "secrets", secretFile)
 
-	// Feed the key on ragenix's stdin (fake-editor is `cat >"$1"`) rather than
-	// interpolating it into a shell command, so the key never lands in the
-	// process table. The trailing newline matches the previous `echo` payload.
-	cmd := exec.Command("ragenix", "--editor=fake-editor",
-		"--rules="+rulesPath, "--edit="+keyPath)
+	// agenix takes piped stdin as the new cleartext, so the key never lands in
+	// the process table. The trailing newline matches the previous `echo` payload.
+	cmd := exec.Command("agenix", "-e", keyPath)
+	cmd.Env = append(os.Environ(), "AGENIX_RULES="+rulesPath)
 	cmd.Stdin = strings.NewReader(key + "\n")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("ragenix: %s: %w", out, err)
+		return fmt.Errorf("agenix: %s: %w", out, err)
 	}
 
 	if commit {

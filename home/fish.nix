@@ -109,7 +109,7 @@
       push = "${pkgs.git}/bin/git push origin -u (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
       yolo = "${pkgs.git}/bin/git push -f origin (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
 
-      ragenix-update-key = ''
+      age-update-key = ''
         set host $argv[1]
         set hostDash (echo $host | ${pkgs.gnused}/bin/sed 's/\./-/g')
 
@@ -122,7 +122,7 @@
         ${pkgs.gnused}/bin/sed -i $sedString secrets.nix
 
         ${pkgs.nixfmt}/bin/nixfmt secrets.nix
-        ${pkgs.ragenix}/bin/ragenix --rekey
+        ${pkgs.agenix}/bin/agenix -r
       '';
 
       depspush = ''

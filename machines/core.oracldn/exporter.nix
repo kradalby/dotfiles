@@ -39,7 +39,7 @@
   # The secret (secrets/ghdl.age) carries GHDL_GITHUB_TOKEN. TS_AUTHKEY (for the
   # unattended tailnet join) still needs adding once the tailscale_tailnet_key
   # is applied in ~/git/infrastructure: `tofu -chdir=tailscale apply` then
-  # `ragenix -e secrets/ghdl.age` to append TS_AUTHKEY=<tofu output ghdl_authkey>.
+  # `AGENIX_RULES=secrets/secrets.nix agenix -e secrets/ghdl.age` to append TS_AUTHKEY=<tofu output ghdl_authkey>.
   age.secrets.ghdl.file = ../../secrets/ghdl.age;
 
   services.ghdl = {

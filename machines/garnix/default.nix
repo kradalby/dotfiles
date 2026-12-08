@@ -198,7 +198,7 @@ in
     # Outputs already land in gigabuilder's tsnixcache-served store.
     s3Cache.enable = false;
 
-    # ragenix (not sops): point every path at the decrypted secret.
+    # agenix (not sops): point every path at the decrypted secret.
     secrets = {
       databasePasswordPath = config.age.secrets.garnix-database-password.path;
       githubWebhookSecretPath = config.age.secrets.garnix-github-webhook-secret.path;
