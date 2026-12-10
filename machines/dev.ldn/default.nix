@@ -164,6 +164,17 @@ in
         repo = "sfiber";
         role = "deploy";
       }
+      # Upstream repo: briefs live in rc/claude/commands/headscale-<role>.md.
+      {
+        repo = "headscale";
+        role = "boss";
+        tab = "headscale-boss";
+      }
+      {
+        repo = "headscale";
+        role = "triage";
+        tab = "headscale-triage";
+      }
     ];
 
     # infrastructure has no deploy role — tofu is applied by hand, per module —
