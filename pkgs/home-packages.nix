@@ -247,6 +247,7 @@ in
         [
           ac
           (import ./scripts/gh-await-issue.nix { inherit pkgs; })
+          (import ./scripts/gh-await-ci.nix { inherit pkgs; })
           pkgs.unstable.mcp-nixos
         ]
         ++ (with pkgs; [
