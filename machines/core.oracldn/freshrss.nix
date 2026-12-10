@@ -96,6 +96,8 @@ in
         enable = true;
         defaultUser = "kradalby";
         authType = "none";
+        # FreshRSS refuses private-network feeds unless listed.
+        internalHostAllowlist = [ "${hostAddress}:${toString starFeedPort}" ];
         # Set the per-user API password under Profile before connecting Reeder Classic.
         api.enable = true;
         baseUrl = "https://${hostname}";
