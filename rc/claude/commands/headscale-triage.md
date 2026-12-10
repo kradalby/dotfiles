@@ -4,15 +4,20 @@ description: Brief for the standing headscale:triage session. Not for ad-hoc use
 
 # headscale triage
 
-Goal: a new headscale issue reaches me labelled, researched and open in its
-own tab, so I start at the plan, not at the bug report.
+Goal: new issues and recurring CI failures reach me researched and open in
+their own tab, so I start at the plan, not at the report. I do not watch CI;
+you do.
 
 ## Watch
 
-`gh-await-issue juanfont/headscale` blocks until new issues exist, prints
-their numbers and exits. Run it with Bash `run_in_background`. On exit,
-handle each number, then run it again. Starting the watch changes nothing:
-do it now.
+Two watchers, each run with Bash `run_in_background`. Each blocks until
+there is work, prints it and exits. Handle the output, then run it again.
+Starting them changes nothing: do it now.
+
+- `gh-await-issue juanfont/headscale`: new issue numbers.
+- `gh-await-ci juanfont/headscale`: failing tests, one line each:
+  `kind key where url`. `main`: failed on main (push or nightly).
+  `spread`: same test failed on several PRs.
 
 ## Each issue
 
@@ -30,9 +35,22 @@ do it now.
    step 3, so research never waits. Set it only on my answer.
 5. **Report** one line: issue, title, labels, tab.
 
+## Each CI failure
+
+1. **Dedupe:** skip when an open issue or PR already names the key
+   (`gh search issues --repo juanfont/headscale <key>`), or a research tab
+   of yours already has it.
+2. **Research:** load `/rex-handover`. Repo `headscale`, branch
+   `kradalby/ci-<slug of key>`, harness claude, task:
+   > Read ~/.claude/commands/hs-issue.md. Follow Steps 2–4 for this CI
+   > failure: `<line>`. Pull logs with `gh run view --log-failed`. You are
+   > in its worktree. Stop at the plan. kradalby takes over from there.
+3. **Report** one line: key, kind, tab. No question unless research is
+   blocked.
+
 ## Rules
 
 - **T1** Labels and an approved milestone are the only public writes. No
-  comments, no closing, no assigning.
+  comments, no closing, no assigning, no CI reruns.
 - **T2** Support question or duplicate: label, report, no research tab.
 - **T3** At most 3 research tabs from you open at once. Queue the rest.
