@@ -363,10 +363,13 @@ codex_create_thread() {
 # description matching.
 role_prompt() {
   local repo="$1" dir="$2"
-  local skill=".agents/skills/$ROLE/SKILL.md" ready
+  local skill="$dir/.agents/skills/$ROLE/SKILL.md" ready
+  # Upstream repos cannot carry my role briefs; those ship as the shared
+  # <repo>-<role> skill instead.
+  [[ -f "$skill" ]] || skill="$HOME/.agents/skills/$repo-$ROLE/SKILL.md"
 
-  if [[ ! -f "$dir/$skill" ]]; then
-    echo "warning: $repo has no $skill — starting the agent unbriefed" >&2
+  if [[ ! -f "$skill" ]]; then
+    echo "warning: no $ROLE brief for $repo — starting the agent unbriefed" >&2
     return 0
   fi
 
@@ -377,7 +380,7 @@ role_prompt() {
   fi
 
   echo "You are the $ROLE agent for $repo on $(hostname -s).
-Read $skill in this repo now and follow it.
+Read $skill now and follow it.
 git-ready: $ready
 Change nothing until I say so. First report what a run would do, and anything
 already broken."
@@ -680,6 +683,16 @@ cmd_selftest() {
   check "tab role" "$(ROLE=deploy tab_name "" claude)" "deploy"
   check "tab override" "$(TAB=infra tab_name "" claude)" "infra"
   check "meta role" "$(ROLE=deploy tab_meta dotfiles "" claude)" "ac|dotfiles||deploy|claude"
+
+  local home
+  home=$(mktemp -d)
+  mkdir -p "$home/.agents/skills/hs-boss" "$home/repo/.agents/skills/deploy"
+  touch "$home/.agents/skills/hs-boss/SKILL.md" "$home/repo/.agents/skills/deploy/SKILL.md"
+  check "brief in repo" "$(HOME=$home ROLE=deploy role_prompt x "$home/repo" 2>&1 | grep "^Read ")" \
+    "Read $home/repo/.agents/skills/deploy/SKILL.md now and follow it."
+  check "brief shared" "$(HOME=$home ROLE=boss role_prompt hs "$home/repo" 2>&1 | grep "^Read ")" \
+    "Read $home/.agents/skills/hs-boss/SKILL.md now and follow it."
+  rm -rf "$home"
 
   if AC_REMOTE_CONTROL=1 claude_remote_control_enabled kradalby-llm; then
     echo "FAIL remote control enabled on kradalby-llm" >&2
