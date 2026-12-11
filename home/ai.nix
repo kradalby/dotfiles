@@ -6,7 +6,10 @@
 # JSON via builtins.toJSON and writes them into home.file entries;
 # machine configs can lib.mkForce those entries to substitute their
 # own merged version.
-{ lib, ... }:
+{ ... }:
+let
+  model = import ../common/models.nix;
+in
 {
   claude = {
     permissions = {
@@ -109,53 +112,26 @@
   opencode = {
     "$schema" = "https://opencode.ai/config.json";
 
-    # Remote ollama on kratail2, served over the kradalby.no tailnet
-    # (svc:ollama -> tailscale serve -> caddy -> 127.0.0.1:11434). Speaks the
-    # OpenAI-compatible API at /v1. Models + context sizes come from the shared
-    # registry; the matching num_ctx-pinned tags are created on kratail2 (see
-    # the ollama-models agent there). Verify the live set:
-    #   curl -s http://ollama.dalby.ts.net/v1/models | jq -r '.data[].id'
-    provider.ollama =
-      let
-        # Shared with machines/kratail2 so the model list and the served
-        # num_ctx tags can never drift.
-        registry = import ../common/models.nix;
-
-        # opencode entry for one (model, context) variant. Behaviour comes from
-        # the registry; opencode packs to limit.context and ollama serves that
-        # variant's num_ctx, so the two match by construction. local => zero cost.
-        mkModel = v: {
-          name = "${v.label} @ ${toString (v.context / 1024)}k";
-          tool_call = v.tools;
-          # OpenCode 2 drops `attachment` and assumes image input unless told.
-          modalities = {
-            input = [ "text" ] ++ lib.optional v.vision "image";
-            output = [ "text" ];
-          };
-          limit = {
-            inherit (v) context output;
-          };
-          cost = {
-            input = 0;
-            output = 0;
-          };
+    providers.splash = {
+      name = "Splash (kratail2)";
+      package = "@opencode/ai/providers/openai-compatible";
+      settings.baseURL = "https://${model.tailnetHost}/v1";
+      models.${model.id} = {
+        name = "Qwen4 35B A3B";
+        tool_call = true;
+        modalities = {
+          input = [ "text" ];
+          output = [ "text" ];
         };
-      in
-      {
-        npm = "@ai-sdk/openai-compatible@3.0.30"; # pinned, not floating; bump deliberately
-        name = "Ollama (kratail2)";
-        options = {
-          baseURL = "http://ollama.dalby.ts.net/v1";
-          apiKey = "ollama"; # ignored by ollama; the OpenAI SDK requires one
+        limit = {
+          inherit (model) context output;
         };
-        # One entry per (model, context); keys are the ollama variant tags.
-        models = builtins.listToAttrs (
-          map (v: {
-            name = v.tag;
-            value = mkModel v;
-          }) registry.variants
-        );
+        cost = {
+          input = 0;
+          output = 0;
+        };
       };
+    };
 
     permission = {
       # Allow reading from common project/build directories.

@@ -118,3 +118,6 @@ in
 
   # osxphotos = prev.callPackage ./osxphotos.nix {};
 }
+// prev.lib.optionalAttrs (prev.stdenv.hostPlatform.system == "aarch64-darwin") {
+  splash = prev.callPackage ./splash.nix (pin "splash");
+}
