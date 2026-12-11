@@ -1,5 +1,4 @@
-{ lib, machine, ... }:
-{
+_: {
   homebrew = {
     enable = true;
 
@@ -79,8 +78,7 @@
       # AI & experiments
       "claude" # Anthropic desktop client
       "chatgpt"
-    ]
-    ++ lib.optional (machine.hostname != "kratail2") "ollama-app";
+    ];
 
     # masApps disabled: mas + Spotlight indexing is unreliable,
     # causing brew bundle to re-install all apps on every run.

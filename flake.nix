@@ -474,12 +474,6 @@
       }
     )
     // {
-      packages = import ./images { inherit inputs; } // {
-        aarch64-darwin.splash =
-          (import inputs.nixpkgs-darwin {
-            inherit overlays;
-            system = "aarch64-darwin";
-          }).splash;
-      };
+      packages = import ./images { inherit inputs; };
     };
 }
