@@ -190,6 +190,11 @@ in
     ''
   );
 
+  # Settings are seeded once, so enforce the declared launch model on each switch.
+  config.home.activation.claudeModel = lib.hm.dag.entryAfter [ "mutableJson" ] (
+    merge "${home}/.claude/settings.json" ".env.ANTHROPIC_MODEL" ai.claude.env.ANTHROPIC_MODEL
+  );
+
   # Clients rewrite these files, so they cannot be home.file symlinks.
   config.home.activation.mcpServers = lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" ] (
     "mkdir -p ${lib.escapeShellArg state}\n"
