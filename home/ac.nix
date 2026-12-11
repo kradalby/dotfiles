@@ -29,6 +29,7 @@ let
     {
       inherit (a) repo;
       inherit role;
+      model = a.model or null;
       session = if a.session == null then a.repo else a.session;
       tab =
         if a.tab != null then
@@ -54,6 +55,11 @@ in
             description = ''
               Role to run, matching `<repo>/.agents/skills/<role>/SKILL.md`.
             '';
+          };
+          model = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Claude model alias (e.g. \"sonnet\"); null keeps claude's default.";
           };
         };
       }
