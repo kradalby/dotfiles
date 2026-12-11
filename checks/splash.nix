@@ -107,6 +107,7 @@ assert lib.all (
   && !(builtins.hasAttr name config.launchd.daemons)
 ) legacyJobs;
 assert !hasOllamaCask config;
+assert config.homebrew.onActivation.cleanup == "uninstall";
 assert hasOllamaCask self.darwinConfigurations.krair.config;
 assert localClient.providers.splash.settings.baseURL == "http://localhost:${toString cfg.port}/v1";
 assert remoteClient.providers.splash.settings.baseURL == "https://ollama.dalby.ts.net/v1";

@@ -197,6 +197,8 @@ in
   };
 
   homebrew = {
+    # Preserve Ollama models and user data when Brew removes the cask.
+    onActivation.cleanup = lib.mkForce "uninstall";
     casks = [
       "monitorcontrol"
       "slack"
