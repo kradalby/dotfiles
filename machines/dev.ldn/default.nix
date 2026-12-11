@@ -159,6 +159,7 @@ in
       {
         repo = "dotfiles";
         role = "triage";
+        model = "sonnet";
       }
       {
         repo = "sfiber";
