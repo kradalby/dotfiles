@@ -13,6 +13,8 @@ let
   home = config.home.homeDirectory;
   state = "${config.xdg.stateHome}/mcp";
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  opencode = config.my.mutableJson.opencode or { };
+  splash = opencode.value.providers.splash or null;
 
   # `{ url; }` or `{ command; args; }`.
   servers =
@@ -195,5 +197,19 @@ in
     "mkdir -p ${lib.escapeShellArg state}\n"
     + lib.concatStrings (lib.mapAttrsToList syncJson clients)
     + syncCodex
+  );
+
+  # OpenCode keeps a writable copy after the initial seed.
+  config.home.activation.opencodeSplash = lib.mkIf (splash != null) (
+    let
+      file = "${home}/${opencode.target}";
+    in
+    lib.hm.dag.entryAfter [ "mcpServers" ] ''
+      if [ -f ${lib.escapeShellArg file} ] && ${jq} -e '.providers.splash == null' ${lib.escapeShellArg file} >/dev/null; then
+        ${merge file ".providers.splash" splash}
+      else
+        ${merge file ".providers.splash.settings.baseURL" splash.settings.baseURL}
+      fi
+    ''
   );
 }

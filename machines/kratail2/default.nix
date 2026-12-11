@@ -7,6 +7,7 @@
   ...
 }:
 let
+  ai = import ../../home/ai.nix { inherit lib; };
   client = import ../../common/models.nix;
   modelSync = import ../../modules/splash/models.nix {
     inherit pkgs;
@@ -89,6 +90,11 @@ in
 
     my.packages.ai.enable = false;
     my.mcp.work = true;
+    my.mutableJson.opencode.value = lib.mkForce (
+      lib.recursiveUpdate ai.opencode {
+        providers.splash.settings.baseURL = "http://localhost:${toString config.services.splash.port}/v1";
+      }
+    );
 
     programs.git.settings.user = {
       email = lib.mkForce "kristoffer@tailscale.com";

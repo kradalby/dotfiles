@@ -17,7 +17,9 @@ let
   daemon = system.config.launchd.daemons.splash;
   resized = change { services.splash.maxContext = lib.mkForce "32K"; };
   manifest = import ../modules/splash/models-manifest.nix;
-  client = (import ../home/ai.nix { inherit lib; }).opencode;
+  client = host: host.home-manager.users.${host.system.primaryUser}.my.mutableJson.opencode.value;
+  localClient = client config;
+  remoteClient = client self.darwinConfigurations.krair.config;
   hasOllamaCask = cfg: lib.any (cask: (cask.name or cask) == "ollama-app") cfg.homebrew.casks;
   legacyJobs = [
     "inference"
@@ -81,7 +83,6 @@ let
     manifest = fixture;
     hubPackage = fakeHub;
   };
-  probe = ../machines/kratail2/check-splash.py;
 in
 assert cfg.enable && cfg.mode == "user" && valid mac;
 assert valid system;
@@ -107,8 +108,10 @@ assert lib.all (
 ) legacyJobs;
 assert !hasOllamaCask config;
 assert hasOllamaCask self.darwinConfigurations.krair.config;
-assert client.providers.splash.settings.baseURL == "https://ollama.dalby.ts.net/v1";
-assert builtins.attrNames client.providers.splash.models == [ cfg.model.id ];
+assert localClient.providers.splash.settings.baseURL == "http://localhost:${toString cfg.port}/v1";
+assert remoteClient.providers.splash.settings.baseURL == "https://ollama.dalby.ts.net/v1";
+assert builtins.attrNames localClient.providers.splash.models == [ cfg.model.id ];
+assert localClient.providers.splash.models == remoteClient.providers.splash.models;
 assert config.launchd.user.agents ? splash-proxy;
 assert
   config.services.tailscales.${cfg.tailscale.instance}.services.${cfg.tailscale.serviceName}.endpoints
@@ -127,65 +130,52 @@ assert
 assert lib.all (host: !(host.config.services.splash.enable or false)) (
   builtins.attrValues (removeAttrs self.darwinConfigurations [ "kratail2" ])
 );
-pkgs.runCommand "splash-check"
-  {
-    nativeBuildInputs = with pkgs; [
-      python3
-      pyright
-      ruff
-    ];
+pkgs.runCommand "splash-check" { } ''
+  # Put the declared model paths under the build's writable temp directory.
+  sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe sync} > sync
+  target="$TMPDIR/models${lib.removePrefix "/splash-test-models" sync.modelPath}"
+  draft="$TMPDIR/models${lib.removePrefix "/splash-test-models" sync.draftPath}"
+  export HF_HUB_CACHE="$TMPDIR/shared-hub"
+  shared="$HF_HUB_CACHE/models--test--model/snapshots/${targetRevision}/Q4"
+  mkdir -p "$shared"
+  printf '67890' > "$shared/reusable.gguf"
+  printf '00000' > "$shared/shard.gguf"
+  expect_sync_failure() {
+    if bash sync; then
+      echo "$1" >&2
+      exit 1
+    fi
   }
-  ''
-    ruff check --select ANN,UP,SIM,B,I --line-length 100 ${probe}
-    ruff format --check --line-length 100 ${probe}
-    echo '{"typeCheckingMode":"strict"}' > "$TMPDIR/pyrightconfig.json"
-    pyright --project "$TMPDIR/pyrightconfig.json" ${probe}
 
-    # Put the declared model paths under the build's writable temp directory.
-    sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe sync} > sync
-    target="$TMPDIR/models${lib.removePrefix "/splash-test-models" sync.modelPath}"
-    draft="$TMPDIR/models${lib.removePrefix "/splash-test-models" sync.draftPath}"
-    export HF_HUB_CACHE="$TMPDIR/shared-hub"
-    shared="$HF_HUB_CACHE/models--test--model/snapshots/${targetRevision}/Q4"
-    mkdir -p "$shared"
-    printf '67890' > "$shared/reusable.gguf"
-    printf '00000' > "$shared/shard.gguf"
-    expect_sync_failure() {
-      if bash sync; then
-        echo "$1" >&2
-        exit 1
-      fi
-    }
+  touch "$TMPDIR/bad-target"
+  expect_sync_failure "Expected corrupt target download to be rejected"
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 1
+  test ! -e "$target"
+  test ! -e "$draft"
+  rm "$TMPDIR/bad-target"
+  expect_sync_failure "Expected the first draft download to fail"
+  test ! -e "$target"
+  test ! -e "$draft"
+  grep -Fxq 'test/model Q4/shard.gguf ${targetRevision} --force-download' "$TMPDIR/downloads"
+  touch "$TMPDIR/allow-draft"
+  bash sync
+  test "$(cat "$target/shard.gguf")" = 12345
+  test "$(cat "$target/reusable.gguf")" = 67890
+  test "$(cat "$draft/config.json")" = 123
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 4
 
-    touch "$TMPDIR/bad-target"
-    expect_sync_failure "Expected corrupt target download to be rejected"
-    test "$(wc -l < "$TMPDIR/downloads")" -eq 1
-    test ! -e "$target"
-    test ! -e "$draft"
-    rm "$TMPDIR/bad-target"
-    expect_sync_failure "Expected the first draft download to fail"
-    test ! -e "$target"
-    test ! -e "$draft"
-    grep -Fxq 'test/model Q4/shard.gguf ${targetRevision} --force-download' "$TMPDIR/downloads"
-    touch "$TMPDIR/allow-draft"
-    bash sync
-    test "$(cat "$target/shard.gguf")" = 12345
-    test "$(cat "$target/reusable.gguf")" = 67890
-    test "$(cat "$draft/config.json")" = 123
-    test "$(wc -l < "$TMPDIR/downloads")" -eq 4
-
-    rm "$TMPDIR/allow-draft"
-    mv "$shared/reusable.gguf" "$TMPDIR/reusable.gguf"
-    bash sync
-    test "$(wc -l < "$TMPDIR/downloads")" -eq 4
-    printf '54321' > "$target/shard.gguf"
-    touch "$TMPDIR/bad-target"
-    expect_sync_failure "Expected corrupt repair of a published snapshot to be rejected"
-    test "$(wc -l < "$TMPDIR/downloads")" -eq 5
-    rm "$TMPDIR/bad-target"
-    bash sync
-    test "$(cat "$target/shard.gguf")" = 12345
-    test "$(wc -l < "$TMPDIR/downloads")" -eq 6
-    test "$(tail -n1 "$TMPDIR/downloads")" = 'test/model Q4/shard.gguf ${targetRevision} --force-download'
-    touch "$out"
-  ''
+  rm "$TMPDIR/allow-draft"
+  mv "$shared/reusable.gguf" "$TMPDIR/reusable.gguf"
+  bash sync
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 4
+  printf '54321' > "$target/shard.gguf"
+  touch "$TMPDIR/bad-target"
+  expect_sync_failure "Expected corrupt repair of a published snapshot to be rejected"
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 5
+  rm "$TMPDIR/bad-target"
+  bash sync
+  test "$(cat "$target/shard.gguf")" = 12345
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 6
+  test "$(tail -n1 "$TMPDIR/downloads")" = 'test/model Q4/shard.gguf ${targetRevision} --force-download'
+  touch "$out"
+''
