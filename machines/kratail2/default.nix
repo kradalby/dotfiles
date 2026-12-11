@@ -89,6 +89,7 @@ in
     my.atuin.enable = true;
 
     my.packages.ai.enable = false;
+    home.packages = [ pkgs.master.opencode ];
     my.mcp.work = true;
     my.mutableJson.opencode.value = lib.mkForce (
       lib.recursiveUpdate ai.opencode {
