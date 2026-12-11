@@ -317,6 +317,12 @@ type = "fixed"
 unpack = "tarball"
 tag = "v{version}*"
 
+[inputs.src.splash]
+url = "https://github.com/incoai/splash/releases/download/{tag}/splash-{tag}-arm64-macos26.tar.gz"
+type = "fixed"
+unpack = "tarball"
+tag = "{version}"
+
 ## neovim plugins (pkgs/neovim)
 
 [inputs.nvim-plugins.vim-plist]
