@@ -58,6 +58,7 @@
     "ragenix": "github:yaxitech/ragenix",
     "rex": "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz",
     "setec": "github:tailscale/setec",
+    "splash": "https://github.com/incoai/splash/releases/download/{tag}/splash-{tag}-arm64-macos26.tar.gz",
     "squibble": "github:tailscale/squibble",
     "stirling-pdf": "github:Stirling-Tools/Stirling-PDF",
     "tack": "github:manic-systems/tack",
@@ -715,6 +716,14 @@
       "outHash": "sha256-VvzlNHkNTpEZFx+reu1QpTeftjxVDKsJwzuTwjAjnF8="
     },
     "public": true
+  },
+  "splash": {
+    "type": "fixed",
+    "url": "https://github.com/incoai/splash/releases/download/1.8.0/splash-1.8.0-arm64-macos26.tar.gz",
+    "sha256": "sha256-t8FlRvZjqLpAJwlRJI2w7nxy7EgvZE+ldMrDDoCpJVo=",
+    "unpack": "tarball",
+    "tag": "1.8.0",
+    "version": "1.8.0"
   },
   "squibble": {
     "type": "github",

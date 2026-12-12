@@ -407,6 +407,7 @@
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };
           inference = import ./checks/inference.nix { inherit pkgs self inputs; };
+          splash = import ./checks/splash.nix { inherit pkgs self; };
           # core.tjoda's NIC recovery ladder: it only runs unattended, so its
           # thresholds are exercised here rather than discovered during an outage.
           link-watchdog = import ./checks/link-watchdog { inherit pkgs self; };
