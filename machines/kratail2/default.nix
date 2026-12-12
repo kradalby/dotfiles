@@ -27,11 +27,10 @@ in
   # trigger the Mac-local on-demand wake — it only reaches the VM's tailnet IP
   # when the VM is already up. Always-on keeps it reliably present so garnix
   # prefers it over dev.oracfurt; when the Mac is off the node drops off the
-  # tailnet and garnix falls back. 48 GiB gives headroom for parallel garnix +
-  # local builds.
+  # tailnet and garnix falls back.
   nix-rosetta-builder = {
     cores = 12;
-    memory = "48GiB";
+    memory = "16GiB";
     onDemand = false;
 
     # Let the tailscale auth below be driven with `ssh rosetta-builder` from the
@@ -136,8 +135,8 @@ in
       inherit (modelSync) draftPath;
       sync = modelSync;
     };
-    # The always-on Rosetta builder can use 48 GiB of unified memory.
-    maxMemory = "48G";
+    # Leave room for Rosetta, macOS and allocations outside Metal.
+    maxMemory = "96G";
     maxContext = toString client.context;
     concurrency = 2;
     maxCacheDisk = "64G";
