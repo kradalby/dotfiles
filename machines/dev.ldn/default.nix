@@ -159,6 +159,7 @@ in
       {
         repo = "dotfiles";
         role = "triage";
+        model = "sonnet";
       }
       {
         repo = "sfiber";
@@ -174,6 +175,8 @@ in
         repo = "headscale";
         role = "triage";
         tab = "headscale-triage";
+        # Watching and routing, not deep work: the research tabs it opens do that.
+        model = "sonnet";
       }
     ];
 

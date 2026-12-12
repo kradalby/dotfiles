@@ -26,6 +26,11 @@
       # Pairs with ponytail: ponytail what gets built, caveman how it reads.
       CAVEMAN_DEFAULT_MODE = "full";
 
+      # Launch default. It outranks the `model` key that `/model` saves, so a
+      # mid-session switch never becomes the next session's default.
+      # `claude --model` still wins, for agents pinned to another model.
+      ANTHROPIC_MODEL = "opus[1m]";
+
       PATH = builtins.concatStringsSep ":" [
         "/run/wrappers/bin"
         "/etc/profiles/per-user/kradalby/bin"

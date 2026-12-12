@@ -16,6 +16,8 @@ ROLE=""
 # Overrides for the rex session and tab a job lands in.
 SESSION=""
 TAB=""
+# Claude model for the job; empty keeps claude's default.
+MODEL=""
 
 # --- helpers ---
 
@@ -404,6 +406,7 @@ agent_argv() {
     # Prompt first: --remote-control takes an optional value and would eat it.
     [[ -z "$prompt" ]] || argv+=("$prompt")
     argv+=(--permission-mode auto)
+    [[ -z "$MODEL" ]] || argv+=(--model "$MODEL")
     if claude_remote_control_enabled "$(hostname -s)"; then
       argv+=(--remote-control "$name")
     fi
@@ -468,7 +471,7 @@ ensure_job() (
     if [[ -n "$target" ]]; then
       IFS=$'\t' read -r sid wid <<<"$target"
     else
-      if ! mapfile -d '' -t cmd < <(agent_argv "$agent" "$dir" "$repo" "$branch") || [[ ${#cmd[@]} -eq 0 ]]; then
+      if ! mapfile -d '' -t cmd < <(MODEL=$(jq -r '.model // empty' <<<"$slot") agent_argv "$agent" "$dir" "$repo" "$branch") || [[ ${#cmd[@]} -eq 0 ]]; then
         echo "warning: could not prepare $agent for $(display "$repo" "$branch")" >&2
         continue
       fi
@@ -683,6 +686,8 @@ cmd_selftest() {
   check "tab role" "$(ROLE=deploy tab_name "" claude)" "deploy"
   check "tab override" "$(TAB=infra tab_name "" claude)" "infra"
   check "meta role" "$(ROLE=deploy tab_meta dotfiles "" claude)" "ac|dotfiles||deploy|claude"
+  check "model flag" "$(MODEL=sonnet AC_TRUST=0 AC_REMOTE_CONTROL=0 agent_argv claude /nonexistent x "" | tr '\0' ' ')" \
+    "claude --permission-mode auto --model sonnet "
 
   local home
   home=$(mktemp -d)
