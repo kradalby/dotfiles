@@ -184,15 +184,16 @@
   # Codex has no model/provider block here on purpose: signed-in codex picks
   # its own default, and pinning one would drift.
   #
-  # Only the hooks feature flag lives in config.toml. Codex reads hooks from both
-  # config.toml and hooks.json and warns when definitions are split across the
-  # two, so hook definitions go to hooks.json instead (see codexHooks).
+  # Codex reads hooks from both config.toml and hooks.json and warns when
+  # definitions are split, so hook definitions go to hooks.json (see codexHooks).
   codex = {
     # Approve for me: sandboxed, escalations go to the auto reviewer.
     default_permissions = ":workspace";
     approval_policy = "on-request";
     approvals_reviewer = "auto_review";
     daybreak = true;
+    # Keep daemon lifecycle under Nix management.
+    features.daemon_auto_start = false;
     features.hooks = true;
     shell_environment_policy.set.BASH_ENV = "$HOME/.codex/hooks/session-env.sh";
   };

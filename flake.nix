@@ -60,6 +60,14 @@
           config = {
             allowUnfree = true;
           };
+          overlays = final.lib.optionals (final.stdenv.hostPlatform.system == "x86_64-linux") [
+            (_: prev: {
+              codex = prev.callPackage ./pkgs/overlays/codex-release.nix {
+                src = inputs.codex-release;
+                inherit (inputs._meta.codex-release) version;
+              };
+            })
+          ];
         };
       };
 

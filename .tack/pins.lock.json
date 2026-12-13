@@ -8,6 +8,7 @@
     "claude-superpowers": "github:obra/superpowers",
     "claude-ui-ux-pro-max": "github:nextlevelbuilder/ui-ux-pro-max-skill",
     "codex-plugin-cc": "github:openai/codex-plugin-cc",
+    "codex-release": "https://github.com/openai/codex/releases/download/{tag}/codex-package-x86_64-unknown-linux-musl.tar.gz",
     "cook-cli": "github:cooklang/cookcli",
     "cook-mcp": "github:cook-md/cook-mcp",
     "darwin": "github:nix-darwin/nix-darwin/nix-darwin-26.05",
@@ -173,6 +174,14 @@
       "outHash": "sha256-QUfTYSlBtKpLe0PpTliVFXhHjvmK05YLnoCIfmh1Rn4="
     },
     "public": true
+  },
+  "codex-release": {
+    "type": "fixed",
+    "url": "https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-package-x86_64-unknown-linux-musl.tar.gz",
+    "sha256": "sha256-VyPFHHFTLtSxT4QqE3ixZi7IkxZGE/Y5qmGmvbEySOk=",
+    "unpack": "file",
+    "tag": "rust-v0.177.4",
+    "version": "0.177.4"
   },
   "cook-cli": {
     "type": "github",

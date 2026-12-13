@@ -304,6 +304,13 @@ url = "ts:setec"
 [inputs.src.squibble]
 url = "ts:squibble"
 
+[inputs.src.codex-release]
+url = "https://github.com/openai/codex/releases/download/{tag}/codex-package-x86_64-unknown-linux-musl.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "rust-v{version}"
+tags_from = "gh:openai/codex"
+
 [inputs.src.fish-nix-env]
 url = "gh:lilyball/nix-env.fish"
 
