@@ -20,7 +20,9 @@ the only catalog. Nix pins policy and the default model (`defaultModel` in
 
 Claude, Codex and OpenCode read their Nix settings from `/etc` (`my.ai`,
 `home/ai-layer.nix`), which every Home Manager switch reinstalls through sudo.
-Their own files under `$HOME` stay theirs.
+On upgrade, Home Manager removes unchanged OpenCode and Codex MCP entries
+tracked under `$XDG_STATE_HOME/mcp` and the previous generation's matching
+Codex `SessionStart` hook. User settings still override Codex system defaults.
 
 `~/.hermes/config.yaml` and `~/.pi/agent/settings.json` are `my.mutableJson`
 entries: seeded once, then owned by the agent. Compare or adopt the Nix version
