@@ -9,6 +9,7 @@ let
   ai = import ./ai.nix { inherit lib; };
   json = pkgs.formats.json { };
   toml = pkgs.formats.toml { };
+  python = pkgs.python3.withPackages (p: [ p.tomlkit ]);
   # macOS keeps Claude's and OpenCode's system config outside /etc.
   system = if pkgs.stdenv.hostPlatform.isDarwin then "/Library/Application Support" else "/etc";
   claudeDir = if pkgs.stdenv.hostPlatform.isDarwin then "ClaudeCode" else "claude-code";
@@ -44,6 +45,21 @@ in
       description = "Root shell commands that install `layer`, for hosts without environment.etc.";
     };
   };
+
+  # The previous generation's reference identifies our hook even after unlinking.
+  config.home.activation.aiLayerMigration =
+    let
+      codex = config.my.packages.ai.codex;
+      layer = cfg.layer."${system}/opencode/opencode.json";
+    in
+    lib.hm.dag.entryBetween (lib.optional codex "codexPlugins") [ "writeBoundary" ] ''
+      previousHooks="''${oldGenPath:-}/home-files/.codex/hooks.json.nix"
+      mcpState=${lib.escapeShellArg "${config.xdg.stateHome}/mcp"}
+      if [[ -f "$mcpState/opencode.json" ${lib.optionalString codex ''|| -f "$previousHooks" || -f "$mcpState/codex.json"''} ]]; then
+        run ${python}/bin/python3 ${../pkgs/scripts/ai-layer-migrate.py} \
+          "$HOME" "$mcpState" ${layer} ${lib.optionalString codex ''"$previousHooks"''}
+      fi
+    '';
 
   config.my.ai = {
     inherit (ai) claude;

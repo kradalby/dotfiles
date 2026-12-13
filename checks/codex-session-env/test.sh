@@ -6,7 +6,7 @@ hook=$1
 loader=$2
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
-export CODEX_HOME="$root/codex"
+export CODEX_HOME="$root/.codex"
 unset CODEX_SESSION_ID BASH_ENV
 mkdir -p "$root/bin" "$root/one/child" "$root/two" "$root/flake" "$CODEX_HOME"
 touch "$root/one/.envrc" "$root/two/.envrc" "$root/flake/flake.nix"
@@ -70,4 +70,68 @@ start one "$root/flake"
 probe one '[[ "$DEV_TOOL" == from-flake && ! -v LOCAL_ONLY ]]'
 start one "$root"
 probe one '[[ ! -v DEV_TOOL ]]'
-printf '%s\n' 'Codex session environment checks passed'
+
+# User config wins over system defaults. Retire only unchanged entries.
+cd "$CODEX_HOME"
+cat >config.toml <<'TOML'
+# Keep this comment
+[mcp_servers.playwright]
+command = "/nix/store/old/bin/playwright-mcp"
+args = ["--headless"]
+[mcp_servers.retired]
+url = "https://old.invalid"
+[mcp_servers.edited]
+url = "https://mine.invalid"
+[mcp_servers.mine]
+command = "custom"
+[hooks.state.mine]
+trusted_hash = "preserve"
+TOML
+chmod 600 config.toml
+cat >codex.json <<'JSON'
+{"playwright":{"command":"/nix/store/old/bin/playwright-mcp","args":["--headless"]},"retired":{"url":"https://old.invalid"},"edited":{"url":"https://old.invalid"}}
+JSON
+cat >reference.json <<'JSON'
+{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"command":"managed"}]}]}}
+JSON
+jq '.hooks.SessionStart += .hooks.SessionStart | .hooks.SessionStart[1].hooks += [{"command":"mine"},{"command":"managed","timeout":1}] | .other = true' reference.json >hooks.json
+mkdir -p "$root/.config/opencode"
+live="$root/.config/opencode/opencode.json"
+echo '["playwright","retired","edited"]' >opencode.json
+cat >"$live" <<'JSON'
+{
+  "model": "keep",
+  "mcp": {"servers": {
+    "playwright": {"type":"local","command":["/nix/store/old/bin/playwright-mcp","--headless"]},
+    "retired": {"type":"remote","url":"https://old.invalid"},
+    "edited": {"type":"remote","url":"https://mine.invalid"},
+    "mine": {"type":"local","command":["custom"]}
+  }}
+}
+JSON
+echo '{"mcp":{"servers":{"playwright":{"type":"local","command":["new"]}}}}' >layer.json
+python3 "$3" "$root" . layer.json reference.json
+test ! -e codex.json
+test ! -e opencode.json
+jq -e '.model == "keep" and .mcp.servers == {
+  edited:{type:"remote",url:"https://mine.invalid"},mine:{type:"local",command:["custom"]}
+}' "$live"
+test "$(stat -c %a config.toml)" = 600
+grep -q 'Keep this comment' config.toml
+python3 - <<'PY'
+import tomllib
+from pathlib import Path
+config = tomllib.loads(Path("config.toml").read_text())
+assert config["mcp_servers"] == {"edited": {"url": "https://mine.invalid"}, "mine": {"command": "custom"}}
+assert config["hooks"]["state"]["mine"]["trusted_hash"] == "preserve"
+PY
+jq -e '.other and .hooks.SessionStart == [{"matcher":"startup","hooks":[{"command":"mine"},{"command":"managed","timeout":1}]}]' hooks.json
+before=$(stat -c %i config.toml hooks.json "$live")
+python3 "$3" "$root" . layer.json reference.json
+test "$before" = "$(stat -c %i config.toml hooks.json "$live")"
+# OpenCode-only hosts can verify entries against the current layer.
+echo '["playwright"]' >opencode.json
+cp layer.json "$live"
+python3 "$3" "$root" . layer.json
+jq -e '.mcp.servers == {}' "$live"
+printf '%s\n' 'Session environment and agent upgrade checks passed'
