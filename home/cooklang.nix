@@ -12,7 +12,6 @@ let
   skills = builtins.attrNames (
     lib.filterAttrs (_: type: type == "directory") (builtins.readDir skillsDir)
   );
-  codex = config.my.packages.ai.codex;
 in
 {
   options.my.cooklang.recipes = lib.mkOption {
@@ -22,15 +21,15 @@ in
   };
 
   config = lib.mkIf (recipes != null) {
+    # Whole directories: Codex skips a symlinked SKILL.md. Force lets a link
+    # replace the folder an earlier generation left there.
     home.file = lib.mkMerge (
       map (
         n:
-        {
-          ".claude/skills/${n}/SKILL.md".source = "${skillsDir}/${n}/SKILL.md";
-          ".agents/skills/${n}/SKILL.md".source = "${skillsDir}/${n}/SKILL.md";
-        }
-        # Codex follows directory links, but skips a symlinked SKILL.md.
-        // lib.optionalAttrs codex { ".codex/skills/${n}".source = "${skillsDir}/${n}"; }
+        lib.genAttrs [ ".claude/skills/${n}" ".agents/skills/${n}" ] (_: {
+          source = "${skillsDir}/${n}";
+          force = true;
+        })
       ) skills
     );
   };
