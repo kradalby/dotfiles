@@ -103,10 +103,6 @@ let
       ) [ "projector" ];
     }
   );
-  home = self.nixosConfigurations."dev.ldn".config.home-manager.users.kradalby.home;
-  reconcileOpenCode =
-    lib.replaceStrings [ home.homeDirectory ] [ "/splash-test-home" ]
-      home.activation.opencodeSplash.data;
 in
 assert cfg.enable && cfg.mode == "user" && valid mac;
 assert valid system;
@@ -164,64 +160,7 @@ assert
 assert lib.all (host: !(host.config.services.splash.enable or false)) (
   builtins.attrValues (removeAttrs self.darwinConfigurations [ "kratail2" ])
 );
-pkgs.runCommand "splash-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
-  configDir="$TMPDIR/home/.config/opencode"
-  mkdir -p "$configDir"
-  settings="$configDir/opencode.json"
-  cat > reconcile-opencode <<'SH'
-  set -euo pipefail
-  run() { "$@"; }
-  ${reconcileOpenCode}
-  SH
-  sed -i "s@/splash-test-home@$TMPDIR/home@g" reconcile-opencode
-  cat > "$settings" <<'JSON'
-  {
-    "model": "ollama/qwen35b:32k",
-    "provider": {"ollama": {"name": "Ollama (kratail2)", "options": {"baseURL": "http://ollama.dalby.ts.net/v1"}}},
-    "providers": {
-      "ollama": {"name": "Ollama (kratail2)", "settings": {"baseURL": "http://ollama.dalby.ts.net/v1"}},
-      "splash": {"models": {"custom": {}}},
-      "custom": {"name": "Custom"}
-    }
-  }
-  JSON
-  bash reconcile-opencode
-  jq -e --arg model ${lib.escapeShellArg cfg.model.id} '
-    .provider.ollama == null and .providers.ollama == null and .model == "splash/\($model)"
-    and .providers.splash.package == "@opencode/ai/providers/openai-compatible"
-    and .providers.splash.name == "Splash (kratail2)"
-    and .providers.splash.models.custom == {} and .providers.splash.models[$model] != null
-    and .providers.splash.settings.baseURL == "https://ollama.dalby.ts.net/v1"
-    and .providers.custom.name == "Custom"' "$settings"
-
-  jq --arg model ${lib.escapeShellArg cfg.model.id} '
-      .provider.ollama = {name: "Ollama (kratail2)", options: {baseURL: "http://localhost:11434/v1"}}
-    | .providers.ollama = {name: "Custom", settings: {baseURL: "http://ollama.dalby.ts.net/v1"}}
-    | .model = "ollama/custom"
-    | .providers.splash.models[$model] += {modalities: {input: ["text"], output: ["text"]}, options: {temperature: 0.2}}' "$settings" > custom.json
-  mv custom.json "$settings"
-  bash reconcile-opencode
-  jq -e --arg model ${lib.escapeShellArg cfg.model.id} '
-    .providers.splash.models[$model].modalities == {input: ["text", "image"], output: ["text"]}
-    and .providers.splash.models[$model].options.temperature == 0.2
-    and .providers.splash.models.custom == {}
-    and .model == "ollama/custom"
-    and .provider.ollama.options.baseURL == "http://localhost:11434/v1"
-    and .providers.ollama.name == "Custom"' "$settings"
-  inode=$(stat -c %i "$settings")
-  bash reconcile-opencode
-  test "$(stat -c %i "$settings")" = "$inode"
-
-  jq '.providers.splash.settings = {baseURL: "http://localhost:11434/v1", apiKey: "fixture"}' "$settings" > custom.json
-  cp custom.json "$settings"
-  bash reconcile-opencode
-  cmp custom.json "$settings"
-  jq 'del(.provider) | .providers.ollama.name = "Ollama (kratail2)"
-      | .providers.splash.settings = {baseURL: "https://custom.invalid/v1"}' custom.json > "$settings"
-  bash reconcile-opencode
-  jq -e '.providers.splash.settings == {baseURL: "https://custom.invalid/v1"}
-    and .providers.ollama == null and .model == null' "$settings"
-
+pkgs.runCommand "splash-check" { } ''
   # Put the declared model paths under the build's writable temp directory.
   sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe sync} > sync
   target="$TMPDIR/models${lib.removePrefix "/splash-test-models" sync.modelPath}"

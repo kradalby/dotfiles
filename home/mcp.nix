@@ -13,9 +13,6 @@ let
   home = config.home.homeDirectory;
   state = "${config.xdg.stateHome}/mcp";
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-  opencode = config.my.mutableJson.opencode or { };
-  splash = opencode.value.providers.splash or null;
-  localModel = import ../common/models.nix;
 
   # `{ url; }` or `{ command; args; }`.
   servers =
@@ -198,53 +195,5 @@ in
     "mkdir -p ${lib.escapeShellArg state}\n"
     + lib.concatStrings (lib.mapAttrsToList syncJson clients)
     + syncCodex
-  );
-
-  # Update the writable seed and retire the fleet provider in either schema.
-  config.home.activation.opencodeSplash = lib.mkIf (splash != null) (
-    lib.hm.dag.entryAfter [ "mcpServers" ] ''
-      f=${lib.escapeShellArg "${home}/${opencode.target}"}
-      if [ -f "$f" ]; then
-        new=$(${jq} --argjson splash ${lib.escapeShellArg (builtins.toJSON splash)} \
-          --arg model ${lib.escapeShellArg localModel.id} '
-          def retired($url): .name == "Ollama (kratail2)" and $url == "http://ollama.dalby.ts.net/v1";
-          def managed:
-            (.package // $splash.package) == $splash.package
-            and .canonical == null and .options.baseURL == null
-            and (.settings.baseURL as $url
-              | $url == null or $url == $splash.settings.baseURL
-                or $url == "http://localhost:11434/v1" or $url == "https://ollama.dalby.ts.net/v1")
-            and (any(.. | objects;
-              .apiKey != null or .identity != null or .auth != null
-                or (.headers // {}) != {} or (.env // []) != []) | not);
-          if type != "object" then error("expected a JSON object") else . end
-          | . as $old
-          | if (.provider.ollama | retired(.options.baseURL)) then del(.provider.ollama) else . end
-          | if (.providers.ollama | retired(.settings.baseURL)) then del(.providers.ollama) else . end
-          | (($old.provider.ollama != null or $old.providers.ollama != null)
-              and .provider.ollama == null and .providers.ollama == null
-              and (.model | tostring | startswith("ollama/"))) as $retiredDefault
-          | if .provider.splash == null and (.providers.splash | managed) then
-              .providers.splash //= $splash
-              | .providers.splash.name //= $splash.name
-              | .providers.splash.package //= $splash.package
-              | .providers.splash.settings.baseURL = $splash.settings.baseURL
-              | .providers.splash.models[$model] //= $splash.models[$model]
-              | .providers.splash.models[$model].modalities.input |=
-                  ((. // []) as $input | $input + ($splash.models[$model].modalities.input - $input))
-              | if $retiredDefault then .model = "splash/\($model)" else . end
-            elif $retiredDefault then del(.model)
-            else . end
-          | select(. != $old)' "$f")
-        if [ -n "$new" ]; then
-          (
-            tmp=$(mktemp "$f.XXXXXX")
-            trap 'rm -f "$tmp"' EXIT
-            printf '%s\n' "$new" > "$tmp"
-            run mv "$tmp" "$f"
-          )
-        fi
-      fi
-    ''
   );
 }
