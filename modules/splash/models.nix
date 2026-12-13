@@ -1,0 +1,199 @@
+{
+  pkgs,
+  modelDir,
+  manifest ? import ./models-manifest.nix,
+  hubPackage ? pkgs.python3Packages.huggingface-hub,
+}:
+let
+  inherit (pkgs) lib;
+  inherit (lib) escapeShellArgs escapeShellArg;
+  inherit (manifest) target draft;
+  projector = target.projector or null;
+
+  cache = "${modelDir}/hub";
+  snapshotFor =
+    source:
+    "${cache}/models--${lib.replaceStrings [ "/" ] [ "--" ] source.repo}/snapshots/${source.revision}";
+  sourceDir = source: "${snapshotFor source}/${source.subdir}";
+  selection = builtins.hashString "sha256" (builtins.toJSON { inherit target draft; });
+  published = "${modelDir}/snapshots/${selection}";
+  copy = if pkgs.stdenv.hostPlatform.isDarwin then "/bin/cp -c" else "cp --reflink=auto";
+
+  syncSource =
+    source:
+    assert builtins.match "[0-9a-f]{40}" source.revision != null;
+    assert source.files != { };
+    lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (
+        file:
+        { bytes, sha256 }:
+        assert lib.isInt bytes && bytes > 0;
+        assert builtins.match "[0-9a-f]{64}" sha256 != null;
+        "sync_file "
+        + escapeShellArgs [
+          source.repo
+          source.revision
+          (snapshotFor source)
+          file
+          (toString bytes)
+          sha256
+        ]
+      ) source.files
+    );
+in
+assert lib.hasPrefix "/" modelDir;
+assert projector == null || builtins.hasAttr projector target.files;
+pkgs.writeShellApplication {
+  name = "splash-model-sync";
+  runtimeInputs = [
+    hubPackage
+    pkgs.coreutils
+    pkgs.flock
+  ];
+  passthru = {
+    modelId = manifest.id;
+    modelPath = "${published}/target";
+    draftPath = "${published}/draft";
+    projectorPath = if projector == null then null else "${published}/mmproj.gguf";
+  };
+  text = ''
+    umask 077
+    # HTTP resumes at the saved byte offset after an interrupted transfer.
+    export HF_HUB_DISABLE_XET=1
+    export HF_HUB_DISABLE_UPDATE_CHECK=1
+    cache=${escapeShellArg cache}
+    shared_cache="''${HF_HUB_CACHE:-''${HF_HOME:-''${XDG_CACHE_HOME:-''${HOME:-}/.cache}/huggingface}/hub}"
+    verified=${escapeShellArg "${modelDir}/verified"}
+    published=${escapeShellArg published}
+    target=${escapeShellArg (sourceDir target)}
+    draft=${escapeShellArg (sourceDir draft)}
+    projector=${escapeShellArg (if projector == null then "" else "${snapshotFor target}/${projector}")}
+
+    mkdir -p -- ${escapeShellArg modelDir}
+    exec {lock_fd}>>${escapeShellArg "${modelDir}/.sync.lock"}
+    flock "$lock_fd"
+
+    file_stamp() {
+      local stamp
+      [[ -f "$1" ]] || return 1
+      stamp=$(TZ=UTC0 stat -Lc '%s:%d:%i:%y|%z' -- "$1") || return 1
+      [[ "$stamp" == "$2:"* ]] || return 1
+      printf '%s\n' "$stamp"
+    }
+
+    check_sha256() {
+      local digest
+      digest=$(sha256sum < "$1") || return 1
+      [[ "''${digest%% *}" == "$2" ]]
+    }
+
+    record_verification() {
+      local record=$1 stamp=$2 sha256=$3 stage
+      # A failed record write must never invalidate a verified weight.
+      if ! (
+        mkdir -p -- "$(dirname -- "$record")" &&
+        stage=$(mktemp -- "$record.XXXXXXXX") &&
+        trap 'rm -f -- "$stage"' EXIT &&
+        printf '%s %s\n' "$sha256" "$stamp" > "$stage" &&
+        mv -T -- "$stage" "$record"
+      ); then
+        printf 'Could not save model verification record: %s\n' "$record" >&2
+      fi
+    }
+
+    verify_file() {
+      local path=$1 bytes=$2 sha256=$3 record=$4 stamp
+      stamp=$(file_stamp "$path" "$bytes") || return 1
+      if [[ -f "$record" && "$(< "$record")" == "$sha256 $stamp" ]]; then
+        return
+      fi
+      check_sha256 "$path" "$sha256" || return 1
+      [[ "$(file_stamp "$path" "$bytes")" == "$stamp" ]] || return 1
+      record_verification "$record" "$stamp" "$sha256"
+    }
+
+    import_cached_file() (
+      local path=$1 bytes=$2 sha256=$3 record=$4 candidate stage stamp published_stamp
+      candidate="$shared_cache/''${path#"$cache/"}"
+      file_stamp "$candidate" "$bytes" >/dev/null || return 1
+      candidate=$(realpath -e -- "$candidate") || return 1
+
+      mkdir -p -- "$(dirname -- "$path")" || return 1
+      stage=$(mktemp -d -- "$path.import.XXXXXXXX") || return 1
+      trap 'rm -f -- "$stage/file"; rmdir -- "$stage"' EXIT
+
+      # Verify the private copy before publishing it, even if the source changes.
+      ${copy} -- "$candidate" "$stage/file" || return 1
+      stamp=$(file_stamp "$stage/file" "$bytes") || return 1
+      check_sha256 "$stage/file" "$sha256" || return 1
+      mv -T -- "$stage/file" "$path" || return 1
+      # Renaming changes ctime, so compare the rest against the staged file.
+      published_stamp=$(file_stamp "$path" "$bytes") || return 1
+      [[ "''${published_stamp%|*}" == "''${stamp%|*}" ]] || return 1
+      record_verification "$record" "$published_stamp" "$sha256"
+    )
+
+    sync_file() {
+      local repo=$1 revision=$2 snapshot=$3 file=$4 bytes=$5 sha256=$6
+      local path="$snapshot/$file"
+      local record="$verified/''${path#"$cache/"}"
+      if verify_file "$path" "$bytes" "$sha256" "$record"; then
+        return
+      fi
+      if [[ ! -e "$path" ]] && import_cached_file "$path" "$bytes" "$sha256" "$record"; then
+        return
+      fi
+
+      local repair=()
+      if [[ -e "$path" ]]; then
+        if [[ ! -f "$path" && ! -L "$path" ]]; then
+          printf 'Expected a model file at %s\n' "$path" >&2
+          return 1
+        fi
+        # Hub refreshes blobs but leaves existing snapshot entries in place.
+        unlink -- "$path"
+        repair=(--force-download)
+      fi
+      hf download "$repo" "$file" --revision "$revision" --cache-dir "$cache" "''${repair[@]}"
+      if ! verify_file "$path" "$bytes" "$sha256" "$record"; then
+        printf 'Model file %s failed verification at %s (%s)\n' "$file" "$revision" "$repo" >&2
+        return 1
+      fi
+    }
+
+    ${syncSource target}
+    ${syncSource draft}
+
+    link_model() {
+      if [[ -L "$2" ]]; then
+        [[ "$1" -ef "$2" ]] || ln -sfT -- "$1" "$2"
+      else
+        ln -sT -- "$1" "$2"
+      fi
+    }
+
+    publish_links() {
+      link_model "$target" "$1/target"
+      link_model "$draft" "$1/draft"
+      if [[ -n "$projector" ]]; then
+        link_model "$projector" "$1/mmproj.gguf"
+      fi
+    }
+
+    if [[ -L "$published" || ( -e "$published" && ! -d "$published" ) ]]; then
+      printf 'Expected a model snapshot directory at %s\n' "$published" >&2
+      exit 1
+    fi
+    if [[ -d "$published" ]]; then
+      publish_links "$published"
+      exit 0
+    fi
+
+    # Publish the model paths together, after every pinned file is complete.
+    mkdir -p -- "$(dirname -- "$published")"
+    stage=$(mktemp -d -- "$published.XXXXXXXX")
+    trap 'if [[ -d "$stage" ]]; then rm -f -- "$stage/target" "$stage/draft" "$stage/mmproj.gguf"; rmdir -- "$stage"; fi' EXIT
+    publish_links "$stage"
+    mv -T -- "$stage" "$published"
+  '';
+}
