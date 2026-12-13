@@ -4,11 +4,11 @@ The `ai-plugins` tack group (`.tack/pins.toml`) supplies every managed client.
 `tack update ai-plugins` moves their revisions; no separate version or hash pins
 are maintained.
 
-| Client   | Managed components                                                                                          |
-| -------- | ----------------------------------------------------------------------------------------------------------- |
-| Claude   | All ten plugins from `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`, including background instances |
-| Codex    | Ponytail, Superpowers, Caveman, frontend-design, UI/UX Pro Max, and Floorplan                               |
-| OpenCode | Native Ponytail, Superpowers, and Caveman plugins; Caveman and design skills; Cavecrew agents and commands  |
+| Client   | Managed components                                                                                         |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| Claude   | All ten plugins through `CLAUDE_CODE_PLUGIN_DIRS` in managed settings, including background instances      |
+| Codex    | Ponytail, Superpowers, Caveman, frontend-design, UI/UX Pro Max, and Floorplan                              |
+| OpenCode | Native Ponytail, Superpowers, and Caveman plugins; Caveman and design skills; Cavecrew agents and commands |
 
 Claude loads each plugin straight from its store directory, so no link escapes
 the plugin; Home Manager's `programs.claude-code.plugins` links them as a dir of

@@ -1,44 +1,12 @@
-{ pkgs, inputs }:
+{ pkgs }:
 let
-  ai = import ../../home/ai.nix {
-    lib = pkgs.lib;
-    config = fixture.config;
-  };
-  fixture = inputs.home-manager.lib.homeManagerConfiguration {
-    inherit pkgs;
-    modules = [
-      ../../home/mcp.nix
-      ../../home/mutable-json.nix
-      ({ lib, ... }: {
-        options.my.packages.ai.enable = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-        };
-        options.my.packages.ai.codex = lib.mkOption {
-          type = lib.types.bool;
-          default = false;
-        };
-      })
-      {
-        home.username = "fixture";
-        home.homeDirectory = "/fixture";
-        home.stateVersion = "26.05";
-      }
-    ];
-  };
-  migrate = pkgs.writeShellScript "migrate-claude-path" ''
-    set -euo pipefail
-    run() { "$@"; }
-    ${fixture.config.home.activation.claudePath.data}
-  '';
+  ai = import ../../home/ai.nix { inherit (pkgs) lib; };
 in
 pkgs.runCommand "claude-path-test"
   {
     nativeBuildInputs = with pkgs; [
       bash
       coreutils
-      gnused
-      jq
     ];
   }
   ''
@@ -61,19 +29,5 @@ pkgs.runCommand "claude-path-test"
       exit 1
     fi
     test ! -u ${pkgs.sudo}/bin/sudo
-    export HOME="$TMPDIR/home"
-    mkdir -p "$HOME/.claude"
-    sed "s|/fixture|$HOME|g" ${migrate} > "$TMPDIR/migrate"
-    jq -n --arg path ${pkgs.lib.escapeShellArg (pkgs.lib.removePrefix "/run/wrappers/bin:" ai.claude.env.PATH)} \
-      '{env:{PATH:$path,KEEP:"value"},permissions:{allow:["custom"]}}' > "$HOME/.claude/settings.json"
-    before=$(jq -S 'del(.env.PATH)' "$HOME/.claude/settings.json")
-    bash "$TMPDIR/migrate"
-    jq -e --arg path ${pkgs.lib.escapeShellArg ai.claude.env.PATH} '.env.PATH == $path' "$HOME/.claude/settings.json"
-    test "$before" = "$(jq -S 'del(.env.PATH)' "$HOME/.claude/settings.json")"
-    jq '.env.PATH = "/custom/bin"' "$HOME/.claude/settings.json" > "$TMPDIR/custom.json"
-    mv "$TMPDIR/custom.json" "$HOME/.claude/settings.json"
-    before=$(sha256sum "$HOME/.claude/settings.json")
-    bash "$TMPDIR/migrate"
-    test "$before" = "$(sha256sum "$HOME/.claude/settings.json")"
     touch "$out"
   ''

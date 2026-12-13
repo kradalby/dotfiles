@@ -4,7 +4,6 @@
 set -euo pipefail
 hook=$1
 loader=$2
-migrate=$3
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 export CODEX_HOME="$root/codex"
@@ -71,55 +70,4 @@ start one "$root/flake"
 probe one '[[ "$DEV_TOOL" == from-flake && ! -v LOCAL_ONLY ]]'
 start one "$root"
 probe one '[[ ! -v DEV_TOOL ]]'
-
-# Migrate a copy of live configuration; preserve unrelated hooks and trust.
-cat >"$CODEX_HOME/config.toml" <<'TOML'
-# User comment
-model = "existing-model"
-[model_providers.custom]
-base_url = "https://provider.invalid"
-[shell_environment_policy.set]
-CUSTOM = "keep"
-[hooks.state."user-hook"]
-trusted_hash = "preserve"
-[[hooks.PreToolUse]]
-matcher = "Bash"
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = '"$HOME/.codex/hooks/nix-dev-env.sh"'
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = "user-hook"
-TOML
-cat >"$CODEX_HOME/hooks.json" <<'JSON'
-{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"other-tool hook"}]}],"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"\"$HOME/.codex/hooks/nix-dev-env.sh\""},{"type":"command","command":"user-tool-hook"}]}]}}
-JSON
-cat >"$root/reference.json" <<'JSON'
-{"hooks":{"SessionStart":[{"matcher":"^(startup|resume|clear|fork)$","hooks":[{"type":"command","command":"\"$HOME/.codex/hooks/nix-dev-env.sh\"","timeout":120}]}]}}
-JSON
-"$migrate" "$CODEX_HOME" "$root/reference.json"
-python3 - "$CODEX_HOME" <<'PY'
-import json
-import sys
-import tomllib
-from pathlib import Path
-root = Path(sys.argv[1])
-text = (root / "config.toml").read_text()
-config = tomllib.loads(text)
-assert "# User comment" in text
-assert config["model"] == "existing-model"
-assert config["model_providers"]["custom"]["base_url"] == "https://provider.invalid"
-assert config["shell_environment_policy"]["set"] == {"CUSTOM": "keep", "BASH_ENV": "$HOME/.codex/hooks/session-env.sh"}
-assert config["hooks"]["state"]["user-hook"]["trusted_hash"] == "preserve"
-assert config["hooks"]["PreToolUse"][0]["hooks"][0]["command"] == "user-hook"
-hooks = json.loads((root / "hooks.json").read_text())["hooks"]
-assert hooks["PreToolUse"][0]["hooks"][0]["command"] == "user-tool-hook"
-assert hooks["SessionStart"][0]["hooks"][0]["command"] == "other-tool hook"
-assert len(hooks["SessionStart"]) == 2
-PY
-cp "$CODEX_HOME/config.toml" "$root/config.before"
-cp "$CODEX_HOME/hooks.json" "$root/hooks.before"
-"$migrate" "$CODEX_HOME" "$root/reference.json"
-cmp "$CODEX_HOME/config.toml" "$root/config.before"
-cmp "$CODEX_HOME/hooks.json" "$root/hooks.before"
-printf '%s\n' 'Codex session environment and migration checks passed'
+printf '%s\n' 'Codex session environment checks passed'

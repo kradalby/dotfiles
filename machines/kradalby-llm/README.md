@@ -18,10 +18,13 @@ the only catalog. Nix pins policy and the default model (`defaultModel` in
   Aperture backing route. Use `/reload` or reopen `/model` to refresh.
 - **Codex** and **Claude** use fixed models with built-in metadata.
 
-`opencode.json`, `~/.hermes/config.yaml` and `~/.pi/agent/settings.json` are
-`my.mutableJson` entries: seeded once, then owned by the agent. Compare or
-adopt the Nix version with `<name>-diff` / `<name>-reset` (`opencode`,
-`hermes`, `pi-settings`).
+Claude, Codex and OpenCode read their Nix settings from `/etc` (`my.ai`,
+`home/ai-layer.nix`), which every Home Manager switch reinstalls through sudo.
+Their own files under `$HOME` stay theirs.
+
+`~/.hermes/config.yaml` and `~/.pi/agent/settings.json` are `my.mutableJson`
+entries: seeded once, then owned by the agent. Compare or adopt the Nix version
+with `<name>-diff` / `<name>-reset` (`hermes`, `pi-settings`).
 
 ## Verify
 
@@ -97,7 +100,7 @@ interpolation semantics. Add or edit only the files under
    (`.metadata.provider.id`).
 3. When updating the `hermes-agent` flake input, compare `_config_version` with
    `hermes_cli/config_defaults.py` in the new locked revision.
-4. Run `nix fmt`, switch Home Manager, then `opencode-reset`, `hermes-reset` and
+4. Run `nix fmt`, switch Home Manager, then `hermes-reset` and
    `pi-settings-reset`: seeded files never pick up Nix changes on their own.
 
 ## Network watchdog
