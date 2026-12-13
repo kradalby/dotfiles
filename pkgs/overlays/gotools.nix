@@ -9,6 +9,6 @@ gotools.overrideAttrs (
   _: _: {
     inherit src version;
 
-    vendorHash = "sha256-sxzCiyFzZJh8KXpTd+cxM+Uh2GYhSMpx3d4hkTotESU=";
+    vendorHash = "sha256-J0I8WVEqAVUxuDObAwu/dGxdc0/sBKIB06+jStEHHbo=";
   }
 )
