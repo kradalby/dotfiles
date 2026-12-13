@@ -6,41 +6,7 @@
   ...
 }:
 let
-  aiConfig = import ../../home/ai.nix {
-    inherit lib;
-    claudePlugins = lib.optionals config.my.packages.ai.enable pkgs.claude-plugins;
-  };
-
-  # Codex captures the dev environment at SessionStart.
-  codexDevEnvHook = import ../../pkgs/scripts/codex-nix-dev-env-hook.nix { inherit pkgs; };
-
-  # Codex work config: route through the corp Aperture proxy.
-  # Codex only speaks the Responses API (the `chat` wire API was removed). The
-  # proxy serves openrouter-backed models (glm/deepseek/qwen/…) over chat
-  # completions ONLY, so codex cannot reach them — use opencode for those.
-  # Codex is therefore limited to the responses-API models (gpt-5.x).
-  codexConfig = lib.recursiveUpdate aiConfig.codex {
-    model = "gpt-5.5";
-    model_provider = "aperture";
-    model_providers.aperture = {
-      name = "Aperture Proxy";
-      base_url = "http://ai.corp.ts.net/v1";
-      wire_api = "responses";
-    };
-  };
-
   sessionPath = "${config.home.profileDirectory}/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin";
-
-  # Corp AI proxy: fake auth via apiKeyHelper and inject proxy env.
-  # PATH override is required for standalone HM
-  # (see note in home/ai.nix).
-  claudeSettings = lib.recursiveUpdate aiConfig.claude {
-    apiKeyHelper = "echo '-'";
-    env = {
-      ANTHROPIC_BASE_URL = "http://ai.corp.ts.net";
-      PATH = sessionPath;
-    };
-  };
 
   # OpenCode, Hermes and Pi start on this model. Each agent discovers the rest
   # of Aperture's catalog from /v1/models at runtime.
@@ -139,31 +105,42 @@ in
   my.mcp.work = true;
   my.mcp.extraServers.aperture.url = "http://ai.corp.ts.net/v1/mcp";
 
-  # mkForce swaps the shared opencode seed for the Aperture one below.
-  my.mutableJson = lib.mkForce {
-    claude-settings = {
-      target = ".claude/settings.json";
-      value = claudeSettings;
-    };
-    codex = {
-      target = ".codex/config.toml";
-      format = "toml";
-      value = codexConfig;
-    };
-    codex-hooks = {
-      target = ".codex/hooks.json";
-      value = aiConfig.codexHooks;
-    };
-    opencode = {
-      target = ".config/opencode/opencode.json";
-      value = {
-        "$schema" = "https://opencode.ai/config.json";
-        inherit (aiConfig.opencode) permission;
-        # aperture-models.js adds the Aperture provider and its models.
-        enabled_providers = [ "aperture-openai-compatible" ];
-        model = "aperture-openai-compatible/${defaultModel}";
+  my.ai = {
+    # Corp AI proxy: fake auth via apiKeyHelper and inject proxy env.
+    claude = {
+      apiKeyHelper = "echo '-'";
+      env = {
+        ANTHROPIC_BASE_URL = "http://ai.corp.ts.net";
+        # Standalone Home Manager has no system profile.
+        PATH = lib.mkForce sessionPath;
       };
     };
+    # Codex only speaks the Responses API (the `chat` wire API was removed). The
+    # proxy serves openrouter-backed models (glm/deepseek/qwen/…) over chat
+    # completions ONLY, so codex cannot reach them — use opencode for those.
+    # Codex is therefore limited to the responses-API models (gpt-5.x).
+    codex = {
+      model = "gpt-5.5";
+      model_provider = "aperture";
+      model_providers.aperture = {
+        name = "Aperture Proxy";
+        base_url = "http://ai.corp.ts.net/v1";
+        wire_api = "responses";
+      };
+    };
+    opencode = {
+      # aperture-models.js adds the Aperture provider and its models.
+      enabled_providers = [ "aperture-openai-compatible" ];
+      model = "aperture-openai-compatible/${defaultModel}";
+    };
+  };
+
+  # No NixOS module here to write /etc; passwordless sudo is available.
+  home.activation.aiLayer = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run sudo ${pkgs.writeShellScript "install-ai-layer" config.my.ai.install}
+  '';
+
+  my.mutableJson = {
     hermes = {
       target = ".hermes/config.yaml";
       format = "yaml";
@@ -211,13 +188,13 @@ in
     infra.enable = false;
     media.enable = false;
     ai.opencode = true;
+    ai.codex = true;
   };
 
   # userland.enable is off here, which drops neovim and tmux (both live in
   # bundles this host disables). $EDITOR and the vim→nvim abbrevs need nvim.
   home.packages = [
     inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.minimal
-    pkgs.master.codex
     # Stable lags the extension API (Pi 1.x).
     pkgs.master.pi-coding-agent
     pkgs.neovim
@@ -248,9 +225,4 @@ in
     run sudo systemctl enable --now net-ip-watchdog.timer
     run sudo systemctl set-property user-1000.slice MemoryMax=24G
   '';
-
-  # Keep the path in mutable config.toml stable across rebuilds and GC. The
-  # symlink target changes with Home Manager, without invalidating hook trust.
-  home.file.".codex/hooks/nix-dev-env.sh".source = "${codexDevEnvHook}/bin/codex-nix-dev-env-hook";
-  home.file.".codex/hooks/session-env.sh".source = ../../pkgs/scripts/codex-session-env.sh;
 }

@@ -90,11 +90,9 @@ in
     my.packages.ai.enable = false;
     home.packages = [ pkgs.master.opencode ];
     my.mcp.work = true;
-    my.mutableJson.opencode.value = lib.mkForce (
-      lib.recursiveUpdate ai.opencode {
-        providers.splash.settings.baseURL = "http://localhost:${toString config.services.splash.port}/v1";
-      }
-    );
+    my.ai.opencode.providers.splash = lib.recursiveUpdate ai.opencode.providers.splash {
+      settings.baseURL = "http://localhost:${toString config.services.splash.port}/v1";
+    };
 
     programs.git.settings.user = {
       email = lib.mkForce "kristoffer@tailscale.com";

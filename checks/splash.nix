@@ -18,7 +18,7 @@ let
   resized = change { services.splash.maxContext = lib.mkForce "32K"; };
   textOnly = change { services.splash.model.projectorPath = lib.mkForce null; };
   manifest = import ../modules/splash/models-manifest.nix;
-  client = host: host.home-manager.users.${host.system.primaryUser}.my.mutableJson.opencode.value;
+  client = host: host.home-manager.users.${host.system.primaryUser}.my.ai.opencode;
   localClient = client config;
   remoteClient = client self.darwinConfigurations.krair.config;
   hasOllamaCask = cfg: lib.any (cask: (cask.name or cask) == "ollama-app") cfg.homebrew.casks;

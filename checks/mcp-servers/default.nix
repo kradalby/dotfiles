@@ -2,8 +2,7 @@
 let
   home = "/tmp/mcp-servers-test";
   hub = import ../../metadata/mcp.nix;
-  # Records `codex mcp` calls instead of editing a real config.toml.
-  codex = pkgs.writeShellScriptBin "codex" ''echo "$*" >>${home}/codex.log'';
+  # Claude Desktop is the one client whose own file still gets patched.
   activation =
     extraServers:
     pkgs.writeShellScript "mcp" ''
@@ -11,7 +10,6 @@ let
       run() { "$@"; }
       ${(import ../../home/mcp.nix {
         pkgs = pkgs // {
-          master.codex = codex;
           stdenv.hostPlatform = {
             isDarwin = true;
             isLinux = false;
@@ -29,7 +27,7 @@ let
             inherit extraServers;
           };
         };
-      }).config.home.activation.mcpServers.data
+      }).config.home.activation.mcpServers.content.data
       }
     '';
   first = activation { foo.url = "http://foo.invalid/mcp"; };
@@ -40,28 +38,20 @@ let
   desktop = "${home}/Library/Application Support/Claude/claude_desktop_config.json";
 in
 pkgs.runCommand "mcp-servers-test" { nativeBuildInputs = [ pkgs.jq ]; } ''
-  mkdir -p ${home}/.config/opencode ${home}/.codex "$(dirname "${desktop}")"
-  echo '{"other":1,"mcpServers":{"mine":{"command":"keep"},"picnic":{"url":"x"}}}' >${home}/.claude.json
-  echo '{"other":1,"mcp":{"grafana":{"type":"remote","url":"x"},"servers":{"mine":{"type":"local"}}}}' >${home}/.config/opencode/opencode.json
-  echo '{"mcpServers":{"superlogical":{"command":"npx"}}}' >"${desktop}"
+  mkdir -p "$(dirname "${desktop}")"
+  echo '{"other":1,"mcpServers":{"mine":{"command":"keep"}}}' >"${desktop}"
 
   bash ${first}
-  jq -e '.other == 1 and (.mcpServers | keys) == (${want [ "foo" ]} + ["mine"] | sort)' ${home}/.claude.json
-  jq -e '.mcpServers["hub-dev"] == {type:"http",url:"${hub.url}/mcp/dev"}' ${home}/.claude.json
-  jq -e '.other == 1 and (.mcp | keys) == ["servers"] and (.mcp.servers | keys) == (${want [ "foo" ]} + ["mine"] | sort)' \
-    ${home}/.config/opencode/opencode.json
-  jq -e '.mcpServers["hub-infra"].args[-1] == "${hub.url}/mcp/infra" and (.mcpServers | has("superlogical") | not)' "${desktop}"
-  grep -q '^mcp remove picnic' ${home}/codex.log
-  grep -q '^mcp add hub-dev --url ${hub.url}/mcp/dev' ${home}/codex.log
+  jq -e '.other == 1 and (.mcpServers | keys) == (${want [ "foo" ]} + ["mine"] | sort)' "${desktop}"
+  jq -e '.mcpServers["hub-infra"].args[-1] == "${hub.url}/mcp/infra"' "${desktop}"
 
-  # Second run changes nothing, codex is not called again.
-  before=$(sha256sum ${home}/.claude.json ${home}/.config/opencode/opencode.json "${desktop}" ${home}/codex.log)
+  # Second run changes nothing.
+  before=$(stat -c %i:%Y "${desktop}")
   bash ${first}
-  test "$before" = "$(sha256sum ${home}/.claude.json ${home}/.config/opencode/opencode.json "${desktop}" ${home}/codex.log)"
+  test "$before" = "$(stat -c %i:%Y "${desktop}")"
 
   # A renamed server leaves no stale entry behind.
   bash ${renamed}
-  jq -e '(.mcpServers | keys) == (${want [ "bar" ]} + ["mine"] | sort)' ${home}/.claude.json
-  grep -q '^mcp remove foo' ${home}/codex.log
+  jq -e '(.mcpServers | keys) == (${want [ "bar" ]} + ["mine"] | sort)' "${desktop}"
   touch $out
 ''
