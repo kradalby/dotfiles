@@ -40,9 +40,10 @@ let
       extraFlags = [ "--collector.textfile.directory=/var/lib/prometheus-node-exporter-textfile" ];
     };
   };
-  mac = self.darwinConfigurations.kratail2.extendModules {
+  mac = self.darwinConfigurations.krair.extendModules {
     modules = [
       {
+        services.tailscales.kradalby.enable = true;
         services.inference = {
           enable = true;
           acceleration = "mlx";
