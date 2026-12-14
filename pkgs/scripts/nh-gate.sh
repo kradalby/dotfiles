@@ -12,11 +12,6 @@ NH="${NH:?set by nh-gate.nix}"
 # activation die on "must be owned by uid 0"; pin the wrappers dir first.
 export PATH="/run/wrappers/bin:$PATH"
 
-# shortcut: nh 4.5.0 passes `systemd-run --output=cat`, which systemd < 261
-# (NixOS 26.05) rejects, so every activation fails (nh#874). Drop once nh ships
-# the version-detecting fallback.
-export NH_NO_SYSTEMD_RUN="${NH_NO_SYSTEMD_RUN:-1}"
-
 # Find the `<os|darwin|home> <verb>` pair and whether a target host is set.
 # Scanning stops at `--`: everything after it belongs to nix.
 verb=-1
