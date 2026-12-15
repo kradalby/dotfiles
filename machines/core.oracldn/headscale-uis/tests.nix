@@ -32,9 +32,11 @@ let
     umask 077
     key=${credentials}/headscale-api-key
     old=$(cut -d- -f3 "$key")
-    headscale api keys create --expiry 1h --output json | jq -erj .key > "$key.new"
-    mv "$key.new" "$key"
-    systemctl restart ${backends}
+    touch -d '301 days ago' "$key"
+    systemctl restart headscale-ui-key
+    # Joins the restart that the key unit propagates, so the consoles are settled on return.
+    systemctl start ${backends}
+    ! cmp -s "$key" ${testRuntime}/headscale-api-key
     headscale api keys delete --force "$old" >/dev/null
     printf 'header = "Authorization: Bearer %s"\n' "$(cat ${testRuntime}/headscale-api-key)" > ${testRuntime}/revoked-auth.curl
     [[ $(curl -sS -o /dev/null -w '%{http_code}' -K ${testRuntime}/revoked-auth.curl http://127.0.0.1:8080/api/v1/user) == 401 ]]
@@ -98,6 +100,9 @@ pkgs.testers.runNixOSTest {
     for port in ${builtins.toJSON backendPorts}:
         peer.fail(f"curl -sS --max-time 2 http://machine:{port}/")
         machine.fail(f"runuser -u nobody -- curl -sS --max-time 2 http://127.0.0.1:{port}/")
+    for user in "${backends}".split():
+        machine.succeed(f"runuser -u {user} -- curl -fsSo /dev/null --max-time 5 http://127.0.0.1:8080/health")
+        machine.fail(f"runuser -u {user} -- curl -sSo /dev/null --max-time 2 http://127.0.0.1:63485/headscale-api")
     machine.succeed("bash ${./test-gateway.sh} http://127.0.0.1:8080 ${testRuntime}")
     machine.succeed("curl -fsSI http://127.0.0.1:63485/panescale | grep -qi 'content-type: image/gif'")
     print(machine.succeed("${runBrowser}", timeout=360))
@@ -117,6 +122,12 @@ pkgs.testers.runNixOSTest {
     machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-panel/encryption-key")
     machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-yoofi/encryption-key")
     machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-yoofi/database.db")
+    # A stranger on a stopped console's port gets no gateway traffic.
+    machine.succeed("systemctl stop panescale")
+    machine.succeed("runuser -u nobody -- timeout 30 ${pkgs.netcat}/bin/nc -l 127.0.0.1 63490 >${testRuntime}/stranger 2>&1 &")
+    machine.wait_until_succeeds("ss -ltn | grep -q ':63490 '", timeout=10)
+    machine.fail("runuser -u headscale-ui-gateway -- curl -sSo /dev/null --max-time 3 http://127.0.0.1:63490/")
+    machine.succeed("test ! -s ${testRuntime}/stranger")
     machine.shutdown()
     machine.start()
     machine.wait_for_unit("headscale-ui-gateway.service")

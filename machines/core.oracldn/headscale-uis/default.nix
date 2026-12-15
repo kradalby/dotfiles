@@ -26,6 +26,8 @@ let
     builtins.attrValues backends
   );
   addr = name: "127.0.0.1:${toString backends.${name}.port}";
+  headscalePort = lib.last (lib.splitString ":" headscale.settings.listen_addr);
+  backendUsers = lib.concatMapStringsSep ", " (name: ''"${name}"'') (builtins.attrNames backends);
   consoles = lib.mapAttrs (
     name: definition:
     definition
@@ -53,6 +55,14 @@ let
       chain output {
         type filter hook output priority -10; policy accept;
         oifname "lo" tcp dport { ${backendPorts} } meta skuid != "${gatewayUser}" reject with tcp reset
+        # A console needs Headscale only; keep it away from the host's other loopback services.
+        oifname "lo" meta skuid { ${backendUsers} } ct state new tcp dport != ${headscalePort} reject with tcp reset
+        # Only the owning console may answer on its port, also while that console is down.
+        ${lib.concatStringsSep "\n    " (
+          lib.mapAttrsToList (
+            name: backend: ''oifname "lo" tcp sport ${toString backend.port} meta skuid != "${name}" drop''
+          ) backends
+        )}
       }
     }
   '';
@@ -147,10 +157,15 @@ let
     serviceConfig = sandbox // {
       User = name;
       Group = name;
+      # Disposable: a console with lost state provisions itself again on start.
       StateDirectory = name;
       StateDirectoryMode = "0700";
       UMask = "0077";
-      Restart = "on-failure";
+      # Test consoles must not push Headscale or Prometheus into swap.
+      MemoryHigh = "384M";
+      MemoryMax = "512M";
+      # Yoofi exits 0 when it cannot bind.
+      Restart = "always";
       RestartSec = 5;
       ExecStart = lib.getExe packages.${name};
     };
@@ -184,6 +199,7 @@ in
       after = [ "headscale.service" ];
       path = [
         pkgs.coreutils
+        pkgs.findutils
         pkgs.jq
       ];
       serviceConfig = sandbox // {
@@ -194,7 +210,8 @@ in
         UMask = "0077";
       };
       script = ''
-        if [ ! -s "${key}" ]; then
+        # Renew well before expiry; this unit runs again on boot and on Headscale updates.
+        if [ -z "$(find "${key}" -size +0 -mtime -300 2>/dev/null)" ]; then
           tmp=$(mktemp "$STATE_DIRECTORY/.headscale-api-key.XXXXXX")
           trap 'rm -f "$tmp"' EXIT
           set -o pipefail
