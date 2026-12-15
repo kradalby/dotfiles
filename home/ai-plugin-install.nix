@@ -20,7 +20,7 @@ in
   );
 
   # Claude keeps a marketplace install of a plugin alive after its
-  # --plugin-dir copy is gone. Only user-scoped installs are ours to remove.
+  # pinned copy is gone. Only user-scoped installs are ours to remove.
   # TODO: drop once every host has activated this.
   home.activation.claudeDroppedPlugins = lib.mkIf config.my.packages.ai.enable (
     lib.hm.dag.entryAfter [ "writeBoundary" ] (
