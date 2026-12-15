@@ -65,9 +65,10 @@ let
       ;
   };
   # The marketplace carries gopls's manifest instead of its plugin directory.
+  # A copy, not a link: Claude Code drops paths that resolve outside the plugin.
   goplsPlugin = pkgs.runCommand "claude-gopls-plugin" { } ''
     mkdir -p $out/.claude-plugin
-    ln -s ${goplsManifest} $out/.claude-plugin/plugin.json
+    cp ${goplsManifest} $out/.claude-plugin/plugin.json
   '';
 in
 {

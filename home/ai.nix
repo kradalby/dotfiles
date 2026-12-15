@@ -6,7 +6,10 @@
 # JSON via builtins.toJSON and writes them into home.file entries;
 # machine configs can lib.mkForce those entries to substitute their
 # own merged version.
-{ ... }:
+{
+  claudePlugins ? [ ],
+  ...
+}:
 let
   model = import ../common/models.nix;
 in
@@ -47,7 +50,13 @@ in
         "/usr/sbin"
         "/sbin"
       ];
-    };
+    }
+    // (
+      if claudePlugins == [ ] then
+        { }
+      else
+        { CLAUDE_CODE_PLUGIN_DIRS = builtins.concatStringsSep ":" (map toString claudePlugins); }
+    );
 
     alwaysThinkingEnabled = true;
     effortLevel = "high";

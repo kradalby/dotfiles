@@ -6,7 +6,10 @@
   ...
 }:
 let
-  aiConfig = import ../../home/ai.nix { inherit lib; };
+  aiConfig = import ../../home/ai.nix {
+    inherit lib;
+    claudePlugins = lib.optionals config.my.packages.ai.enable pkgs.claude-plugins;
+  };
 
   # Codex captures the dev environment at SessionStart.
   codexDevEnvHook = import ../../pkgs/scripts/codex-nix-dev-env-hook.nix { inherit pkgs; };
