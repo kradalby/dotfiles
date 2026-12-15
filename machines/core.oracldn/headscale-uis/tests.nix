@@ -124,10 +124,10 @@ pkgs.testers.runNixOSTest {
     machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-yoofi/database.db")
     # A stranger on a stopped console's port gets no gateway traffic.
     machine.succeed("systemctl stop panescale")
-    machine.succeed("runuser -u nobody -- timeout 30 ${pkgs.netcat}/bin/nc -l 127.0.0.1 63490 >${testRuntime}/stranger 2>&1 &")
+    machine.succeed("systemd-run --unit=stranger --uid=nobody -p StandardOutput=file:${testRuntime}/stranger ${pkgs.python3}/bin/python3 -u -m http.server 63490 --bind 127.0.0.1")
     machine.wait_until_succeeds("ss -ltn | grep -q ':63490 '", timeout=10)
     machine.fail("runuser -u headscale-ui-gateway -- curl -sSo /dev/null --max-time 3 http://127.0.0.1:63490/")
-    machine.succeed("test ! -s ${testRuntime}/stranger")
+    machine.succeed("! grep -q GET ${testRuntime}/stranger")
     machine.shutdown()
     machine.start()
     machine.wait_for_unit("headscale-ui-gateway.service")
