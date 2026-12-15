@@ -242,6 +242,13 @@
               ];
             };
 
+            # IPv4 router VM on core.giga (IncusOS). Interfaces, NAT and DHCP
+            # come from machines/router.giga/network.json.
+            "router.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "router.giga";
+            };
+
             # protonmail-bridge (svc:proton-bridge) + the mail-triage agents.
             "proton.ldn" = box.nixosBox {
               arch = "x86_64-linux";

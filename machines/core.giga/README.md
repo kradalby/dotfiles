@@ -1,0 +1,14 @@
+# core.giga
+
+Bare metal at Gigahost running IncusOS, so not a flake host. Tailnet name
+`core-giga`, incus remote `core-giga`.
+
+The host itself (pools, networks, addresses, instances) is managed with
+Terraform, outside this repo. Its recovery keys are in setec under
+`incusos/giga/`.
+
+This repo holds only what runs NixOS or watches the host:
+
+- [`router.giga`](../router.giga): the IPv4 router VM (NAT44, DHCPv4) for the
+  `internal` and `agent` segments. The host routes IPv6 itself.
+- `machines/core.oracldn/monitoring.nix`: scrape targets and alerts.

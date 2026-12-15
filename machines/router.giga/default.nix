@@ -1,0 +1,47 @@
+# IPv4 router VM on core.giga (IncusOS); see ../core.giga/README.md.
+{ lib, ... }:
+let
+  net = builtins.fromJSON (builtins.readFile ./network.json);
+  sshKeys = import ../../metadata/ssh.nix;
+in
+{
+  imports = [
+    ../../common/base.nix
+    ../../common/incus.nix
+    ../../common/systemd-exporter.nix
+    ../../common/tailscale.nix
+    ./network.nix
+  ];
+
+  networking = {
+    hostName = "router";
+    domain = "giga.fap.no";
+  };
+
+  services.tailscale = {
+    # tag:relay carries the tailscale.com/cap/relay grant.
+    tags = [
+      "tag:relay"
+      "tag:server"
+    ];
+    # mkForce, not an append: tailscale set rejects a repeated flag, so the
+    # common defaults cannot be overridden one by one. A router whose segments
+    # are not on the tailnet advertises nothing and must not pick up tailnet
+    # routes over its own segments.
+    extraSetFlags = lib.mkForce [
+      "--ssh=true"
+      "--accept-dns=true"
+      "--accept-routes=false"
+      "--advertise-exit-node=false"
+      "--advertise-connector=false"
+      "--hostname=router-giga"
+    ];
+    # Peer Relay; network.nix opens it on the WAN only.
+    relayServerPort = net.relay_port;
+  };
+
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+
+  system.stateVersion = "26.05";
+}
