@@ -87,6 +87,11 @@ in
       default = { };
       description = "Host-specific MCP servers (`{ url; }` or `{ command; args; }`) for every client.";
     };
+    servers = lib.mkOption {
+      type = lib.types.attrsOf lib.types.attrs;
+      readOnly = true;
+      description = "Client-independent MCP definitions for matching legacy registrations.";
+    };
     claudePlugin = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
@@ -116,7 +121,7 @@ in
       }
     );
 
-    my.mcp.claudePlugin = claudePlugin;
+    my.mcp = { inherit servers claudePlugin; };
 
     my.ai = {
       claude.managedMcpServers = lib.mapAttrs (_: claudeEntry) managed;

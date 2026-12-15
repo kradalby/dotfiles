@@ -4,6 +4,7 @@
 set -euo pipefail
 hook=$1
 loader=$2
+migrate=$3
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 export CODEX_HOME="$root/.codex"
@@ -75,9 +76,18 @@ probe one '[[ ! -v DEV_TOOL ]]'
 cd "$CODEX_HOME"
 cat >config.toml <<'TOML'
 # Keep this comment
+model = "old"
+approval_policy = "custom"
+[features]
+hooks = true
+mine = true
 [mcp_servers.playwright]
 command = "/nix/store/old/bin/playwright-mcp"
 args = ["--headless"]
+[projects.mine]
+trust_level = "trusted"
+[mcp_servers.mac]
+command = "/old/mac"
 [mcp_servers.retired]
 url = "https://old.invalid"
 [mcp_servers.edited]
@@ -89,18 +99,29 @@ trusted_hash = "preserve"
 TOML
 chmod 600 config.toml
 cat >codex.json <<'JSON'
-{"playwright":{"command":"/nix/store/old/bin/playwright-mcp","args":["--headless"]},"retired":{"url":"https://old.invalid"},"edited":{"url":"https://old.invalid"}}
+{"mac":{"command":"/old/mac","args":[]},"playwright":{"command":"/nix/store/old/bin/playwright-mcp","args":["--headless"]},"retired":{"url":"https://old.invalid"},"edited":{"url":"https://old.invalid"}}
 JSON
-cat >reference.json <<'JSON'
+mkdir -p previous/.codex previous/.config/opencode previous/.claude "$root/.claude"
+cat >previous/.codex/config.toml.nix <<'TOML'
+model = "old"
+approval_policy = "on-request"
+[features]
+hooks = true
+TOML
+echo '{"permission":{"edit":"deny"},"model":"old"}' >previous/.config/opencode/opencode.json.nix
+echo '{"effortLevel":"high","alwaysThinkingEnabled":true,"hooks":{"SessionStart":[{"hooks":[{"command":"old"}]}]}}' >previous/.claude/settings.json.nix
+jq '.hooks.SessionStart[0].hooks += [{"command":"rex"}]' previous/.claude/settings.json.nix >"$root/.claude/settings.json"
+cat >previous/.codex/hooks.json.nix <<'JSON'
 {"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"command":"managed"}]}]}}
 JSON
-jq '.hooks.SessionStart += .hooks.SessionStart | .hooks.SessionStart[1].hooks += [{"command":"mine"},{"command":"managed","timeout":1}] | .other = true' reference.json >hooks.json
+jq '.hooks.SessionStart += .hooks.SessionStart | .hooks.SessionStart[1].hooks += [{"command":"mine"},{"command":"managed","timeout":1}] | .other = true' previous/.codex/hooks.json.nix >hooks.json
 mkdir -p "$root/.config/opencode"
 live="$root/.config/opencode/opencode.json"
 echo '["playwright","retired","edited"]' >opencode.json
 cat >"$live" <<'JSON'
 {
   "model": "keep",
+  "permission": {"edit":"deny","mine":"allow"},
   "mcp": {"servers": {
     "playwright": {"type":"local","command":["/nix/store/old/bin/playwright-mcp","--headless"]},
     "retired": {"type":"remote","url":"https://old.invalid"},
@@ -109,8 +130,29 @@ cat >"$live" <<'JSON'
   }}
 }
 JSON
-echo '{"mcp":{"servers":{"playwright":{"type":"local","command":["new"]}}}}' >layer.json
-python3 "$3" "$root" . layer.json reference.json
+cp opencode.json claude.json
+cat >"$root/.claude.json" <<'JSON'
+{
+  "oauthAccount":{"accountUuid":"keep"},
+  "mcpServers":{
+    "playwright":{"type":"stdio","command":"/nix/store/old/bin/playwright-mcp","args":["--headless"]},
+    "retired":{"type":"http","url":"https://old.invalid"},
+    "edited":{"type":"http","url":"https://mine.invalid"},
+    "mine":{"command":"custom"}
+  }
+}
+JSON
+echo '{"playwright":{"command":"new"}}' >servers.json
+upgrade() {
+  python3 "$migrate" "$root" . previous servers.json --codex --claude --opencode
+}
+upgrade
+test ! -e claude.json
+jq -e '.oauthAccount.accountUuid == "keep" and .mcpServers == {
+  edited:{type:"http",url:"https://mine.invalid"},mine:{command:"custom"}
+}' "$root/.claude.json"
+jq -e '.effortLevel == "high" and .alwaysThinkingEnabled and .hooks.SessionStart[0].hooks == [{"command":"rex"}]' "$root/.claude/settings.json"
+jq -e '.permission == {"mine":"allow"}' "$live"
 test ! -e codex.json
 test ! -e opencode.json
 jq -e '.model == "keep" and .mcp.servers == {
@@ -123,15 +165,41 @@ import tomllib
 from pathlib import Path
 config = tomllib.loads(Path("config.toml").read_text())
 assert config["mcp_servers"] == {"edited": {"url": "https://mine.invalid"}, "mine": {"command": "custom"}}
+assert "model" not in config and config["approval_policy"] == "custom"
+assert config["features"] == {"mine": True}
+assert config["projects"]["mine"]["trust_level"] == "trusted"
 assert config["hooks"]["state"]["mine"]["trusted_hash"] == "preserve"
 PY
 jq -e '.other and .hooks.SessionStart == [{"matcher":"startup","hooks":[{"command":"mine"},{"command":"managed","timeout":1}]}]' hooks.json
 before=$(stat -c %i config.toml hooks.json "$live")
-python3 "$3" "$root" . layer.json reference.json
+upgrade
 test "$before" = "$(stat -c %i config.toml hooks.json "$live")"
 # OpenCode-only hosts can verify entries against the current layer.
 echo '["playwright"]' >opencode.json
-cp layer.json "$live"
-python3 "$3" "$root" . layer.json
+echo '{"mcp":{"servers":{"playwright":{"type":"local","command":["new"]}}}}' >"$live"
+python3 "$migrate" "$root" . previous servers.json --opencode
 jq -e '.mcp.servers == {}' "$live"
+# A skipped generation and commented config must not block other migrations.
+echo '{"hooks":{"PreToolUse":[]}}' >previous/.codex/hooks.json.nix
+echo '["mac"]' >opencode.json
+echo '{"mac":{"command":"/old/mac","args":[]}}' >codex.json
+echo 'mcp_servers = {mac = { command = "/old/mac" }, mine = {command="keep"}}' >config.toml
+printf '%s\n' '{ // comment' '}' >"$live"
+upgrade 2>warning
+grep -F "Skipping $live" warning
+grep -F '// comment' "$live"
+test -f opencode.json
+test -f codex.json
+python3 -c 'import tomllib; assert tomllib.load(open("config.toml","rb"))["mcp_servers"] == {"mine":{"command":"keep"}}'
+echo '{"mcp":{"servers":{"mac":{"type":"local","command":["/old/mac"]}}}}' >"$live"
+upgrade
+jq -e '.mcp.servers == {}' "$live"
+test ! -e opencode.json
+test ! -e codex.json
+mv "$root/.claude.json" "$root/removed.json"
+echo '["mac"]' >claude.json
+echo '{"effortLevel":"low","alwaysThinkingEnabled":false}' >"$root/.claude/settings.json"
+upgrade
+test ! -e claude.json
+jq -e '.effortLevel == "low" and .alwaysThinkingEnabled == false' "$root/.claude/settings.json"
 printf '%s\n' 'Session environment and agent upgrade checks passed'

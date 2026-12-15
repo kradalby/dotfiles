@@ -39,3 +39,30 @@ coexist with these entries.
 
 The source files are immutable. Caveman's optional Claude Cavecrew model rewrites
 need a writable override if those environment variables are used.
+
+## System settings and rollback
+
+Claude managed policy wins over user settings. Effort and thinking are seeded
+only for a new user file. OpenCode reads the system layer last, so a declared
+server takes precedence over a same-name user or project entry. Codex loads
+user settings over system defaults and runs hooks from both sources.
+
+On upgrade, Home Manager compares user settings with the previous generation
+and tracked MCP definitions. It skips commented OpenCode JSON with a warning
+and retains the MCP state. To retry, save a backup, convert the file to strict
+JSON and switch again. Review any leftover preferences against the old seed.
+
+On macOS and standalone Ubuntu, the installer refuses to replace an existing
+file unless it matches its adjacent `.dotfiles` copy. Before rolling back to a
+generation without the layer, stop the clients. Compare each file with its
+copy using `cmp`. Remove only matching pairs, then switch to the old generation
+and restore any user configuration snapshots. Otherwise system hooks can
+run alongside restored user hooks. Preserve changed files for manual review.
+
+- Codex uses `/etc/codex/config.toml` and `/etc/codex/hooks.json`.
+- Ubuntu uses `/etc/claude-code/managed-settings.json` and `/etc/opencode/opencode.json`.
+- macOS uses `/Library/Application Support/ClaudeCode/managed-settings.json`
+  and `/Library/Application Support/opencode/opencode.json`. On `kratail2`
+  only OpenCode is managed.
+
+NixOS manages system files through `environment.etc`.

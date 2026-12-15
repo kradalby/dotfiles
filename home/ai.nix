@@ -1,7 +1,9 @@
 # Base agent settings shared across all hosts, fed to `my.ai` (home/ai-layer.nix).
 # Hosts override single keys there with lib.mkForce.
-{ ... }:
+{ pkgs, ... }:
 let
+  claudeHook = import ../pkgs/scripts/nix-dev-env.nix { inherit pkgs; };
+  codexHook = import ../pkgs/scripts/codex-nix-dev-env-hook.nix { inherit pkgs; };
   model = import ../common/models.nix;
 in
 {
@@ -15,8 +17,7 @@ in
     };
 
     # PATH covers NixOS, nix-darwin, and Homebrew locations.
-    # Standalone Home Manager hosts (e.g. kradalby-llm) should
-    # override with config.home.profileDirectory/bin.
+    # Standalone Home Manager hosts inherit their session PATH.
     env = {
       CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
 
@@ -43,9 +44,6 @@ in
       ];
     };
 
-    alwaysThinkingEnabled = true;
-    effortLevel = "high";
-
     # The non-interactive Bash tool never sources the shell rc, so direnv
     # and `nix develop` never activate. This hook runs nix-dev-env.sh (see
     # home/default.nix) on session start, which loads per-directory dev envs
@@ -61,7 +59,7 @@ in
           hooks = [
             {
               type = "command";
-              command = ''bash "$HOME/.claude/hooks/nix-dev-env.sh" || true'';
+              command = "${pkgs.lib.getExe claudeHook} || true";
             }
           ];
         }
@@ -173,7 +171,7 @@ in
     # Keep daemon lifecycle under Nix management.
     features.daemon_auto_start = false;
     features.hooks = true;
-    shell_environment_policy.set.BASH_ENV = "$HOME/.codex/hooks/session-env.sh";
+    shell_environment_policy.set.BASH_ENV = "${../pkgs/scripts/codex-session-env.sh}";
   };
 
   # Hooks in the system layer are trusted without a `/hooks` prompt.
@@ -187,7 +185,7 @@ in
         hooks = [
           {
             type = "command";
-            command = ''"$HOME/.codex/hooks/nix-dev-env.sh"'';
+            command = pkgs.lib.getExe codexHook;
             timeout = 120;
           }
         ];

@@ -109,11 +109,7 @@ in
     # Corp AI proxy: fake auth via apiKeyHelper and inject proxy env.
     claude = {
       apiKeyHelper = "echo '-'";
-      env = {
-        ANTHROPIC_BASE_URL = "http://ai.corp.ts.net";
-        # Standalone Home Manager has no system profile.
-        PATH = lib.mkForce sessionPath;
-      };
+      env.ANTHROPIC_BASE_URL = "http://ai.corp.ts.net";
     };
     # Codex only speaks the Responses API (the `chat` wire API was removed). The
     # proxy serves openrouter-backed models (glm/deepseek/qwen/…) over chat
@@ -136,7 +132,7 @@ in
   };
 
   # No NixOS module here to write /etc; passwordless sudo is available.
-  home.activation.aiLayer = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  home.activation.aiLayer = lib.hm.dag.entryBetween [ "aiLayerMigration" ] [ "writeBoundary" ] ''
     run sudo ${pkgs.writeShellScript "install-ai-layer" config.my.ai.install}
   '';
 
