@@ -1,6 +1,6 @@
 { pkgs }:
 let
-  ai = import ../../home/ai.nix { inherit (pkgs) lib; };
+  ai = import ../../home/ai.nix { inherit pkgs; };
 in
 pkgs.runCommand "claude-path-test"
   {

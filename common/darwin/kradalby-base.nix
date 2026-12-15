@@ -85,8 +85,10 @@ in
   };
 
   # Home Manager cannot write system paths, and two of these are outside /etc.
+  # Reject collisions before Home Manager retires user registrations.
   system.activationScripts.postActivation.text =
-    config.home-manager.users.${machine.username}.my.ai.install;
+    lib.mkBefore
+      config.home-manager.users.${machine.username}.my.ai.install;
 
   home-manager = {
     verbose = true;

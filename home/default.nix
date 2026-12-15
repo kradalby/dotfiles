@@ -45,19 +45,26 @@ in
     ../pkgs/home-packages.nix
   ];
 
+  # Managed settings would override /effort and the thinking toggle.
+  config.my.mutableJson.claude-preferences = lib.mkIf config.programs.claude-code.enable {
+    target = ".claude/settings.json";
+    value = {
+      effortLevel = "high";
+      alwaysThinkingEnabled = true;
+    };
+  };
+
   # The ChatGPT desktop app (every darwin host) reads ~/.codex too.
-  config.my.mutableJson =
+  config.my.mutableJson.codex-keybindings =
     lib.mkIf (config.my.packages.ai.codex || pkgs.stdenv.hostPlatform.isDarwin)
       {
-        codex-keybindings = {
-          target = ".codex/keybindings.json";
-          value = [
-            {
-              command = "openAvatarOverlay";
-              key = null;
-            }
-          ];
-        };
+        target = ".codex/keybindings.json";
+        value = [
+          {
+            command = "openAvatarOverlay";
+            key = null;
+          }
+        ];
       };
 
   # An env setting, not --plugin-dir: a wrapper hides the `claude` process name
@@ -68,7 +75,7 @@ in
 
   # Rex keeps its resume hook in Claude's own writable settings.
   config.home.activation.rexClaudeHook = lib.mkIf config.programs.claude-code.enable (
-    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    lib.hm.dag.entryAfter [ "writeBoundary" "mutableJson" ] ''
       run env CLAUDE_CONFIG_DIR="$HOME/.claude" ${pkgs.rex-cli}/bin/rex --autostart=false skill setup --agent claude
     ''
   );
@@ -193,8 +200,7 @@ in
 
       ".claude/output-styles/ELI5.md".source = ../rc/claude/output-styles/ELI5.md;
 
-      # Stable path for the per-directory dev-env hook, so a running session
-      # keeps a working hook across rebuilds and GC. Registered in home/ai.nix.
+      # Keep the previous hook paths for sessions started before the switch.
       ".claude/hooks/nix-dev-env.sh".source = "${nixDevEnvHook}/bin/nix-dev-env";
 
       # Same deal for codex.

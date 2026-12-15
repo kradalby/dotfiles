@@ -7,7 +7,7 @@
   ...
 }:
 let
-  ai = import ../../home/ai.nix { inherit lib; };
+  ai = import ../../home/ai.nix { inherit pkgs; };
   client = import ../../common/models.nix;
   modelSync = import ../../modules/splash/models.nix {
     inherit pkgs;
