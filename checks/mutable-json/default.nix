@@ -19,16 +19,31 @@ let
         name:
         lib.lists.findFirstIndex (entry: entry == name) (throw "missing activation node ${name}") names;
     in
-    index "linkGeneration" < index "mutableJson";
+    index "aiLayerMigration" < index "linkGeneration" && index "linkGeneration" < index "mutableJson";
   base = {
     home.username = "fixture";
     home.homeDirectory = "/fixture";
     home.stateVersion = "26.05";
   };
+  skills = [
+    ".agents/skills/kreview"
+    ".agents/skills/rex"
+    ".agents/skills/cooklang"
+    ".claude/skills/cooklang-editing"
+  ];
+  dev = self.nixosConfigurations."dev.ldn".config.home-manager.users.kradalby;
+  skillFiles = lib.filterAttrs (
+    path: _: lib.any (dir: path == dir || path == "${dir}/SKILL.md") skills
+  ) dev.home.file;
   old = inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     modules = [
       base
+      {
+        home.file = lib.genAttrs (map (dir: "${dir}/SKILL.md") skills) (_: {
+          text = "previous";
+        });
+      }
       { home.file.".config/tool/config.json".text = ''{"old":true}''; }
     ];
   };
@@ -38,6 +53,7 @@ let
       ../../home/mutable-json.nix
       base
       {
+        home.file = lib.mapAttrs (_: file: { inherit (file) source force; }) skillFiles;
         my.mutableJson.codex = {
           target = ".codex/config.toml";
           format = "toml";
@@ -55,12 +71,15 @@ let
     run() { "$@"; }
     ${new.config.home.activation.mutableJson.data}
   '';
-  link = pkgs.writeShellScript "link-mutable-json" ''
-    set -euo pipefail
-    export VERBOSE_ARG=""
-    ${new.config.lib.bash.initHomeManagerLib}
-    ${new.config.home.activation.linkGeneration.data}
-  '';
+  link =
+    generation:
+    pkgs.writeShellScript "link-mutable-json" ''
+      set -euo pipefail
+      export VERBOSE_ARG=""
+      ${generation.config.lib.bash.initHomeManagerLib}
+      ${generation.config.home.activation.checkLinkTargets.data}
+      ${generation.config.home.activation.linkGeneration.data}
+    '';
 in
 assert lib.all ordered configs;
 pkgs.runCommand "mutable-json-test"
@@ -89,8 +108,9 @@ pkgs.runCommand "mutable-json-test"
     mkdir -p "$HOME/.config/tool" "$oldGenPath" "$newGenPath"
     ln -s ${old.config.home-files} "$oldGenPath/home-files"
     ln -s ${new.config.home-files} "$newGenPath/home-files"
-    ln -s ${old.config.home-files}/.config/tool/config.json "$HOME/.config/tool/config.json"
-    ${link}
+    env -u oldGenPath newGenPath="$oldGenPath" ${link old}
+    test -L "$HOME/.agents/skills/kreview/SKILL.md"
+    ${link new}
     test ! -e "$HOME/.config/tool/config.json"
     ${seed}
     cmp "$HOME/.config/tool/config.json" "$HOME/.config/tool/config.json.nix"
@@ -102,10 +122,24 @@ pkgs.runCommand "mutable-json-test"
     printf '%s\n' 'model = "user-model"' > "$HOME/.codex/config.toml"
     codexBefore="$(sha256sum "$HOME/.codex/config.toml") $(stat -c %i:%a:%Y "$HOME/.codex/config.toml")"
     before="$(sha256sum "$HOME/.config/tool/config.json") $(stat -c %i:%a:%Y "$HOME/.config/tool/config.json")"
-    ${link}
+    ${link new}
     ${seed}
     ${seed}
     test "$before" = "$(sha256sum "$HOME/.config/tool/config.json") $(stat -c %i:%a:%Y "$HOME/.config/tool/config.json")"
     test "$codexBefore" = "$(sha256sum "$HOME/.codex/config.toml") $(stat -c %i:%a:%Y "$HOME/.codex/config.toml")"
+    for dir in ${lib.escapeShellArgs skills}; do
+      test ! -L "$HOME/$dir"
+      test -L "$HOME/$dir/SKILL.md"
+      test "$(cat "$HOME/$dir/SKILL.md")" != previous
+    done
+    # Rollback invokes the previous generation's collision check too.
+    export HOME="$TMPDIR/skills"
+    mkdir -p "$HOME"
+    env -u oldGenPath newGenPath="$oldGenPath" ${link old}
+    ${link new}
+    env oldGenPath="$newGenPath" newGenPath="$oldGenPath" ${link old}
+    for dir in ${lib.escapeShellArgs skills}; do
+      test "$(cat "$HOME/$dir/SKILL.md")" = previous
+    done
     touch "$out"
   ''

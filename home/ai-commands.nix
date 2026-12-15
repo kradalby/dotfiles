@@ -74,23 +74,35 @@ let
         )
       );
   skills = commandSkills // {
-    pbt-explorer = pbtExplorer;
     rex = pkgs.rex-skill;
   };
+  codexSkills =
+    if config.my.packages.ai.codex then
+      skills // { pbt-explorer = pbtExplorer; }
+    else
+      { rex = pkgs.rex-skill; };
 in
 {
+  # Keep leaf links for rollback. Home Manager cannot replace a directory
+  # with a link when the incoming tree still contains the same SKILL.md.
   home.file =
-    # Codex, OpenCode, Pi and Hermes all read this directory. Whole directories
-    # are linked because Codex skips a symlinked SKILL.md. Force lets a link
-    # replace the folder an earlier generation or `rex skill setup` left there.
     lib.mapAttrs' (
       name: source:
-      lib.nameValuePair ".agents/skills/${name}" {
-        inherit source;
-        force = true;
+      lib.nameValuePair ".agents/skills/${name}/SKILL.md" {
+        source = "${source}/SKILL.md";
+        force = name == "rex";
       }
     ) skills
+    # Codex skips linked SKILL.md files but follows directory links.
+    // lib.mapAttrs' (
+      name: source:
+      lib.nameValuePair ".codex/skills/${name}" {
+        inherit source;
+        force = name == "rex";
+      }
+    ) codexSkills
     // {
+      ".agents/skills/pbt-explorer".source = pbtExplorer;
       ".claude/skills/pbt-explorer".source = pbtExplorer;
       ".claude/commands" = {
         source = commandDirectory;
