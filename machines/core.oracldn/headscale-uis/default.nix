@@ -215,12 +215,6 @@ in
         fi
       '';
     };
-    headcontrol = lib.recursiveUpdate (backendUnit "headcontrol") {
-      serviceConfig = provisionConnection "headcontrol" // {
-        WorkingDirectory = "${packages.headcontrol}/share/headcontrol";
-        ExecStart = "${lib.getExe packages.headcontrol} -port ${toString backends.headcontrol.port} -db /var/lib/headcontrol/settings.db";
-      };
-    };
     headscale-panel = lib.recursiveUpdate (backendUnit "headscale-panel") {
       environment = {
         SYSTEM_PORT = addr "headscale-panel";

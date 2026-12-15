@@ -10,11 +10,6 @@
     port = 63486;
     health = "/admin/healthz";
   };
-  headcontrol = {
-    entry = "/";
-    port = 63487;
-    health = "/static/js/app.js";
-  };
   headscale-panel = {
     entry = "/panel/";
     port = 63488;

@@ -21,7 +21,6 @@ const serverSecrets = [
 const serverOnly = process.argv[3] === "server";
 const serverApps = new Set([
   "headplane",
-  "headcontrol",
   "headscale-panel",
   "headscale-yoofi",
   "panescale",
@@ -37,7 +36,6 @@ const views = {
   "headscale-piying": "/dashboard/user",
   "headscale-munmun": "/members",
   headplane: "/admin/users",
-  headcontrol: "/users",
   "headscale-panel": "/panel/network-identities",
   "headscale-web": "/",
   "headscale-webui": "/#/user",
@@ -158,13 +156,6 @@ async function run() {
       context.setDefaultTimeout(10_000);
       await context.route("**/*", (route) => {
         const url = new URL(route.request().url());
-        // The build sandbox is offline. Serve HeadControl's pinned upstream script verbatim.
-        if (url.href === "https://unpkg.com/htmx.org@1.9.12") {
-          return route.fulfill({
-            path: process.env.HEADCONTROL_HTMX,
-            contentType: "application/javascript",
-          });
-        }
         return url.hostname === `${name}.dalby.ts.net`
           ? route.continue()
           : route.abort();
@@ -281,19 +272,9 @@ async function run() {
           await dialog.getByRole("button", { name: "Create user" }).click();
           await page.getByText("browser-headplane", { exact: true }).waitFor();
         }
-        if (name === "headcontrol" && !serverOnly) {
-          await page.getByRole("button", { name: "Add User" }).click();
-          const modal = page.locator("#create-user-modal");
-          await modal.locator('input[name="name"]').fill("browser-headcontrol");
-          await modal.getByRole("button", { name: "Create User" }).click();
-          await page
-            .getByText("browser-headcontrol", { exact: true })
-            .first()
-            .waitFor();
-        }
         if (name === "headscale-panel") {
           await page
-            .getByText("browser-headcontrol", { exact: true })
+            .getByText("browser-headplane", { exact: true })
             .first()
             .waitFor();
         }

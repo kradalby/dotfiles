@@ -104,19 +104,6 @@ in
       };
     }).overrideAttrs
       { meta.mainProgram = "headplane"; };
-  headcontrol = pkgs.buildGoModule {
-    pname = "headcontrol";
-    version = version "headcontrol";
-    src = source "headcontrol";
-    vendorHash = hash "headcontrol";
-    env.CGO_ENABLED = 1;
-    postInstall = ''
-      mv "$out/bin/headcontrol" "$out/bin/headcontrol-ui"
-      mkdir -p "$out/share/headcontrol"
-      cp -r templates static "$out/share/headcontrol/"
-    '';
-    meta.mainProgram = "headcontrol-ui";
-  };
   headscale-panel = pkgs.buildGoModule {
     pname = "headscale-panel";
     version = version "headscale-panel";

@@ -52,23 +52,13 @@ ensure_password() {
 }
 
 case "$app" in
-  headcontrol) status=/setup ;;
   headscale-panel) status=/panel/api/v1/setup/status ;;
   headscale-yoofi) status=/api/backend/md-checker ;;
   *) exit 2 ;;
 esac
 step="read native setup status"
-reply=$(request GET "$status" --retry 30 --retry-delay 1 --retry-connrefused --retry-max-time 30 --write-out '%{http_code}')
-code=${reply: -3}
-reply=${reply:0:-3}
+reply=$(request GET "$status" --retry 30 --retry-delay 1 --retry-connrefused --retry-max-time 30)
 case "$app" in
-  headcontrol)
-    [[ $code == 200 || $code == 302 ]]
-    initialized=false
-    if [[ $code == 302 ]]; then
-      initialized=true
-    fi
-    ;;
   headscale-panel)
     expect '.code == 0 and (.data.initialized | type == "boolean")'
     initialized=$(jq -r '.data.initialized' <<<"$reply")
@@ -84,18 +74,6 @@ if [[ $initialized == true && -f $stamp && $(<"$stamp") == "$fingerprint" ]]; th
 fi
 
 case "$app" in
-  headcontrol)
-    route=/api/save-settings
-    if [[ $initialized == true ]]; then
-      route=/api/update-settings
-    fi
-    step="save the Headscale connection"
-    reply=$(
-      config data-urlencode "api_key=$(<"$key")" |
-        request POST "$route" --config - --data-urlencode "base_url=$upstream" --write-out '%header{hx-redirect}'
-    )
-    [[ $reply == / || $reply == *'Settings saved successfully!'* ]]
-    ;;
   headscale-panel)
     prefix=/panel/api/v1
     if [[ $initialized != true ]]; then

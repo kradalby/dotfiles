@@ -12,7 +12,7 @@ let
   );
   testRuntime = "/var/lib/headscale-ui-test";
   credentials = "/var/lib/headscale-ui-credentials";
-  backends = "headplane headcontrol headscale-panel headscale-yoofi panescale";
+  backends = "headplane headscale-panel headscale-yoofi panescale";
   seed = pkgs.writeShellScript "headscale-ui-test-seed" ''
     set -eu
     umask 077
@@ -48,7 +48,6 @@ let
     export PLAYWRIGHT_DRIVER=${unstable.playwright-driver}
     export PLAYWRIGHT_BROWSERS_PATH=${browsers}
     export FONTCONFIG_FILE=${unstable.makeFontsConf { fontDirectories = [ unstable.dejavu_fonts ]; }}
-    export HEADCONTROL_HTMX=${inputs.headcontrol-htmx}
     exec ${unstable.nodejs}/bin/node ${./test-browser.cjs} ${testRuntime} "$@"
   '';
 in
@@ -102,7 +101,7 @@ pkgs.testers.runNixOSTest {
     machine.succeed("bash ${./test-gateway.sh} http://127.0.0.1:8080 ${testRuntime}")
     machine.succeed("curl -fsSI http://127.0.0.1:63485/panescale | grep -qi 'content-type: image/gif'")
     print(machine.succeed("${runBrowser}", timeout=360))
-    machine.succeed("headscale users list --output json | jq -e 'map(.name) | contains([\"browser-headscale-admin\",\"browser-headplane\",\"browser-headcontrol\",\"browser-panescale\",\"browser-yoofi\"]) and (index(\"rejected-guru-write\") == null)'")
+    machine.succeed("headscale users list --output json | jq -e 'map(.name) | contains([\"browser-headscale-admin\",\"browser-headplane\",\"browser-panescale\",\"browser-yoofi\"]) and (index(\"rejected-guru-write\") == null)'")
     secret_files = ["headscale-api-key", "headscale-panel-password", "headscale-yoofi-password"]
     def check_journal():
         patterns = " ".join(f"-f ${credentials}/{name}" for name in secret_files)
