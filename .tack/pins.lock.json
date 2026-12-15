@@ -30,8 +30,6 @@
     "grafana-incus": "https://grafana.com/api/dashboards/19727/revisions/2/download",
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
     "grafana-sloth": "https://grafana.com/api/dashboards/14348/revisions/5/download",
-    "headcontrol": "github:ahmadzip/HeadControl/main",
-    "headcontrol-htmx": "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js",
     "headplane": "github:tale/headplane/main",
     "headscale": "github:juanfont/headscale/main",
     "headscale-admin": "https://github.com/GoodiesHQ/headscale-admin/releases/download/{tag}/admin.tar.gz",
@@ -434,25 +432,6 @@
     "type": "fixed",
     "url": "https://grafana.com/api/dashboards/14348/revisions/5/download",
     "sha256": "sha256-kmJoFy8ZmSKN0WsoBUQEepOpfNfmTjGciKFzhcFgeCU=",
-    "unpack": "file"
-  },
-  "headcontrol": {
-    "type": "github",
-    "owner": "ahmadzip",
-    "repo": "HeadControl",
-    "rev": "cfdfc63c766af3658851ef766bd84ab678fe005a",
-    "narHash": "sha256-7BjRmJbGeMld0oDM5oL7qCTKiVEDIP8UNNkceprqlcU=",
-    "lastModified": 1770924669,
-    "archive": {
-      "hash": "sha256-Va+/AocmzZWMdBZhlOjhQhelmY+0e8K3H4dLWIEKPec=",
-      "outHash": "sha256-4NDSgxR+b1+58kH++0kFUg+ZXWDmgREA610d/+F3TgA="
-    },
-    "public": true
-  },
-  "headcontrol-htmx": {
-    "type": "fixed",
-    "url": "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js",
-    "sha256": "sha256-RJMXreeIHpSVENthSZHhlcOgmcTHkcJNrOxV+fSipFI=",
     "unpack": "file"
   },
   "headplane": {
