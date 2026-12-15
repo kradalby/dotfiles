@@ -159,7 +159,15 @@ in
     entry = "/";
     extra.npmBuildScript = "build:prod";
   };
-  headscale-yoofi-frontend = bunStatic "headscale-yoofi" "${source "headscale-yoofi"}/frontend";
+  headscale-yoofi-frontend =
+    (bunStatic "headscale-yoofi" "${source "headscale-yoofi"}/frontend").overrideAttrs
+      {
+        # Headscale reports node tags as `tags`; the nodes page crashes without `validTags`.
+        postPatch = ''
+          substituteInPlace src/components/content/NodeMachineList.jsx \
+            --replace-fail 'data.validTags' '(data.tags||data.validTags||[])'
+        '';
+      };
   headscale-yoofi = pkgs.buildGoModule {
     pname = "headscale-yoofi";
     version = version "headscale-yoofi";

@@ -290,6 +290,11 @@ async function run() {
             .first()
             .waitFor();
         }
+        if (name === "headscale-yoofi") {
+          await page.goto(`${origin}/admin/nodes`);
+          await page.getByText("shared-ui-node").first().waitFor();
+          await page.getByText("tag:ui-test", { exact: true }).first().waitFor();
+        }
         if (name === "panescale") {
           await page.goto(origin);
           await page.getByText("shared-ui-node", { exact: true }).waitFor();
