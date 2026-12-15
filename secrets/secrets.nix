@@ -29,6 +29,9 @@ let
 
     # garnix CI VM (Incus guest on gigabuilder)
     garnix = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH4QDcKi9nGekv41QHPMC8Wv+FfQ6PCE1vrvA0an9SxW";
+
+    # IPv4 router VM on core.giga (IncusOS)
+    router-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICbFD6lsrzEwoaJvZqll6aOyF3hHtTvZgtK7EuyGvFJL";
   };
 
   global = (attrValues users) ++ (attrValues hosts);
