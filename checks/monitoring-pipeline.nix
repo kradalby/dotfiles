@@ -111,6 +111,20 @@ pkgs.testers.runNixOSTest {
                     hypervisor = "core-ldn";
                   };
                 }
+                # The same failed scrape also fires ExporterDown; neither may
+                # silence the other, or a hypervisor outage pages nobody.
+                {
+                  alert = "ExporterDown";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    job = "incus";
+                    instance = "core-ldn:8443";
+                    host = "core-ldn";
+                    target = "core-ldn";
+                    hypervisor = "core-ldn";
+                  };
+                }
                 {
                   alert = "AlertmanagerDeliveryErrorBudgetBurn";
                   expr = "vector(1)";
@@ -285,21 +299,22 @@ pkgs.testers.runNixOSTest {
     # identically named alert for the other hypervisor must still be delivered.
     # Inspect individual alerts inside grouped notifications, not just paths.
     machine.wait_until_succeeds("grep -q garnix /tmp/hits", timeout=120)
+    machine.wait_until_succeeds("grep -q '\"name\": \"router\"' /tmp/hits", timeout=120)
     hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
-    guests = [
-        a["labels"]
+    guests = {
+        (a["labels"]["name"], a["labels"]["hypervisor"])
         for hit in hits
         for a in hit["alerts"]
         if a["labels"]["alertname"] == "IncusVMVanished"
-    ]
-    assert guests and all(
-        a["name"] == "garnix" and a["hypervisor"] == "gigabuilder" for a in guests
-    ), guests
-    assert any(
-        a["labels"]["alertname"] == "IncusDaemonDown"
+    }
+    assert guests == {("garnix", "gigabuilder"), ("router", "core-giga")}, guests
+    daemon = [
+        (a["labels"]["alertname"], hit["path"])
         for hit in hits
         for a in hit["alerts"]
-    ), hits
+        if a["labels"].get("hypervisor") == "core-ldn"
+    ]
+    assert set(daemon) == {("IncusDaemonDown", "/critical")}, daemon
 
     # A critical delivery failure must suppress only its integration's warning.
     # These alerts deliberately lack host, matching the generated Sloth labels.

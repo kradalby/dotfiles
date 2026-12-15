@@ -314,6 +314,9 @@ tests:
         values: "1000x30"
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="gigabuilder:8443", host="gigabuilder", name="garnix"}'
         values: "1000x30"
+      # Incus calls router-giga "router"; the giga suffix is stripped too.
+      - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="router"}'
+        values: "1000x30"
       # A guest with the same name on a different hypervisor cannot mask ts1p.
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="gigabuilder:8443", host="gigabuilder", name="ts1p"}'
         values: "1000x30"
@@ -1899,3 +1902,91 @@ tests:
             exp_annotations:
               summary: "Hypervisor exhausted: 1% memory available"
               description: "The Incus hypervisor has under 2% memory available. All VMs on this host may be affected."
+  - name: IncusOS pool and disk health fire only on a bad state
+    interval: 1m
+    input_series:
+      - series: 'node_zfs_zpool_state{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",zpool="local",state="online"}'
+        values: "1x15"
+      - series: 'node_zfs_zpool_state{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",zpool="local",state="degraded"}'
+        values: "0x15"
+      - series: 'node_zfs_zpool_state{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",zpool="storage",state="online"}'
+        values: "1x2 0x13"
+      - series: 'node_zfs_zpool_state{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",zpool="storage",state="degraded"}'
+        values: "0x2 1x13"
+      - series: 'smartmon_device_smart_healthy{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",disk="/dev/disk/by-id/good",type="sata"}'
+        values: "1x15"
+      - series: 'smartmon_device_smart_enabled{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",disk="/dev/disk/by-id/good",type="sata"}'
+        values: "1x15"
+      - series: 'smartmon_device_smart_healthy{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",disk="/dev/disk/by-id/bad",type="sas"}'
+        values: "1x2 0x13"
+      - series: 'smartmon_device_smart_enabled{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",disk="/dev/disk/by-id/bad",type="sas"}'
+        values: "1x15"
+      # SMART disabled: IncusOS writes healthy 0 with no assessment behind it.
+      - series: 'smartmon_device_smart_healthy{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",disk="/dev/disk/by-id/off",type="sata"}'
+        values: "0x15"
+      - series: 'smartmon_device_smart_enabled{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",disk="/dev/disk/by-id/off",type="sata"}'
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: IncusOSPoolUnhealthy
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: IncusOSPoolUnhealthy
+        exp_alerts:
+          - exp_labels:
+              role: incus
+              job: incus
+              instance: core-giga:8443
+              host: core-giga
+              target: core-giga
+              hypervisor: core-giga
+              zpool: storage
+              state: degraded
+              severity: critical
+            exp_annotations:
+              summary: "ZFS pool storage is degraded on core-giga"
+              description: "An IncusOS storage pool left the online state. Check incus admin os system storage show core-giga:"
+      - eval_time: 5m
+        alertname: IncusOSDiskUnhealthy
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: IncusOSDiskUnhealthy
+        exp_alerts:
+          - exp_labels:
+              role: incus
+              job: incus
+              instance: core-giga:8443
+              host: core-giga
+              target: core-giga
+              hypervisor: core-giga
+              disk: /dev/disk/by-id/bad
+              type: sas
+              severity: critical
+            exp_annotations:
+              summary: "SMART reports disk /dev/disk/by-id/bad unhealthy on core-giga"
+              description: "The drive's SMART self-assessment failed. Check incus admin os system storage show core-giga: and plan the replacement."
+  - name: IncusOS SMART readings go stale when the writer stops
+    interval: 1m
+    input_series:
+      # Rewritten every 15m until the 30m write, then never again.
+      - series: 'node_textfile_mtime_seconds{role="incus",job="incus",instance="core-giga:8443",host="core-giga",target="core-giga",hypervisor="core-giga",file="/var/lib/prometheus/node-exporter/smartmon.prom"}'
+        values: "0x14 900x15 1800x120"
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: IncusOSSmartStale
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: IncusOSSmartStale
+        exp_alerts:
+          - exp_labels:
+              role: incus
+              job: incus
+              instance: core-giga:8443
+              host: core-giga
+              target: core-giga
+              hypervisor: core-giga
+              file: /var/lib/prometheus/node-exporter/smartmon.prom
+              severity: warning
+            exp_annotations:
+              summary: "IncusOS SMART readings on core-giga are over an hour old"
+              description: "smartmon.prom has not been rewritten, so disk health alerts see stale data. Check incus admin os debug log core-giga: for the smart_metrics job."

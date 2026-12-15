@@ -283,11 +283,19 @@ let
     "ts1p-ldn" = "core-ldn";
     "proton-ldn" = "core-ldn";
     "garnix" = "gigabuilder";
+    "router-giga" = "core-giga";
   };
 
-  # absent() retains equality matchers, but cannot recover scrape relabels.
-  # Supply the backing labels explicitly so daemon/host inhibition still
-  # works when a guest's series has disappeared. Incus names omit "-ldn".
+  # IncusOS hypervisors. Their /1.0/metrics also carries the host's
+  # node_exporter, including the SMART textfile IncusOS writes.
+  incusosHosts = [
+    "core-ldn"
+    "core-giga"
+  ];
+
+  # Incus instance names drop the site suffix of the tailnet name.
+  incusName = guest: lib.removeSuffix "-giga" (lib.removeSuffix "-ldn" guest);
+
   # asparges booking calendar. The owner's rule: no calendar and an alert is
   # better than a wrong one. The gauges exist only where calendarURL is set,
   # so the rules do too.
@@ -355,13 +363,16 @@ let
     }
   ];
 
+  # absent() retains equality matchers, but cannot recover scrape relabels.
+  # Supply the backing labels explicitly so daemon/host inhibition still
+  # works when a guest's series has disappeared.
   incusMissingRules = lib.mapAttrsToList (guest: hypervisor: {
     alert = "IncusVMVanished";
-    expr = ''absent(incus_memory_MemTotal_bytes{job="incus",instance="${hypervisor}:8443",host="${hypervisor}",name="${lib.removeSuffix "-ldn" guest}"})'';
+    expr = ''absent(incus_memory_MemTotal_bytes{job="incus",instance="${hypervisor}:8443",host="${hypervisor}",name="${incusName guest}"})'';
     for = "10m";
     labels = {
       severity = "critical";
-      name = lib.removeSuffix "-ldn" guest;
+      name = incusName guest;
       inherit hypervisor;
       target = hypervisor;
     };
@@ -613,12 +624,9 @@ in
         };
         static_configs = [
           {
-            # core-ldn (IncusOS) also passes through host node_* series;
+            # IncusOS hosts also pass through host node_* series;
             # gigabuilder (nixpkgs incus) exports incus_* only.
-            targets = [
-              "core-ldn:8443"
-              "gigabuilder:8443"
-            ];
+            targets = map (h: "${h}:8443") (incusosHosts ++ [ "gigabuilder" ]);
             labels.role = "incus";
           }
         ];
@@ -2540,9 +2548,49 @@ in
               # node_exporter collectors come through (cpu/meminfo/filesystem/
               # diskstats/loadavg/hwmon/netdev/nvme) — the systemd collector is
               # NOT among them, so there is no node_systemd_unit_state to alert
-              # a failed hypervisor unit on. SMART is likewise absent —
-              # smartmontools runs on IncusOS itself; the physical disks' SMART
-              # is an accepted blind spot here.
+              # a failed hypervisor unit on. Newer IncusOS releases write
+              # smartmon_* into node_exporter's textfile dir, and the zfs
+              # collector reports pool state, so disks and pools are covered.
+              # incusos_* (pending reboot, release) lives only at /os/1.0/metrics,
+              # which needs an IncusOS admin client cert, so it is not scraped.
+              {
+                alert = "IncusOSPoolUnhealthy";
+                # The collector exports every state with 1 on the current one.
+                expr = ''node_zfs_zpool_state{role="incus",state!="online"} == 1'';
+                for = "5m";
+                labels.severity = "critical";
+                annotations = {
+                  summary = "ZFS pool {{ $labels.zpool }} is {{ $labels.state }} on {{ $labels.host }}";
+                  description = "An IncusOS storage pool left the online state. Check incus admin os system storage show {{ $labels.host }}:";
+                };
+              }
+              {
+                alert = "IncusOSDiskUnhealthy";
+                # No absent() canary yet: the IncusOS stable channel does not
+                # ship smartmon_* everywhere, so one would fire forever. Add it
+                # once every IncusOS host reports smartmon_device_info.
+                # IncusOS writes healthy 0 when SMART is disabled and there is
+                # no assessment, so only trust it where SMART is enabled.
+                expr = ''smartmon_device_smart_healthy{role="incus"} == 0 and on (host, disk) smartmon_device_smart_enabled == 1'';
+                for = "5m";
+                labels.severity = "critical";
+                annotations = {
+                  summary = "SMART reports disk {{ $labels.disk }} unhealthy on {{ $labels.host }}";
+                  description = "The drive's SMART self-assessment failed. Check incus admin os system storage show {{ $labels.host }}: and plan the replacement.";
+                };
+              }
+              {
+                alert = "IncusOSSmartStale";
+                # IncusOS rewrites smartmon.prom every 15m. If the writer stops,
+                # the last readings stay and IncusOSDiskUnhealthy goes blind.
+                expr = ''time() - node_textfile_mtime_seconds{role="incus",file=~".*/smartmon.prom"} > 3600'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "IncusOS SMART readings on {{ $labels.host }} are over an hour old";
+                  description = "smartmon.prom has not been rewritten, so disk health alerts see stale data. Check incus admin os debug log {{ $labels.host }}: for the smart_metrics job.";
+                };
+              }
               {
                 alert = "HypervisorLowMem";
                 # Hypervisors run tight by design and idle near 5% available
@@ -2670,9 +2718,11 @@ in
             equal = [ "hypervisor" ];
           }
           {
-            # If an exporter is down, suppress downstream alerts from that host
+            # If an exporter is down, suppress downstream alerts from that host.
+            # IncusDaemonDown fires on the same up series and inhibits this
+            # ExporterDown by hypervisor; inhibiting it back would mute both.
             source_matchers = [ "alertname=\"ExporterDown\"" ];
-            target_matchers = [ "alertname!~\"ExporterDown|NodeExporterDown\"" ];
+            target_matchers = [ "alertname!~\"ExporterDown|NodeExporterDown|IncusDaemonDown\"" ];
             equal = [
               "host"
               "job"
