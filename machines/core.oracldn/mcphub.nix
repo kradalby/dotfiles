@@ -146,7 +146,7 @@ let
         COMET_KVM_CONFIG = pkgs.writeText "comet-${name}.json" (
           builtins.toJSON {
             comets.${name} = {
-              url = "http://${c.host}.dalby.ts.net";
+              url = "https://${c.host}.dalby.ts.net";
               password_command = [
                 "${pkgs.coreutils}/bin/cat"
                 "/run/credentials/mcp-comet-${name}.service/password"
