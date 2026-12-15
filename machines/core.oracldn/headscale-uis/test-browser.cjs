@@ -9,7 +9,23 @@ const runtime = process.argv[2];
 const cert = readFileSync(`${runtime}/test.crt`);
 const apiKey = readFileSync(`${runtime}/api-key`, "utf8").trim();
 const password = `${randomBytes(16).toString("hex")}Aa#`;
-const headscale = "http://127.0.0.1:8080";
+const credentials = "/var/lib/headscale-ui-credentials";
+const serverKey = readFileSync(`${credentials}/headscale-api-key`, "utf8");
+const passwordFor = (name) =>
+  readFileSync(`${credentials}/${name}-password`, "utf8");
+const serverSecrets = [
+  serverKey,
+  passwordFor("headscale-panel"),
+  passwordFor("headscale-yoofi"),
+];
+const serverOnly = process.argv[3] === "server";
+const serverApps = new Set([
+  "headplane",
+  "headcontrol",
+  "headscale-panel",
+  "headscale-yoofi",
+  "panescale",
+]);
 const certificatePin = createHash("sha256")
   .update(
     new X509Certificate(cert).publicKey.export({ type: "spki", format: "der" }),
@@ -83,35 +99,12 @@ async function setup(name, page, origin) {
       await page.getByTestId("overview-stat-users").click();
       await page.waitForURL("**/members");
       break;
-    case "headplane":
-      await page.goto(`${origin}/admin/login`);
-      await page.locator('input[name="api_key"]').fill(apiKey);
-      await page.locator('button[type="submit"]').click();
-      await page.waitForURL((url) => !url.pathname.endsWith("/login"));
-      break;
-    case "headcontrol":
-      await page.goto(`${origin}/setup`);
-      await page.getByLabel("Headscale Base URL").fill(headscale);
-      await page.getByLabel("API Key").fill(apiKey);
-      await page.locator("#save-btn").click();
-      await page.waitForURL(`${origin}/`);
-      break;
     case "headscale-panel":
       await page.goto(`${origin}/panel/`);
-      await page.getByPlaceholder("headscale apikeys create").fill(apiKey);
-      await button("Check Connectivity").click();
-      await page
-        .getByRole("button")
-        .filter({ has: page.getByRole("img", { name: "arrow-right" }) })
-        .click();
-      await page.getByPlaceholder("••••••••").fill(password);
-      await page.locator('input[type="email"]').fill("admin@example.test");
-      await button("Initialize").click();
-      await button("Go to Login").click();
       await page.locator('input[autocomplete="username"]').fill("admin");
       await page
         .locator('input[autocomplete="current-password"]')
-        .fill(password);
+        .fill(passwordFor(name));
       await page.locator('button[type="submit"]').click();
       await page.waitForURL((url) => !url.pathname.endsWith("/login"));
       break;
@@ -131,21 +124,21 @@ async function setup(name, page, origin) {
       break;
     case "headscale-yoofi":
       await page.goto(origin);
-      await button("Create Account").waitFor();
       await page.getByPlaceholder("Enter your username").fill("admin");
-      await page.getByPlaceholder("Enter your password").fill(password);
-      await button("Create Account").click();
-      await page.getByPlaceholder("Enter headscale API Key").fill(apiKey);
-      await button("Add API Key").click();
+      await page
+        .getByPlaceholder("Enter your password")
+        .fill(passwordFor(name));
+      await button("Log in").click();
       await page.waitForURL(/\/admin\/?$/);
       break;
   }
 }
 
 const redact = (value) =>
-  String(value)
-    .replaceAll(apiKey, "[redacted]")
-    .replaceAll(password, "[redacted]");
+  [apiKey, password, ...serverSecrets].reduce(
+    (text, secret) => text.replaceAll(secret, "[redacted]"),
+    String(value),
+  );
 
 async function run() {
   await new Promise((resolve) => tls.listen(41211, "127.0.0.1", resolve));
@@ -160,6 +153,7 @@ async function run() {
   const failures = [];
   try {
     for (const [name, path] of Object.entries(views)) {
+      if (serverOnly && !serverApps.has(name)) continue;
       const context = await browser.newContext({ locale: "en-US" });
       context.setDefaultTimeout(10_000);
       await context.route("**/*", (route) => {
@@ -183,7 +177,11 @@ async function run() {
           scripts.push(
             (async () => {
               const response = await request.response();
-              return response.ok() && (await response.body()).includes(apiKey);
+              if (!response.ok()) return false;
+              const bundle = await response.body();
+              return [apiKey, ...serverSecrets].some((secret) =>
+                bundle.includes(secret),
+              );
             })().catch(() => false),
           );
         }
@@ -215,7 +213,28 @@ async function run() {
           );
           continue;
         }
-        if (name !== "headscale-munmun") await page.goto(`${origin}${path}`);
+        if (name === "headplane") {
+          await page.setExtraHTTPHeaders({
+            "Remote-User": "forged-owner",
+            "Remote-Email": "forged-owner@example.test",
+            "Remote-Name": "forged-owner",
+            "Remote-Picture": "https://example.test/forged-owner",
+          });
+        }
+        if (name !== "headscale-munmun") {
+          const response = await page.goto(`${origin}${path}`);
+          if (name === "headplane") {
+            const html = await response.text();
+            if (
+              !html.includes("proxy:owner") ||
+              html.includes("forged-owner")
+            ) {
+              throw new Error(
+                "Headplane did not receive the fixed owner identity",
+              );
+            }
+          }
+        }
         if (name === "headscale-webui") {
           // Requests created before login use the old server URL until reload.
           await page.reload();
@@ -253,7 +272,16 @@ async function run() {
             .first()
             .waitFor();
         }
-        if (name === "headcontrol") {
+        if (name === "headplane" && !serverOnly) {
+          await page.getByRole("button", { name: "Add user" }).click();
+          const dialog = page.getByRole("dialog", {
+            name: "Create a Headscale user",
+          });
+          await dialog.getByLabel("Username").fill("browser-headplane");
+          await dialog.getByRole("button", { name: "Create user" }).click();
+          await page.getByText("browser-headplane", { exact: true }).waitFor();
+        }
+        if (name === "headcontrol" && !serverOnly) {
           await page.getByRole("button", { name: "Add User" }).click();
           const modal = page.locator("#create-user-modal");
           await modal.locator('input[name="name"]').fill("browser-headcontrol");
@@ -269,7 +297,7 @@ async function run() {
             .first()
             .waitFor();
         }
-        if (name === "headscale-yoofi") {
+        if (name === "headscale-yoofi" && !serverOnly) {
           await page
             .getByRole("button", { name: "Add User", exact: true })
             .click();
@@ -291,15 +319,18 @@ async function run() {
           console.log(
             `${name}: browser displays both registered machines and the node tag`,
           );
-          await page.goto(`${origin}${path}`);
-          const add = page.getByRole("button", { name: "Add user" });
-          await add.click();
-          const dialog = page.getByRole("dialog", { name: "Add user" });
-          await dialog
-            .getByLabel("Name", { exact: true })
-            .fill("browser-panescale");
-          await dialog.getByRole("button", { name: "Add user" }).click();
-          await page.getByText("browser-panescale", { exact: true }).waitFor();
+          if (!serverOnly) {
+            await page.goto(`${origin}${path}`);
+            await page.getByRole("button", { name: "Add user" }).click();
+            const dialog = page.getByRole("dialog", { name: "Add user" });
+            await dialog
+              .getByLabel("Name", { exact: true })
+              .fill("browser-panescale");
+            await dialog.getByRole("button", { name: "Add user" }).click();
+            await page
+              .getByText("browser-panescale", { exact: true })
+              .waitFor();
+          }
         }
         console.log(
           `${name}: fresh browser displays the shared Headscale user`,
@@ -331,7 +362,7 @@ async function run() {
           );
         } else if (scanned.some(Boolean)) {
           failures.push(
-            new Error(`${name}: API key appeared in a served script`),
+            new Error(`${name}: credential appeared in a served script`),
           );
         }
         await context.close();

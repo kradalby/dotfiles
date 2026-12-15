@@ -10,7 +10,9 @@ let
   backendPorts = builtins.map (console: console.port) (
     builtins.filter (console: console ? port) (builtins.attrValues (import ./consoles.nix))
   );
-  testRuntime = "/run/headscale-ui-test";
+  testRuntime = "/var/lib/headscale-ui-test";
+  credentials = "/var/lib/headscale-ui-credentials";
+  backends = "headplane headcontrol headscale-panel headscale-yoofi panescale";
   seed = pkgs.writeShellScript "headscale-ui-test-seed" ''
     set -eu
     umask 077
@@ -24,8 +26,18 @@ let
     headscale nodes tags set shared-tagged-node tag:ui-test --force >/dev/null
     headscale api keys create --expiry 1h --output json | jq -er .key > ${testRuntime}/api-key
     printf 'header = "Authorization: Bearer %s"\n' "$(cat ${testRuntime}/api-key)" > ${testRuntime}/test-auth.curl
-    printf 'HEADSCALE_API_KEY=%s\n' "$(cat ${testRuntime}/api-key)" > /var/lib/headscale-ui-credentials/panescale.env
-    systemctl restart panescale
+  '';
+  rotate = pkgs.writeShellScript "headscale-ui-test-rotate" ''
+    set -euo pipefail
+    umask 077
+    key=${credentials}/headscale-api-key
+    old=$(cut -d- -f3 "$key")
+    headscale api keys create --expiry 1h --output json | jq -erj .key > "$key.new"
+    mv "$key.new" "$key"
+    systemctl restart ${backends}
+    headscale api keys delete --force "$old" >/dev/null
+    printf 'header = "Authorization: Bearer %s"\n' "$(cat ${testRuntime}/headscale-api-key)" > ${testRuntime}/revoked-auth.curl
+    [[ $(curl -sS -o /dev/null -w '%{http_code}' -K ${testRuntime}/revoked-auth.curl http://127.0.0.1:8080/api/v1/user) == 401 ]]
   '';
   runBrowser = pkgs.writeShellScript "headscale-ui-browser" ''
     set -eu
@@ -37,7 +49,7 @@ let
     export PLAYWRIGHT_BROWSERS_PATH=${browsers}
     export FONTCONFIG_FILE=${unstable.makeFontsConf { fontDirectories = [ unstable.dejavu_fonts ]; }}
     export HEADCONTROL_HTMX=${inputs.headcontrol-htmx}
-    exec ${unstable.nodejs}/bin/node ${./test-browser.cjs} ${testRuntime}
+    exec ${unstable.nodejs}/bin/node ${./test-browser.cjs} ${testRuntime} "$@"
   '';
 in
 pkgs.testers.runNixOSTest {
@@ -74,7 +86,8 @@ pkgs.testers.runNixOSTest {
     start_all()
     machine.wait_for_unit("headscale.service")
     machine.wait_for_unit("headscale-ui-gateway.service")
-    machine.wait_for_unit("panescale.service")
+    for service in "${backends}".split():
+        machine.wait_for_unit(f"{service}.service")
     machine.succeed("${seed}")
     nodes = "curl -fsS -K ${testRuntime}/test-auth.curl http://127.0.0.1:8080/api/v1/node"
     tagged_id = machine.succeed(f"{nodes} | jq -er '.nodes[] | select(.name == \"shared-tagged-node\").id'").strip()
@@ -89,11 +102,31 @@ pkgs.testers.runNixOSTest {
     machine.succeed("bash ${./test-gateway.sh} http://127.0.0.1:8080 ${testRuntime}")
     machine.succeed("curl -fsSI http://127.0.0.1:63485/panescale | grep -qi 'content-type: image/gif'")
     print(machine.succeed("${runBrowser}", timeout=360))
-    machine.succeed("headscale users list --output json | jq -e 'map(.name) | contains([\"browser-headscale-admin\",\"browser-headcontrol\",\"browser-panescale\",\"browser-yoofi\"]) and (index(\"rejected-guru-write\") == null)'")
-    machine.succeed("! journalctl --no-pager -o cat | grep -qFf ${testRuntime}/api-key")
-    machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-ui-credentials/panescale.env")
+    machine.succeed("headscale users list --output json | jq -e 'map(.name) | contains([\"browser-headscale-admin\",\"browser-headplane\",\"browser-headcontrol\",\"browser-panescale\",\"browser-yoofi\"]) and (index(\"rejected-guru-write\") == null)'")
+    secret_files = ["headscale-api-key", "headscale-panel-password", "headscale-yoofi-password"]
+    def check_journal():
+        patterns = " ".join(f"-f ${credentials}/{name}" for name in secret_files)
+        machine.succeed(f"! journalctl --no-pager -o cat | grep -qF {patterns} -f ${testRuntime}/api-key")
+    check_journal()
+    machine.succeed("test $(stat -c '%U:%a' ${credentials}) = root:700")
+    for name in secret_files:
+        machine.succeed(f"test $(stat -c '%U:%a' ${credentials}/{name}) = root:600")
+        for user in ["nobody", "headscale-ui-gateway", *"${backends}".split()]:
+            machine.fail(f"runuser -u {user} -- test -r ${credentials}/{name}")
+        machine.succeed(f"cp -p ${credentials}/{name} ${testRuntime}/{name}")
+    machine.fail("cmp -s ${credentials}/headscale-panel-password ${credentials}/headscale-yoofi-password")
     machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-panel/encryption-key")
     machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-yoofi/encryption-key")
     machine.succeed("runuser -u nobody -- test ! -r /var/lib/headscale-yoofi/database.db")
+    machine.shutdown()
+    machine.start()
+    machine.wait_for_unit("headscale-ui-gateway.service")
+    for name in secret_files:
+        machine.succeed(f"cmp -s ${testRuntime}/{name} ${credentials}/{name}")
+    machine.succeed("${rotate}")
+    for name in secret_files[1:]:
+        machine.succeed(f"cmp -s ${testRuntime}/{name} ${credentials}/{name}")
+    print(machine.succeed("${runBrowser} server", timeout=180))
+    check_journal()
   '';
 }

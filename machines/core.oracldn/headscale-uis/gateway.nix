@@ -43,6 +43,12 @@ let
               proxy_set_header X-Forwarded-For "";
               proxy_set_header X-Real-IP "";
               proxy_set_header Forwarded "";
+              ${lib.optionalString (name == "headplane") ''
+                proxy_set_header Remote-User owner;
+                proxy_set_header Remote-Email "";
+                proxy_set_header Remote-Name Owner;
+                proxy_set_header Remote-Picture "";
+              ''}
               proxy_set_header Upgrade $http_upgrade;
               proxy_set_header Connection $ui_connection;
               proxy_pass ${backend console};

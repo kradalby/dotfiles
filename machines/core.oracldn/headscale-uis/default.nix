@@ -14,10 +14,14 @@ let
   upstream = "http://${headscale.settings.listen_addr}";
   runtime = "/run/headscale-uis";
   credentials = "/var/lib/headscale-ui-credentials";
+  key = "${credentials}/headscale-api-key";
+  keyUnit = "headscale-ui-key.service";
+  loadKey = "headscale-api-key:${key}";
   inherit (import ./health.nix) healthPort;
   gatewayUser = "headscale-ui-gateway";
   definitions = import ./consoles.nix;
   backends = lib.filterAttrs (_: definition: definition ? port) definitions;
+  backendUnits = lib.mapAttrsToList (name: _: "${name}.service") backends;
   backendPorts = lib.concatMapStringsSep ", " (backend: toString backend.port) (
     builtins.attrValues backends
   );
@@ -62,13 +66,37 @@ let
         cookie_secret_path = "/var/lib/headplane/cookie-secret";
         cookie_secure = true;
         data_path = "/var/lib/headplane";
+        proxy_auth = {
+          enabled = true;
+          user_header = "Remote-User";
+          email_header = "Remote-Email";
+          name_header = "Remote-Name";
+          picture_header = "Remote-Picture";
+          allowed_cidrs = [ "127.0.0.1/32" ];
+        };
       };
       headscale = {
         url = upstream;
         public_url = headscale.settings.server_url;
+        api_key_path = "\${CREDENTIALS_DIRECTORY}/headscale-api-key";
       };
     }
   );
+  provision = pkgs.writeShellApplication {
+    name = "provision-headscale-console";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.jq
+      pkgs.openssl
+      pkgs.util-linux
+    ];
+    text = builtins.readFile ./provision.sh;
+  };
+  provisionConnection = name: {
+    ExecStartPost = "!${lib.getExe provision} ${name} ${gatewayUser} ${consoles.${name}.host} ${addr name} ${upstream} ${credentials}";
+    ReadWritePaths = [ credentials ];
+  };
   withJWTSecret =
     name:
     pkgs.writeShellScript "${name}-start" ''
@@ -104,11 +132,13 @@ let
   backendUnit = name: {
     description = "${name} Headscale test console";
     wantedBy = [ "multi-user.target" ];
-    requires = [ "headscale-ui-backends.service" ];
-    wants = [ "headscale.service" ];
+    requires = [
+      "headscale-ui-backends.service"
+      keyUnit
+    ];
     after = [
       "headscale-ui-backends.service"
-      "headscale.service"
+      keyUnit
     ];
     environment = {
       GOMAXPROCS = "2";
@@ -136,8 +166,6 @@ in
     isSystemUser = true;
     group = name;
   });
-  systemd.tmpfiles.rules = [ "d ${credentials} 0700 root root -" ];
-
   systemd.services = lib.mapAttrs (name: _: backendUnit name) backends // {
     # Tailnet grants must also cover apps that trust every connection to their backend.
     headscale-ui-backends = {
@@ -150,8 +178,35 @@ in
         ExecStop = "${lib.getExe pkgs.nftables} delete table inet headscale_ui_backends";
       };
     };
+    headscale-ui-key = {
+      description = "Headscale console API key";
+      wants = [ "headscale.service" ];
+      after = [ "headscale.service" ];
+      path = [
+        pkgs.coreutils
+        pkgs.jq
+      ];
+      serviceConfig = sandbox // {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        StateDirectory = "headscale-ui-credentials";
+        StateDirectoryMode = "0700";
+        UMask = "0077";
+      };
+      script = ''
+        if [ ! -s "${key}" ]; then
+          tmp=$(mktemp "$STATE_DIRECTORY/.headscale-api-key.XXXXXX")
+          trap 'rm -f "$tmp"' EXIT
+          set -o pipefail
+          ${lib.getExe headscale.package} --config ${headscale.configFile} api keys create --expiry 365d --output json |
+            jq -erj '.key | select(type == "string" and length > 0)' > "$tmp"
+          mv "$tmp" "${key}"
+        fi
+      '';
+    };
     headplane = lib.recursiveUpdate (backendUnit "headplane") {
       environment.HEADPLANE_CONFIG_PATH = headplaneConfig;
+      serviceConfig.LoadCredential = loadKey;
       preStart = ''
         secret="$STATE_DIRECTORY/cookie-secret"
         if [ ! -s "$secret" ]; then
@@ -161,7 +216,7 @@ in
       '';
     };
     headcontrol = lib.recursiveUpdate (backendUnit "headcontrol") {
-      serviceConfig = {
+      serviceConfig = provisionConnection "headcontrol" // {
         WorkingDirectory = "${packages.headcontrol}/share/headcontrol";
         ExecStart = "${lib.getExe packages.headcontrol} -port ${toString backends.headcontrol.port} -db /var/lib/headcontrol/settings.db";
       };
@@ -172,7 +227,7 @@ in
         SYSTEM_BASE_URL = "https://${consoles.headscale-panel.host}";
         FRONTEND_DIR = "${packages.headscale-panel-frontend}/share";
       };
-      serviceConfig = {
+      serviceConfig = provisionConnection "headscale-panel" // {
         WorkingDirectory = "/var/lib/headscale-panel";
         ExecStart = withJWTSecret "headscale-panel";
       };
@@ -186,7 +241,9 @@ in
         RE_GENERATE_R = "/var/lib/headscale-yoofi/encryption-key";
         PRODUCTION_BUILD = "true";
       };
-      serviceConfig.ExecStart = withJWTSecret "headscale-yoofi";
+      serviceConfig = provisionConnection "headscale-yoofi" // {
+        ExecStart = withJWTSecret "headscale-yoofi";
+      };
     };
     panescale = lib.recursiveUpdate (backendUnit "panescale") {
       environment = {
@@ -197,7 +254,13 @@ in
         TAILSCALE_LOCALAPI_SOCKET = "/run/panescale/disabled-tailscaled.sock";
       };
       serviceConfig = {
-        EnvironmentFile = "-${credentials}/panescale.env";
+        LoadCredential = loadKey;
+        ExecStart = pkgs.writeShellScript "panescale-start" ''
+          set -eu
+          HEADSCALE_API_KEY=$(cat "$CREDENTIALS_DIRECTORY/headscale-api-key")
+          export HEADSCALE_API_KEY
+          exec ${lib.getExe packages.panescale}
+        '';
         InaccessiblePaths = [ "-/run/tailscale" ];
       };
     };
@@ -205,7 +268,8 @@ in
       description = "Headscale test console ingress";
       wantedBy = [ "multi-user.target" ];
       requires = [ "headscale-ui-backends.service" ];
-      after = [ "headscale-ui-backends.service" ];
+      after = [ "headscale-ui-backends.service" ] ++ backendUnits;
+      wants = backendUnits;
       serviceConfig = sandbox // {
         User = gatewayUser;
         Group = gatewayUser;

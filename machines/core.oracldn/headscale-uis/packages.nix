@@ -29,55 +29,6 @@ let
       }
       // extra
     );
-  pnpm = pkgs.pnpm_10;
-  pnpmStatic =
-    {
-      name,
-      dist,
-      entry ? "/",
-      workDir ? ".",
-      nodejs ? pkgs.nodejs_24,
-      packageManager ? pnpm,
-      extra ? { },
-    }:
-    pkgs.stdenvNoCC.mkDerivation (
-      finalAttrs:
-      {
-        pname = "${name}-web";
-        version = version name;
-        src = source name;
-        nativeBuildInputs = [
-          nodejs
-          packageManager
-          pkgs.pnpmConfigHook
-        ];
-        pnpmRoot = workDir;
-        env.CI = "true";
-        pnpmDeps = pkgs.fetchPnpmDeps {
-          inherit (finalAttrs)
-            pname
-            version
-            src
-            ;
-          pnpm = packageManager;
-          postUnpack = ''sourceRoot="$sourceRoot/${workDir}"'';
-          fetcherVersion = 5;
-          hash = hash name;
-        };
-        buildPhase = ''
-          runHook preBuild
-          (cd ${workDir} && pnpm run build)
-          runHook postBuild
-        '';
-        installPhase = ''
-          runHook preInstall
-          mkdir -p "$out/share${entry}"
-          cp -r ${workDir}/${dist}/. "$out/share${entry}"
-          runHook postInstall
-        '';
-      }
-      // extra
-    );
   headplaneSource = source "headplane";
   bunCache =
     name: src: installArgs:
@@ -175,13 +126,42 @@ in
     env.CGO_ENABLED = 1;
     meta.mainProgram = "headscale-panel";
   };
-  headscale-panel-frontend = pnpmStatic {
-    name = "headscale-panel";
-    dist = "dist";
-    workDir = "frontend";
-    nodejs = pkgs.nodejs_26;
-    packageManager = pnpm.override { nodejs-slim = pkgs.nodejs-slim_26; };
-  };
+  headscale-panel-frontend = pkgs.stdenvNoCC.mkDerivation (
+    finalAttrs:
+    let
+      pnpm = pkgs.pnpm_10.override { nodejs-slim = pkgs.nodejs-slim_26; };
+    in
+    {
+      pname = "headscale-panel-web";
+      version = version "headscale-panel";
+      src = source "headscale-panel";
+      nativeBuildInputs = [
+        pkgs.nodejs_26
+        pnpm
+        pkgs.pnpmConfigHook
+      ];
+      pnpmRoot = "frontend";
+      env.CI = "true";
+      pnpmDeps = pkgs.fetchPnpmDeps {
+        inherit (finalAttrs) pname version src;
+        inherit pnpm;
+        postUnpack = ''sourceRoot="$sourceRoot/frontend"'';
+        fetcherVersion = 5;
+        hash = hash "headscale-panel";
+      };
+      buildPhase = ''
+        runHook preBuild
+        (cd frontend && pnpm run build)
+        runHook postBuild
+      '';
+      installPhase = ''
+        runHook preInstall
+        mkdir -p "$out/share/"
+        cp -r frontend/dist/. "$out/share/"
+        runHook postInstall
+      '';
+    }
+  );
   headscale-web = pkgs.runCommand "headscale-web-${locked.headscale-web.version}" { } ''
     mkdir -p "$out/share"
     tar -xf ${inputs.headscale-web} -C "$out/share"
