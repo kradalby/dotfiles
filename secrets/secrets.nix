@@ -168,6 +168,8 @@ with builtins;
   # broad because
   # any host may need to rebuild-join, and a spent one-time key is inert.
   "tailscale-preauthkey.age".publicKeys = global;
+  # headscale.kradalby.no join key, one single-use key per dev host.
+  "headscale-kradalby-dev-ldn-preauthkey.age".publicKeys = u ++ [ hosts.dev-ldn ];
   # sfiber tailnet join key, scoped to its consumers (gigabuilder tailscaled,
   # dev.ldn plural instance, core.tjoda s3 proxy; garnix has its own CI key).
   "headscale-sfiber-client-preauthkey.age".publicKeys = u ++ [
