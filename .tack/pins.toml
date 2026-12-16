@@ -197,7 +197,7 @@ url = "kra:tsnixcache/main"
 ## apps
 
 [inputs.apps.tailscale]
-url = "ts:tailscale/kradalby/nixos-module"
+url = "ts:tailscale/kradalby/nix-5-darwin"
 
 # Patches patchelf for its Linux binaries against its own nixpkgs.
 [inputs.apps.hermes-agent]
