@@ -365,3 +365,55 @@ tag = "v{version}"
 [inputs.images.stirling-pdf]
 url = "gh:Stirling-Tools/Stirling-PDF"
 tag = "v{version}"
+
+[groups.headscale-uis]
+type = "fetch"
+
+[inputs.headscale-uis.headscale-ui]
+url = "https://github.com/gurucomputing/headscale-ui/releases/download/{tag}/headscale-ui.zip"
+type = "fixed"
+unpack = "file"
+tag = "{version}"
+frozen = true
+
+[inputs.headscale-uis.headplane]
+url = "gh:tale/headplane/main"
+frozen = "4d97ffd5bebfee56ee4427d5acebdb165aa68dd1"
+
+[inputs.headscale-uis.headscale-admin]
+url = "https://github.com/GoodiesHQ/headscale-admin/releases/download/{tag}/admin.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+frozen = true
+
+[inputs.headscale-uis.headscale-piying]
+url = "gh:wszgrcy/headscale-piying/master"
+frozen = "2050ae94addd572c62484310af25186679a8c426"
+
+[inputs.headscale-uis.headscale-panel]
+url = "gh:headscale-panel/panel/feat-0.30"
+frozen = "80c628c48e1d1e74e8a86fece1173a764230d7a5"
+
+[inputs.headscale-uis.headscale-munmun]
+url = "gh:MunMunMiao/headscale-ui/main"
+frozen = "9448425f77b33d97996220a4ea4ffea5aee34c68"
+
+[inputs.headscale-uis.headscale-web]
+url = "https://github.com/Mystery00/headscale-web/releases/download/{tag}/headscale-web-static.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+frozen = true
+
+[inputs.headscale-uis.headscale-webui]
+url = "gh:jamebal/headscale-webui/main"
+frozen = "9379b962b8638517495f6117bf2bb9ea04f285e9"
+
+[inputs.headscale-uis.panescale]
+url = "gh:pleahmacaka/tailnet/main"
+frozen = "9e0e8b4f1a100dd7708c82bfb71341cc05f517e2"
+
+[inputs.headscale-uis.headscale-yoofi]
+url = "gh:ernestoyoofi/headscale-ui/main"
+frozen = "c21886fbd6529a03a0e5cf88e661a41a984427d3"

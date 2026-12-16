@@ -1,0 +1,37 @@
+--- a/packages/headscale/src/map.ts
++++ b/packages/headscale/src/map.ts
+@@ -12,9 +12,9 @@
+     name: node.givenName || node.name,
+     // Headscale does not report a fully qualified name; it lives in its config
+     fqdn: "",
+-    owner: { id: node.user.id, name: node.user.name },
++    owner: { id: node.user?.id ?? "", name: node.user?.name ?? "" },
+     addresses: node.ipAddresses,
+-    tags: node.forcedTags.length ? node.forcedTags : node.validTags,
++    tags: node.tags ?? (node.forcedTags?.length ? node.forcedTags : node.validTags ?? []),
+     online: node.online,
+     lastSeen: orNull(node.lastSeen),
+     expires: orNull(node.expiry),
+--- a/packages/headscale/src/types.ts
++++ b/packages/headscale/src/types.ts
+@@ -45,15 +45,16 @@
+   ipAddresses: string[]
+   name: string
+   givenName: string
+-  user: HeadscaleUser
++  user: HeadscaleUser | null
+   lastSeen: string
+   expiry: string
+   preAuthKey?: HeadscalePreAuthKey
+   createdAt: string
+   registerMethod: RegisterMethod
+-  forcedTags: string[]
+-  validTags: string[]
+-  invalidTags: string[]
++  tags?: string[]
++  forcedTags?: string[]
++  validTags?: string[]
++  invalidTags?: string[]
+   online: boolean
+   approvedRoutes: string[]
+   availableRoutes: string[]
