@@ -2,13 +2,17 @@
 let
   inherit (pkgs) lib;
   hosts = lib.filterAttrs (name: _: !(lib.hasInfix "." name)) self.nixosConfigurations;
+  # Untrusted hosts: no Rex of either kind.
+  noRex = [ "hermes" ];
   valid =
-    host:
+    name: host:
     let
       cfg = host.config.services.rex;
       login = cfg.loginServer;
     in
-    if login.enable then
+    if lib.elem name noRex then
+      !cfg.enable && !login.enable && !(host.config.home-manager.users ? kradalby)
+    else if login.enable then
       !cfg.enable
       && !login.allowAnonymous
       && login.pam
@@ -24,10 +28,10 @@ let
   personal = self.nixosConfigurations.proton-ldn.extendModules {
     modules = [ ../profiles/rex-personal.nix ];
   };
-  failed = lib.attrNames (lib.filterAttrs (_: host: !(valid host)) hosts);
+  failed = lib.attrNames (lib.filterAttrs (name: host: !(valid name host)) hosts);
 in
 assert !personal.config.services.rex.loginServer.enable;
-assert valid personal;
+assert valid "proton-ldn" personal;
 assert !personal.config.home-manager.users.kradalby.services.rex.tailscale.enable;
 assert lib.assertMsg (
   failed == [ ]
