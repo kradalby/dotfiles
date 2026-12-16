@@ -9,6 +9,6 @@ Terraform, outside this repo. Its recovery keys are in setec under
 
 This repo holds only what runs NixOS or watches the host:
 
-- [`gw.giga`](../gw.giga): the gateway VM, routing IPv4 (NAT44, DHCPv4) for the
+- [`gw.giga`](../gw.giga): the gateway VM, routing IPv4 (NAT44) for the
   `internal` and `agent` segments. The host routes IPv6 itself.
 - `machines/core.oracldn/monitoring.nix`: scrape targets and alerts.

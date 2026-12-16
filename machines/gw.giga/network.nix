@@ -1,4 +1,4 @@
-# IPv4 edge for the giga segments: WAN, NAT44, DHCPv4 and segment isolation,
+# IPv4 edge for the giga segments: WAN, NAT44 and segment isolation,
 # all derived from network.json. That file is rendered from the same Terraform
 # data that creates the bridges and pins the NIC MACs; edit it there, not here.
 #
@@ -63,30 +63,14 @@ in
     lib.nameValuePair "20-${lanOf name}" {
       matchConfig.Name = lanOf name;
       address = [ s.address4 ];
+      # No DHCP server: the host hands every guest its fixed lease, with this
+      # address as the router.
       networkConfig = {
-        DHCPServer = true;
         IPv6AcceptRA = v6;
         LinkLocalAddressing = if v6 then "ipv6" else "no";
       };
       # The host's RDNSS would hand resolved plain-53 servers under forced DoT.
       ipv6AcceptRAConfig = lib.mkIf v6 { UseDNS = false; };
-      dhcpServerConfig = {
-        PoolOffset = s.dhcp4_pool.offset;
-        PoolSize = s.dhcp4_pool.size;
-        EmitRouter = true;
-        # Public resolvers for v4-only guests; the gateway serves no DNS
-        # itself, and v6 guests also get resolvers from the host's RAs.
-        EmitDNS = true;
-        DNS = [
-          "9.9.9.9"
-          "1.1.1.1"
-        ];
-        EmitNTP = false;
-      };
-      dhcpServerStaticLeases = map (r: {
-        MACAddress = r.mac;
-        Address = r.address4;
-      }) s.reservations;
       linkConfig.RequiredForOnline = "no";
     }
   ) segments;
@@ -117,10 +101,7 @@ in
         config.services.tailscale.port
         config.services.tailscale.relayServerPort
       ];
-    }
-    // lib.genAttrs lans (_: {
-      allowedUDPPorts = [ 67 ];
-    });
+    };
 
     filterForward = true;
     # mkBefore: networking.nat accepts segment -> WAN for both families, and

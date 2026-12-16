@@ -3,21 +3,11 @@
   "segments": {
     "agent": {
       "address4": "10.60.20.1/24",
-      "dhcp4_pool": {
-        "offset": 100,
-        "size": 100
-      },
-      "mac": "10:66:6a:69:20:01",
-      "reservations": []
+      "mac": "10:66:6a:69:20:01"
     },
     "internal": {
       "address4": "10.60.10.1/24",
-      "dhcp4_pool": {
-        "offset": 100,
-        "size": 100
-      },
-      "mac": "10:66:6a:69:10:01",
-      "reservations": []
+      "mac": "10:66:6a:69:10:01"
     }
   },
   "wan": {
