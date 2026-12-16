@@ -47,10 +47,6 @@ in
 
   boot.tmp.tmpfsSize = "7G";
 
-  # Build aarch64-linux here (qemu emulation) so `rnb dev.ldn` can serve arm
-  # builds; binfmt auto-advertises it via extra-platforms. Slow but handy.
-  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
-
   boot.kernel.sysctl = {
     # if you use ipv4, this is all you need
     "net.ipv4.conf.all.forwarding" = true;
@@ -86,7 +82,6 @@ in
     # tag:server comes from the incus-vm-ldn.nix baseline.
     tags = [
       "tag:backup-client"
-      "tag:deployer"
       "tag:dev"
       "tag:gateway"
     ];
@@ -107,14 +102,6 @@ in
       "--accept-routes=true"
     ];
   };
-
-  # Eternal Terminal — testing alongside mosh. Unlike mosh it forwards the raw
-  # byte stream (TCP), so native scrollback + mouse survive the link, which boo
-  # sessions need. Exposed on the tailnet only.
-  services.eternal-terminal.enable = true;
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [
-    config.services.eternal-terminal.port
-  ];
 
   zramSwap = {
     enable = true;
@@ -271,15 +258,7 @@ in
   # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
   system.stateVersion = "24.05"; # Did you read the comment?
 
-  # nixos-raspberrypi prebuilt kernel/firmware. Scoped here, not fleet-wide:
-  # trusting the key lets that cache substitute any path, so only hosts that
-  # actually build rpi closures carry it.
   nix.settings = {
-    substituters = [ "https://nixos-raspberrypi.cachix.org" ];
-    trusted-public-keys = [
-      "nixos-raspberrypi.cachix.org-1:4iMO9LXa8BqhU+Rpg6LQKiGa2lsNh/j2oiYLNOQ5sPI="
-    ];
-
     # Above the fleet default: many concurrent agent builds can consume the
     # gap between the two thresholds faster than the daemon collects, and a
     # collection that fires mid-build fails it ("failed to obtain

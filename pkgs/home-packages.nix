@@ -93,7 +93,6 @@ in
         ++ (with pkgs; [
           neovim
           fzf
-          eternal-terminal
           setec
           nix-tree
           nh
