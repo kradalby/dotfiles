@@ -421,7 +421,7 @@
           formatting = treefmtEval.config.build.check self;
           opencode-aperture-models = import ./checks/opencode-aperture-models.nix { inherit pkgs; };
           rex-access = import ./checks/rex.nix { inherit pkgs self; };
-          prometheus-rules = import ./checks/prometheus-rules { inherit pkgs self; };
+          prometheus-rules = import ./checks/prometheus-rules { inherit pkgs self inputs; };
           monitoring-pipeline = import ./checks/monitoring-pipeline.nix { inherit pkgs self; };
           umami = import ./checks/umami.nix { inherit pkgs self; };
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
