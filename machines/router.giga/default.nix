@@ -34,6 +34,7 @@ in
       "--accept-routes=false"
       "--advertise-exit-node=false"
       "--advertise-connector=false"
+      "--webclient=true"
       "--hostname=router-giga"
     ];
     # Peer Relay; network.nix opens it on the WAN only.
