@@ -1,0 +1,58 @@
+# Dev machine profile: a box where kradalby and a herd of coding agents work.
+# Site-free on purpose; the host file brings the platform module, the network,
+# its routes, /tmp size, and buildOnTarget in flake.nix (agents build locally).
+{ pkgs, ... }:
+let
+  sshKeys = import ../../metadata/ssh.nix;
+in
+{
+  imports = [
+    ../../common/base.nix
+    ../server.nix
+
+    # Interactive userland (editor, shell tools) comes via home-manager
+    # (pkgs/home-packages.nix); tmux + its config come via common/base.nix.
+    ../../common/containers.nix
+
+    ../../common/tailscale.nix
+    ../../common/tsnixcache-client.nix
+
+    ./ac-web.nix
+    ./codex-remote-control.nix
+    ./resources.nix
+    ./restic.nix
+    ./syncthing.nix
+    ./tailnets.nix
+  ];
+
+  # Also add work SSH keys
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.kradalby.linger = true;
+
+  security.sudo.extraRules = [
+    {
+      users = [ "kradalby" ];
+      commands = [
+        {
+          command = "ALL";
+          options = [ "NOPASSWD" ]; # "SETENV"
+        }
+      ];
+    }
+  ];
+
+  environment.systemPackages = [
+    # docker CLI to talk to podman.
+    (pkgs.docker_29.override { clientOnly = true; })
+    pkgs.lima-full
+    pkgs.nodejs_26
+    pkgs.incus
+  ];
+
+  home-manager.users.kradalby = {
+    imports = [ ../../home/ac.nix ];
+    my.packages.ai.codex = true;
+    my.agents.extraInstructions = builtins.readFile ./agents.md;
+  };
+}
