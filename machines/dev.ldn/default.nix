@@ -47,6 +47,9 @@
     ];
   };
 
+  # Keeps Remote Control and the claude.ai connectors.
+  my.dev.claudeLogin = true;
+
   # Offsite repo name on Jotta — house convention, nothing host-identifying
   # on the provider side.
   services.restic.jobs.jotta.targetHost = "24265df668ee1063b968320aa77677cf";
@@ -59,15 +62,6 @@
   };
 
   home-manager.users.kradalby = {
-    imports = [ ../../home/atuin.nix ];
-    my.atuin.enable = true; # personal account (shared with krair)
-
-    programs.git.settings = {
-      commit.gpgsign = true;
-      gpg.format = "ssh";
-      "gpg \"ssh\"".allowedSignersFile = "~/.ssh/allowed_signers";
-    };
-
     my.mcp.hub = true;
     my.cooklang.recipes = "/home/kradalby/cooklang";
     # This is the box the fleet is deployed from, so it is the one that wants

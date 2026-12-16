@@ -1,0 +1,77 @@
+# No SSH key for GitHub on the herd: kradalby and juanfont repos go over HTTPS
+# with a token from setec. Other owners keep SSH and need a key on the host.
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
+let
+  token = config.services.setec-secrets.github-token.path;
+
+  # Reads the file on every call, so git works in units with no login
+  # environment and a rotated token needs no restart. Silent when the file is
+  # missing, so the next helper (gh) answers.
+  gitCredential = pkgs.writeShellScript "git-credential-setec" ''
+    [ "$1" = get ] && [ -r ${token} ] || exit 0
+    echo username=x-access-token
+    echo "password=$(cat ${token})"
+  '';
+
+  githubHttps =
+    owner:
+    lib.nameValuePair "https://github.com/${owner}/" rec {
+      insteadOf = [
+        "git@github.com:${owner}/"
+        "ssh://git@github.com/${owner}/"
+        # git does not rewrite twice, so home/git.nix's gh: alias needs its own entry.
+        "gh:${owner}/"
+      ];
+      pushInsteadOf = insteadOf;
+    };
+in
+{
+  # Classic token, scopes `repo` and `workflow`: a fine-grained one cannot
+  # reach juanfont, and pushes that touch workflow files need the second.
+  services.setec-secrets.github-token = {
+    secret = "github/kradalby/dev-token";
+    owner = "kradalby";
+  };
+
+  home-manager.users.kradalby = {
+    programs.git.settings = {
+      url = lib.listToAttrs (
+        map githubHttps [
+          "kradalby"
+          "juanfont"
+        ]
+      );
+      # Owner paths only: any other GitHub URL keeps the host's own gh login.
+      # Git reads these after the plain github.com entry, so the reset holds.
+      credential =
+        lib.genAttrs
+          [
+            "https://github.com/kradalby"
+            "https://github.com/juanfont"
+          ]
+          (_: {
+            helper = [
+              "" # drop inherited helpers
+              "${gitCredential}"
+              "${lib.getExe pkgs.gh} auth git-credential"
+            ];
+          });
+
+      commit.gpgsign = true;
+      gpg.format = "ssh";
+      "gpg \"ssh\"".allowedSignersFile = "~/.ssh/allowed_signers";
+    };
+
+    # A host with its own `gh auth login` keeps it.
+    home.sessionVariablesExtra = ''
+      if [ ! -e "$HOME/.config/gh/hosts.yml" ] && [ -r ${token} ]; then
+        export GH_TOKEN="$(cat ${token})"
+      fi
+    '';
+  };
+}
