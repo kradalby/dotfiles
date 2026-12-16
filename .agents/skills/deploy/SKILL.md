@@ -80,8 +80,9 @@ deletions made months ago.
 `dry-activate` builds, copies the closure and prints which units the switch would
 stop, restart and reload; it activates nothing. That list picks the method
 per host (see Execute). Any `building '…'` line for a real package is a cache
-miss — stop it and find out why rather than let dev.ldn build it, under
-emulation for arm. `narinfo-cache-negative-ttl 0` matters: without it dev.ldn
+miss — stop it and find out why rather than let dev.ldn build it. dev.ldn
+cannot build arm at all; `--build-host root@dev-oracfurt` is the native arm
+builder when the cache cannot help. `narinfo-cache-negative-ttl 0` matters: without it dev.ldn
 reuses a "not in cache" answer cached before CI finished pushing, for up to
 an hour, and builds what tsnixcache already has.
 

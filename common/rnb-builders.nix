@@ -14,15 +14,12 @@
 #
 # speedFactor convention: 4 = LAN, 2 = tailscale.
 [
-  # dev.ldn via LAN (x86_64-linux; aarch64-linux via binfmt on dev.ldn)
+  # dev.ldn via LAN
   {
     name = "dev.ldn";
     host = "dev.ldn";
     hostName = "dev.ldn.fap.no";
-    systems = [
-      "x86_64-linux"
-      "aarch64-linux"
-    ];
+    systems = [ "x86_64-linux" ];
     sshUser = "root";
     sshKey = "/Users/kradalby/.ssh/id_ed25519";
     maxJobs = 4;
@@ -41,10 +38,7 @@
     name = "dev-ldn";
     host = "dev.ldn";
     hostName = "dev-ldn.dalby.ts.net";
-    systems = [
-      "x86_64-linux"
-      "aarch64-linux"
-    ];
+    systems = [ "x86_64-linux" ];
     sshUser = "root";
     sshKey = "/Users/kradalby/.ssh/id_ed25519";
     maxJobs = 4;
