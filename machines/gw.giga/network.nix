@@ -71,6 +71,9 @@ in
       };
       # The host's RDNSS would hand resolved plain-53 servers under forced DoT.
       ipv6AcceptRAConfig = lib.mkIf v6 { UseDNS = false; };
+      # The host matches its fixed v6 lease on the MAC, which only a
+      # link-layer DUID carries.
+      dhcpV6Config = lib.mkIf v6 { DUIDType = "link-layer"; };
       linkConfig.RequiredForOnline = "no";
     }
   ) segments;
