@@ -75,7 +75,8 @@
     "tsnixcache": "github:kradalby/tsnixcache/main",
     "unifi-mcp": "github:yo61/unifi-mcp",
     "vim-plist": "github:darfink/vim-plist",
-    "z2m-homekit": "github:kradalby/z2m-homekit"
+    "z2m-homekit": "github:kradalby/z2m-homekit",
+    "hermes-official-plugins": "github:NousResearch/hermes-official-plugins"
   },
   "asparges": {
     "type": "github",
@@ -913,6 +914,19 @@
     "rev": "3c79db845f793eeb74d8283f74d203bc690c3a3d",
     "narHash": "sha256-JNZ+Q3JMCNQYmVKNcvdMZD1XE5G4bhoc+Hcn5cyyfWc=",
     "lastModified": 1796723523,
+    "public": true
+  },
+  "hermes-official-plugins": {
+    "type": "github",
+    "owner": "NousResearch",
+    "repo": "hermes-official-plugins",
+    "rev": "a0487f5302d1cab60bb62a9c9dcd6e14dda4e455",
+    "narHash": "sha256-eiW+wX4muQ3qyvNWhsd7+f+pc2uk1YrtR4hAPLOR15I=",
+    "lastModified": 1796700332,
+    "archive": {
+      "hash": "sha256-TgGdyY+aXCpVoLSA+eUcLwJ7OzCoRdwmhHhsvtqoKvc=",
+      "outHash": "sha256-hefDRygfM85B2/1aHR/VP47PlBsUy8gNhmC9n7tNUHg="
+    },
     "public": true
   }
 }
