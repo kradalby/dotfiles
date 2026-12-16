@@ -14,10 +14,14 @@ python3Packages.buildPythonApplication {
 
   # Upstream caps at the majors it was written against; its tests below
   # prove the newer ones nixpkgs ships.
-  pythonRelaxDeps = [ "pillow" ];
+  pythonRelaxDeps = [
+    "av"
+    "pillow"
+  ];
 
   dependencies = with python3Packages; [
-    mcp
+    # Written against FastMCP, which mcp 2 renamed.
+    mcp_1
     aiohttp
     anyio
     pydantic
