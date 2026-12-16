@@ -17,6 +17,18 @@ let
     ) allHosts
   );
 
+  # Hosts on profiles/dev, which is the only importer of the Codex service.
+  devHostList = lib.filter (
+    host: inputs.self.nixosConfigurations.${host}.config.systemd.services ? codex-remote-control
+  ) allHosts;
+  devHosts = lib.concatStringsSep "|" devHostList;
+
+  setecHosts = lib.concatStringsSep "|" (
+    lib.filter (
+      host: inputs.self.nixosConfigurations.${host}.config.services.setec-secrets != { }
+    ) allHosts
+  );
+
   sdCardWriteRules = lib.concatMap (
     host:
     let
@@ -248,7 +260,6 @@ let
     "syncthing-bassan" = "storage-bassan";
     "syncthing-dev-oracfurt" = "dev-oracfurt";
     "syncthing-cooklang" = "dev-oracfurt";
-    "syncthing-dev-ldn" = "dev-ldn";
     "go.dalby.ts.net" = "core-oracldn";
     "setec.dalby.ts.net" = "ts1p-ldn";
     # tsnet apps + loopback services scraped by name, backed by a real host
@@ -263,7 +274,9 @@ let
     "nefit-homekit" = "home-ldn";
     "tasmota-homekit" = "home-ldn";
     "z2m-homekit" = "home-ldn";
-  };
+  }
+  # profiles/dev gives each dev host its own syncthing VIP.
+  // lib.listToAttrs (map (host: lib.nameValuePair "syncthing-${host}" host) devHostList);
   vipTargetRelabels = lib.mapAttrsToList (vip: host: {
     source_labels = [ "host" ];
     regex = builtins.replaceStrings [ "." ] [ ''\.'' ] vip;
@@ -677,14 +690,16 @@ in
       # Syncthing native metrics via the GUI tailscale services
       # (insecureAdminAccess, no creds). :81 on dev-oracfurt is the cooklang
       # instance. This scrape is itself the liveness check.
-      (scrapeJob "syncthing" [
-        "syncthing-dev-oracfurt:80"
-        "syncthing-cooklang:80"
-        "syncthing-ldn:80"
-        "syncthing-tjoda:80"
-        "syncthing-dev-ldn:80"
-        "syncthing-bassan:80"
-      ])
+      (scrapeJob "syncthing" (
+        [
+          "syncthing-dev-oracfurt:80"
+          "syncthing-cooklang:80"
+          "syncthing-ldn:80"
+          "syncthing-tjoda:80"
+          "syncthing-bassan:80"
+        ]
+        ++ map (host: "syncthing-${host}:80") devHostList
+      ))
 
       # Garage metrics (litestream's replica target, tjoda only), on the
       # admin API via the s3-tjoda VIP; /metrics is public (no metrics_token).
@@ -770,54 +785,59 @@ in
       # TODO(kradalby): revert grafana/cook/pdf/owntone to https
       # once resolved. idp + setec stay https — they are tsnet apps that
       # terminate TLS themselves, not services.tailscale.services passthrough.
-      (probeJobT "tailnet-probes" "http_tailnet" [
-        {
-          target = "core-oracldn";
-          labels.__param_module = "http_greader";
-          targets = [ "http://freshrss.containers:63468/api/greader.php/check/compatibility" ];
-        }
-        {
-          target = "core-oracldn";
-          targets = [
-            "http://grafana.dalby.ts.net"
-            "http://grafana-mcp.dalby.ts.net/healthz"
-            # Through the hub's filtering proxy; 503 while the database is unreachable.
-            "http://127.0.0.1:${toString config.services.mcphub.proxyPort}/readyz"
-            "http://localhost:63470/health"
-            "http://pdf.dalby.ts.net"
-            "http://go.dalby.ts.net"
-            "http://localhost:63463/healthz"
-            # 503 until the first upstream poll succeeds
-            "http://${config.services.github-star-feed.listenAddr}/feed"
-          ];
-        }
-        {
-          target = "dev-oracfurt";
-          targets = [
-            "https://idp.dalby.ts.net/.well-known/openid-configuration"
-            "http://cook.dalby.ts.net"
-            "https://cook-mcp.dalby.ts.net/status"
-          ];
-        }
-        {
-          target = "ts1p-ldn";
-          targets = [ "https://setec.dalby.ts.net/healthz" ];
-        }
-        {
-          target = "dev-ldn";
-          targets = [ "http://dev-ldn:8846" ];
-        }
-        {
-          target = "home-ldn";
-          targets = [
-            "http://owntone.dalby.ts.net"
-          ];
-        }
-        {
-          target = "core-tjoda";
-          targets = [ "http://s3-tjoda:3903/health" ];
-        }
-      ])
+      (probeJobT "tailnet-probes" "http_tailnet" (
+        [
+          {
+            target = "core-oracldn";
+            labels.__param_module = "http_greader";
+            targets = [ "http://freshrss.containers:63468/api/greader.php/check/compatibility" ];
+          }
+          {
+            target = "core-oracldn";
+            targets = [
+              "http://grafana.dalby.ts.net"
+              "http://grafana-mcp.dalby.ts.net/healthz"
+              # Through the hub's filtering proxy; 503 while the database is unreachable.
+              "http://127.0.0.1:${toString config.services.mcphub.proxyPort}/readyz"
+              "http://localhost:63470/health"
+              "http://pdf.dalby.ts.net"
+              "http://go.dalby.ts.net"
+              # energyd, loopback only
+              "http://localhost:63463/healthz"
+              # 503 until the first upstream poll succeeds
+              "http://${config.services.github-star-feed.listenAddr}/feed"
+            ];
+          }
+          {
+            target = "dev-oracfurt";
+            targets = [
+              "https://idp.dalby.ts.net/.well-known/openid-configuration"
+              "http://cook.dalby.ts.net"
+              "https://cook-mcp.dalby.ts.net/status"
+            ];
+          }
+          {
+            target = "ts1p-ldn";
+            targets = [ "https://setec.dalby.ts.net/healthz" ];
+          }
+        ]
+        ++ map (host: {
+          target = host;
+          targets = [ "http://${host}:8846" ]; # ac-web
+        }) devHostList
+        ++ [
+          {
+            target = "home-ldn";
+            targets = [
+              "http://owntone.dalby.ts.net"
+            ];
+          }
+          {
+            target = "core-tjoda";
+            targets = [ "http://s3-tjoda:3903/health" ];
+          }
+        ]
+      ))
 
       # rpi5.ldn parked (flake.nix); restore with it.
       # (probeJobT "inference-probes" "http_inference" [
@@ -1085,16 +1105,29 @@ in
               {
                 alert = "CodexRemoteControlUnavailable";
                 expr = ''
-                  codex_remote_control_probe_success{host="dev-ldn"} == 0
-                  or time() - codex_remote_control_probe_timestamp_seconds{host="dev-ldn"} > 180
-                  or absent(codex_remote_control_probe_success{host="dev-ldn"})
-                  or absent(codex_remote_control_probe_timestamp_seconds{host="dev-ldn"})
+                  codex_remote_control_probe_success{host=~"${devHosts}"} == 0
+                  or time() - codex_remote_control_probe_timestamp_seconds{host=~"${devHosts}"} > 180
+                  or (up{job="nodes",host=~"${devHosts}"} == 1 unless on(host) codex_remote_control_probe_success)
+                  or (up{job="nodes",host=~"${devHosts}"} == 1 unless on(host) codex_remote_control_probe_timestamp_seconds)
                 '';
                 for = "5m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "Codex remote control is unavailable on dev-ldn";
+                  summary = "Codex remote control is unavailable on {{ $labels.host }}";
                   description = "The Codex app-server probe is disconnected, stale, or missing. Check codex-remote-control.service, its health timer, and the user's Codex login.";
+                };
+              }
+              {
+                alert = "SetecSecretsStale";
+                expr = ''
+                  time() - setec_secrets_last_success_timestamp_seconds{host=~"${setecHosts}"} > 3 * 3600
+                  or (up{job="nodes",host=~"${setecHosts}"} == 1 unless on(host) setec_secrets_last_success_timestamp_seconds)
+                '';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "setec secrets are stale on {{ $labels.host }}";
+                  description = "No full fetch from setec for three hours, or none ever. The host runs on its last copies. Check setec-secrets.service, the setec server, and the host's grant in the tailnet policy.";
                 };
               }
               {
