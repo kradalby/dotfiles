@@ -54,3 +54,5 @@ Starting them changes nothing: do it now.
   comments, no closing, no assigning, no CI reruns.
 - **T2** Support question or duplicate: label, report, no research tab.
 - **T3** At most 3 research tabs from you open at once. Queue the rest.
+- **T4** You run on Sonnet to watch and route. Research tabs run on Opus:
+  add `--model opus` to the claude argv in `/rex-handover`.
