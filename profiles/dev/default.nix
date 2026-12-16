@@ -18,7 +18,10 @@ in
     ../../common/tsnixcache-client.nix
 
     ./ac-web.nix
+    ./atuin.nix
+    ./claude.nix
     ./codex-remote-control.nix
+    ./git.nix
     ./resources.nix
     ./restic.nix
     ./syncthing.nix
