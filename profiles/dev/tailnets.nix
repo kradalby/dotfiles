@@ -28,4 +28,23 @@ in
       "--accept-routes=true"
     ];
   };
+
+  # Third instance: headscale.kradalby.no. Named `headscale` so a host that
+  # was on it before keeps its node from the old state directory.
+  age.secrets.headscale-kradalby-preauthkey = {
+    file = ../../secrets + "/headscale-kradalby-${hostname}-preauthkey.age";
+  };
+  services.tailscales.headscale = {
+    enable = true;
+    authKeyFile = config.age.secrets.headscale-kradalby-preauthkey.path;
+    extraUpFlags = [ "--login-server=https://headscale.kradalby.no" ];
+    extraSetFlags = [
+      "--hostname=${hostname}"
+      # Userspace mode hands inbound connections to host loopback, and that
+      # tailnet's policy allows every port. Outbound only.
+      "--shields-up=true"
+    ];
+    # sfiber holds the shared default port.
+    proxyListenAddress = "localhost:1057";
+  };
 }
