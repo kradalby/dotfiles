@@ -1,6 +1,7 @@
 {
   pkgs,
   self,
+  inputs,
   ...
 }:
 let
@@ -17,6 +18,15 @@ let
   slothRules = pkgs.runCommand "sloth-rules.yaml" { nativeBuildInputs = [ pkgs.sloth ]; } ''
     sloth generate -i ${sloSpec} -o $out
   '';
+
+  # asparges' rules, generated here for this system from the arguments
+  # core.oracldn passes; their promtool tests live in the asparges repo.
+  aspargesCfg = self.nixosConfigurations.core-oracldn.config.services.asparges;
+  aspargesRules = inputs.asparges.lib.prometheusRules {
+    inherit pkgs;
+    job = aspargesCfg.hostname;
+    calendar = aspargesCfg.calendarURL != null;
+  };
 
   # Alerts that predate the "an alert with no test is not done" convention.
   # This list may only shrink: a NEW inline alert without a promtool test fails
@@ -101,7 +111,7 @@ pkgs.runCommand "prometheus-rule-tests"
     substitute ${./tests.yaml} tests.yaml \
       --subst-var-by rules ${inlineRules} \
       --subst-var-by sloth ${slothRules}
-    promtool check rules ${inlineRules} ${slothRules}
+    promtool check rules ${inlineRules} ${slothRules} ${aspargesRules}
     promtool test rules tests.yaml
 
     # Enforce docs/conventions/services.md: every inline alert carries a test.
