@@ -241,6 +241,12 @@
               name = "gw.giga";
             };
 
+            # Base VM on core.giga (IncusOS) for headscale.
+            "headscale.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "headscale.giga";
+            };
+
             # protonmail-bridge (svc:proton-bridge) + the mail-triage agents.
             "proton.ldn" = box.nixosBox {
               arch = "x86_64-linux";

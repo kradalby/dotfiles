@@ -11,4 +11,6 @@ This repo holds only what runs NixOS or watches the host:
 
 - [`gw.giga`](../gw.giga): the gateway VM, routing IPv4 (NAT44) for the
   `internal` and `agent` segments. The host routes IPv6 itself.
+- [`headscale.giga`](../headscale.giga): a base VM on the `internal` segment
+  that will run headscale.
 - `machines/core.oracldn/monitoring.nix`: scrape targets and alerts.
