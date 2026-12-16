@@ -11,6 +11,14 @@ let
     lib.attrNames inputs.self.nixosConfigurations
   );
 
+  # tailscaled serves metrics through its web client on 5252.
+  webclientHosts = lib.filter (
+    host:
+    !(lib.elem "--webclient=false"
+      inputs.self.nixosConfigurations.${host}.config.services.tailscale.extraSetFlags
+    )
+  ) allHosts;
+
   rexHosts = lib.concatStringsSep "|" (
     lib.filter (
       host: inputs.self.nixosConfigurations.${host}.config.services.rex.loginServer.enable
@@ -732,7 +740,7 @@ in
 
       # tailscaled usermetrics via the web client listener, fleet-wide.
       # Requires a tailnet ACL grant for tcp:5252 from this host (out-of-band).
-      (exporterJob "tailscaled" allHosts 5252)
+      (exporterJob "tailscaled" webclientHosts 5252)
 
       # Native app metrics over tailnet names. krapage/hvor/nefit expose only
       # go runtime series — up{} liveness is the honest signal there.
