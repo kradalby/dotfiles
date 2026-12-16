@@ -32,6 +32,9 @@ let
 
     # Gateway VM on core.giga (IncusOS), routes IPv4
     gw-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICbFD6lsrzEwoaJvZqll6aOyF3hHtTvZgtK7EuyGvFJL";
+
+    # headscale VM on core.giga (IncusOS)
+    headscale-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEOQTok500x3koOaewF/2bB8NkyMv3eihGNh+aJdtqgd";
   };
 
   global = (attrValues users) ++ (attrValues hosts);
