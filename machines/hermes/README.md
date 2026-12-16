@@ -57,7 +57,12 @@ in='incus exec core-giga:hermes --env PATH=/run/current-system/sw/bin --'
 - Claude token: rotate `claude/kradalby/oauth-token` in setec; fetched hourly.
 - idp down: `plugins.disabled = [ "basic" ]` hides the password login still in
   `hermes-env.age`; drop it and deploy.
-- Restore: `incus snapshot restore core-giga:hermes <snap>` (daily, 14 days).
+- Backups: restic (`restic.nix`) hourly to tjoda/ldn/jotta: sqlite dumps of
+  `state`/`kanban`/`projects` plus `memories/ skills/ cron/ sessions/`; no
+  credentials. Restore: `restic-tjoda restore latest --target /`, then
+  `xz -dc` the dump into `~/.hermes/<db>.db` with `hermes-agent` stopped.
+- Undo: `incus snapshot restore core-giga:hermes <snap>` (daily, 14 days;
+  same disks, brings back credentials).
 
 ## Risk
 
@@ -69,6 +74,8 @@ in='incus exec core-giga:hermes --env PATH=/run/current-system/sw/bin --'
   refuses anything that would prompt. `/etc/hermes/config.yaml` pins
   `hermes.nix` over the agent's own config, but keys it does not set persist.
 - Boundaries are the VM, the Incus ACL, the gateway and the tailnet policy.
+  `tag:backup-client` reaches the `--no-auth` restic servers, so a hijacked
+  Hermes can touch other hosts' repos (accepted).
 - Spend: Hermes only warns on Claude extra usage (a setup-token reports no
   plan usage). Keep extra usage off on Claude and credits off on ChatGPT; keep
   no payment details in the browser.
