@@ -254,6 +254,14 @@
               name = "proton.ldn";
             };
 
+            # Hermes Agent personal assistant with a VNC-shared desktop. Home
+            # Manager only for the hermes user, not kradalby's userland.
+            hermes = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "hermes";
+              modules = [ home-manager.nixosModules.home-manager ];
+            };
+
             # Remote backup / syncthing mirror at bassan (Sebastian's house);
             # the old lenovo.ldn dummy box repurposed. Bare-metal, ZFS data pool.
             "storage.bassan" = box.nixosBox {
