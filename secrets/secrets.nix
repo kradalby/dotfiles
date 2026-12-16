@@ -39,6 +39,9 @@ let
 
   global = (attrValues users) ++ (attrValues hosts);
   u = attrValues users;
+  hermes = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKfWEXEfU7GzLuVpwwROL3wjQCYIdPPa/08m6kSRWkHu"
+  ];
 in
 with builtins;
 {
@@ -104,6 +107,20 @@ with builtins;
   # bridge IMAP credentials for the authenticated login probe (a signed-out
   # bridge keeps listening; only a LOGIN proves it works) and pm-cli
   "proton-imap-check.age".publicKeys = u ++ [ hosts.proton-ldn ];
+
+  # hermes is untrusted: its key stays out of `hosts` so `global` (fleet join
+  # key and friends) never includes it.
+  "hermes-env.age".publicKeys = u ++ hermes;
+  # Its own tagged single-use join key (infrastructure authkey_hermes.tf).
+  "hermes-tskey.age".publicKeys = u ++ hermes;
+  # x11vnc password; macOS Screen Sharing refuses no-auth VNC.
+  "hermes-vnc.age".publicKeys = u ++ hermes;
+  # Webapp OIDC client registered in tsidp.
+  "hermes-oidc.age".publicKeys = u ++ hermes;
+  # API_SERVER_KEY for apps; read it with ragenix -d.
+  "hermes-api.age".publicKeys = u ++ hermes;
+  # Its own restic repo password (machines/hermes/restic.nix).
+  "restic-hermes-token.age".publicKeys = u ++ hermes;
 
   # garage (RPC secret + admin token; token also in setec for the
   # infrastructure garage/ tofu root)
