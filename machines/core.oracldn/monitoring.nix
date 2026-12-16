@@ -283,7 +283,7 @@ let
     "ts1p-ldn" = "core-ldn";
     "proton-ldn" = "core-ldn";
     "garnix" = "gigabuilder";
-    "router-giga" = "core-giga";
+    "gw-giga" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's

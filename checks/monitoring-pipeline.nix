@@ -299,7 +299,7 @@ pkgs.testers.runNixOSTest {
     # identically named alert for the other hypervisor must still be delivered.
     # Inspect individual alerts inside grouped notifications, not just paths.
     machine.wait_until_succeeds("grep -q garnix /tmp/hits", timeout=120)
-    machine.wait_until_succeeds("grep -q '\"name\": \"router\"' /tmp/hits", timeout=120)
+    machine.wait_until_succeeds("grep -q '\"name\": \"gw\"' /tmp/hits", timeout=120)
     hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
     guests = {
         (a["labels"]["name"], a["labels"]["hypervisor"])
@@ -307,7 +307,7 @@ pkgs.testers.runNixOSTest {
         for a in hit["alerts"]
         if a["labels"]["alertname"] == "IncusVMVanished"
     }
-    assert guests == {("garnix", "gigabuilder"), ("router", "core-giga")}, guests
+    assert guests == {("garnix", "gigabuilder"), ("gw", "core-giga")}, guests
     daemon = [
         (a["labels"]["alertname"], hit["path"])
         for hit in hits

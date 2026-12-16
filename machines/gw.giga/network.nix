@@ -3,7 +3,7 @@
 # data that creates the bridges and pins the NIC MACs; edit it there, not here.
 #
 # Not an IPv6 router: the host owns each segment's /64 and sends the RAs and
-# DNS. The router takes an address from the internal segment like any guest,
+# DNS. The gateway takes an address from the internal segment like any guest,
 # and never forwards v6.
 { config, lib, ... }:
 let
@@ -13,7 +13,7 @@ let
   wan = "wan0";
   lanOf = name: "lan-${name}";
   lans = map lanOf (lib.attrNames segments);
-  # The segment the router takes its own IPv6 from.
+  # The segment the gateway takes its own IPv6 from.
   v6Segment = "internal";
 in
 {
@@ -74,7 +74,7 @@ in
         PoolOffset = s.dhcp4_pool.offset;
         PoolSize = s.dhcp4_pool.size;
         EmitRouter = true;
-        # Public resolvers for v4-only guests; the router serves no DNS
+        # Public resolvers for v4-only guests; the gateway serves no DNS
         # itself, and v6 guests also get resolvers from the host's RAs.
         EmitDNS = true;
         DNS = [
