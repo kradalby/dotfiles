@@ -10,6 +10,7 @@
 
     ./desktop.nix
     ./hermes.nix
+    ./restic.nix
   ];
 
   networking = {
@@ -38,7 +39,11 @@
   services.rex.loginServer.enable = false;
 
   services.tailscale = {
-    tags = [ "tag:assistant" ];
+    # backup-client: its own restic repos (restic.nix).
+    tags = [
+      "tag:assistant"
+      "tag:backup-client"
+    ];
     # An untrusted agent must not route for the tailnet or reach subnets, and
     # needs no web client; replaces the fleet's exit-node/connector defaults.
     useRoutingFeatures = lib.mkForce "none";
