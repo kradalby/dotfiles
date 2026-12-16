@@ -1,4 +1,4 @@
-# IPv4 router VM on core.giga (IncusOS); see ../core.giga/README.md.
+# Gateway VM on core.giga (IncusOS), routes IPv4; see ../core.giga/README.md.
 { lib, ... }:
 let
   net = builtins.fromJSON (builtins.readFile ./network.json);
@@ -14,7 +14,7 @@ in
   ];
 
   networking = {
-    hostName = "router";
+    hostName = "gw";
     domain = "giga.fap.no";
   };
 
@@ -25,7 +25,7 @@ in
       "tag:server"
     ];
     # mkForce, not an append: tailscale set rejects a repeated flag, so the
-    # common defaults cannot be overridden one by one. A router whose segments
+    # common defaults cannot be overridden one by one. A gateway whose segments
     # are not on the tailnet advertises nothing and must not pick up tailnet
     # routes over its own segments.
     extraSetFlags = lib.mkForce [
@@ -35,7 +35,7 @@ in
       "--advertise-exit-node=false"
       "--advertise-connector=false"
       "--webclient=true"
-      "--hostname=router-giga"
+      "--hostname=gw-giga"
     ];
     # Peer Relay; network.nix opens it on the WAN only.
     relayServerPort = net.relay_port;
