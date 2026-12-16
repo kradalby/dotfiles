@@ -64,7 +64,7 @@
     "squibble": "github:tailscale/squibble",
     "stirling-pdf": "github:Stirling-Tools/Stirling-PDF",
     "tack": "github:manic-systems/tack",
-    "tailscale": "github:tailscale/tailscale/kradalby/nixos-module",
+    "tailscale": "github:tailscale/tailscale/kradalby/nix-5-darwin",
     "tailscale-mcp": "github:tailscale-mcp/tailscale-mcp",
     "tailscale-tools": "github:tailscale/tailscale",
     "tasmota-exporter": "github:kradalby/tasmota-exporter",
@@ -789,9 +789,9 @@
     "type": "github",
     "owner": "tailscale",
     "repo": "tailscale",
-    "rev": "1b7837103960962c51a1a98e1ad3b9ae527356b1",
-    "narHash": "sha256-AdG9aSpTM2OQkw6JYpXDphzQJnAWw+II7Up9uBUlkmo=",
-    "lastModified": 1793373411,
+    "rev": "d12453c88d939e558712c3ebe799de4c2b5a5064",
+    "narHash": "sha256-CemFZKPG2MhGlY4V8AYfzjUtheh6qsfyQsHypqUcPRw=",
+    "lastModified": 1797406301,
     "public": true
   },
   "tailscale-mcp": {
