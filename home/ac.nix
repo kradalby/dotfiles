@@ -20,6 +20,12 @@ let
       default = null;
       description = "Tab name; null means the role, or \"main\".";
     };
+    model = lib.mkOption {
+      type = lib.types.str;
+      # Explicit, so a change to the global default never moves a standing agent.
+      default = "opus";
+      description = "Claude model alias passed as `claude --model`.";
+    };
   };
   standing = map (
     a:
@@ -29,7 +35,7 @@ let
     {
       inherit (a) repo;
       inherit role;
-      model = a.model or null;
+      inherit (a) model;
       session = if a.session == null then a.repo else a.session;
       tab =
         if a.tab != null then
@@ -55,11 +61,6 @@ in
             description = ''
               Role to run, matching `<repo>/.agents/skills/<role>/SKILL.md`.
             '';
-          };
-          model = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = "Claude model alias (e.g. \"sonnet\"); null keeps claude's default.";
           };
         };
       }
