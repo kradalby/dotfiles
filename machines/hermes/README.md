@@ -63,19 +63,3 @@ in='incus exec core-giga:hermes --env PATH=/run/current-system/sw/bin --'
   `xz -dc` the dump into `~/.hermes/<db>.db` with `hermes-agent` stopped.
 - Undo: `incus snapshot restore core-giga:hermes <snap>` (daily, 14 days;
   same disks, brings back credentials).
-
-## Risk
-
-- The agent reads every credential it uses: `.hermes/{auth.json,.env}`, the
-  Chromium profile, `/var/lib/setec-secrets/claude-hermes`. Snapshots hold
-  them too. On suspicion revoke at the issuer (Claude, ChatGPT, BotFather,
-  Discord, tsidp client, Tailscale node), then rebuild the VM.
-- Approvals stop only dangerous shell patterns and untrusted MCP calls; cron
-  refuses anything that would prompt. `/etc/hermes/config.yaml` pins
-  `hermes.nix` over the agent's own config, but keys it does not set persist.
-- Boundaries are the VM, the Incus ACL, the gateway and the tailnet policy.
-  `tag:backup-client` reaches the `--no-auth` restic servers, so a hijacked
-  Hermes can touch other hosts' repos (accepted).
-- Spend: Hermes only warns on Claude extra usage (a setup-token reports no
-  plan usage). Keep extra usage off on Claude and credits off on ChatGPT; keep
-  no payment details in the browser.
