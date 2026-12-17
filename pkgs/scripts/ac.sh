@@ -21,8 +21,17 @@ MODEL=""
 
 # --- helpers ---
 
+# Rex is reached only through the system login server, which starts the
+# account server itself: ac must never start a user-level one.
 rex() {
-  command rex --autostart=false "$@"
+  local server
+  if [[ -e /etc/rex/ac-server ]]; then
+    IFS= read -r server </etc/rex/ac-server || return 1
+    [[ -n "$server" ]] || return 1
+    command rex --server "$server" --autostart=false "$@"
+  else
+    command rex --autostart=false "$@"
+  fi
 }
 
 die() {

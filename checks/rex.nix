@@ -19,8 +19,12 @@ let
       && login.extraListen == [ ]
       &&
         login.accounts == {
-          kradalby.principals = [ "tailscale:kradalby@kradalby.no" ];
+          kradalby.principals = [
+            "tailscale:kradalby@kradalby.no"
+            "peer:${toString host.config.users.users.kradalby.uid}"
+          ];
         }
+      && host.config.environment.etc."rex/ac-server".text == "unix:///run/rex/login-server.sock\n"
       && login.tailscaleServe.enable
     else
       host.config.home-manager.users.kradalby.services.rex.enable
