@@ -19,7 +19,8 @@ in
     restartTriggers = [ config.age.secrets.grafana-mcp-env.file ];
     environment.GRAFANA_URL = "http://127.0.0.1:${toString config.services.grafana.settings.server.http_port}";
     serviceConfig = {
-      ExecStart = "${lib.getExe pkgs.mcp-grafana} -t streamable-http --address 127.0.0.1:${toString port} --endpoint-path /mcp --enabled-tools search,datasource,prometheus,dashboard,folder,annotations,navigation,alerting --disable-write --metrics";
+      # Host validation defaults to loopback only; Prometheus scrapes localhost and clients arrive via the Tailscale Service name.
+      ExecStart = "${lib.getExe pkgs.mcp-grafana} -t streamable-http --address 127.0.0.1:${toString port} --endpoint-path /mcp --enabled-tools search,datasource,prometheus,dashboard,folder,annotations,navigation,alerting --disable-write --metrics --usage-stats=disabled --allowed-hosts 127.0.0.1:${toString port},localhost:${toString port},grafana-mcp,grafana-mcp.dalby.ts.net";
       DynamicUser = true;
       EnvironmentFile = config.age.secrets.grafana-mcp-env.path;
       Restart = "always";
