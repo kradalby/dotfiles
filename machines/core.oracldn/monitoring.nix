@@ -323,6 +323,7 @@ let
     "headscale-giga" = "core-giga";
     "web-giga" = "core-giga";
     "dev-giga" = "core-giga";
+    "hermes" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's
