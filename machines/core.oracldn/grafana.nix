@@ -30,7 +30,6 @@ let
   dashboardDir = pkgs.runCommand "grafana-dashboards" { passthru = { inherit slothDashboard; }; } ''
     mkdir -p $out
     cp ${inputs.grafana-node-exporter-full} $out/node-exporter-full.json
-    cp ${inputs.grafana-incus} $out/incus.json
 
     cp ${slothDashboard} $out/sloth.json
 
