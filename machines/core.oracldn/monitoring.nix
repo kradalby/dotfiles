@@ -313,6 +313,8 @@ let
     "garnix" = "gigabuilder";
     "gw-giga" = "core-giga";
     "headscale-giga" = "core-giga";
+    "web-giga" = "core-giga";
+    "dev-giga" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's
