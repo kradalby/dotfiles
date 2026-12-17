@@ -31,6 +31,30 @@ let
           default = false;
           description = "Append permissive CORS headers to the default location.";
         };
+
+        extraConfig = mkOption {
+          type = types.lines;
+          default = "";
+          description = "Directives appended to the default `/` location, e.g. timeouts or buffering.";
+          example = "proxy_buffering off;";
+        };
+
+        denyPaths = mkOption {
+          type = types.listOf types.str;
+          default = [ ];
+          description = "Path prefixes answered with 403 instead of being proxied.";
+          example = [ "/metrics" ];
+        };
+
+        acmeHttp01 = mkOption {
+          type = types.bool;
+          default = false;
+          description = ''
+            Get the certificate by HTTP-01 on this vhost instead of the default
+            DNS-01, for names in zones the DNS provider credentials cannot edit.
+            The name must already resolve to this host.
+          '';
+        };
       };
     })
   );
@@ -63,16 +87,32 @@ in
   };
 
   config = mkIf (cfg != { }) {
-    security.acme.certs = mapAttrs (domain: _: { inherit domain; }) cfg;
+    security.acme.certs = mapAttrs (
+      domain: vhostCfg:
+      {
+        inherit domain;
+      }
+      // optionalAttrs vhostCfg.acmeHttp01 {
+        # nginx serves the challenge from acmeRoot once dnsProvider is null.
+        dnsProvider = null;
+        environmentFile = null;
+        webroot = config.services.nginx.virtualHosts.${domain}.acmeRoot;
+      }
+    ) cfg;
 
     services.nginx.virtualHosts = mapAttrs (domain: vhostCfg: {
       forceSSL = true;
       useACMEHost = domain;
-      locations."/" = {
-        proxyPass = vhostCfg.proxyPass;
-        proxyWebsockets = vhostCfg.proxyWebsockets;
-        extraConfig = optionalString vhostCfg.allowCors corsHeaders;
-      };
+      locations = {
+        "/" = {
+          proxyPass = vhostCfg.proxyPass;
+          proxyWebsockets = vhostCfg.proxyWebsockets;
+          extraConfig = optionalString vhostCfg.allowCors corsHeaders + vhostCfg.extraConfig;
+        };
+      }
+      // genAttrs vhostCfg.denyPaths (_: {
+        extraConfig = "deny all;";
+      });
       basicAuthFile = vhostCfg.basicAuthFile;
       extraConfig = ''
         access_log /var/log/nginx/${domain}.access.log;
