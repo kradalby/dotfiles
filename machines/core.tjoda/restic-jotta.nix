@@ -45,9 +45,9 @@ in
         # Restic packs (~16MiB) exceed the 10MiB default and would buffer via
         # tempdir; Jotta needs the MD5 before upload.
         + " --jottacloud-md5-memory-limit 32Mi"
-        # Client prunes must actually free quota; default deletes linger in
-        # Jotta trash for 30 days and still count.
-        + " --jottacloud-hard-delete"
+        # No --jottacloud-hard-delete: the proxy has no auth, so the Jotta trash
+        # is the only undo for a client that wipes a repo. Pruned data counts
+        # against quota until the trash empties.
         + " --metrics-addr :${toString metricsPort}"
         + " Jotta:";
     };
