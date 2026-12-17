@@ -61,5 +61,9 @@ in='incus exec core-giga:hermes --env PATH=/run/current-system/sw/bin --'
   `state`/`kanban`/`projects` plus `memories/ skills/ cron/ sessions/`; no
   credentials. Restore: `restic-tjoda restore latest --target /`, then
   `xz -dc` the dump into `~/.hermes/<db>.db` with `hermes-agent` stopped.
-- Undo: `incus snapshot restore core-giga:hermes <snap>` (daily, 14 days;
-  same disks, brings back credentials).
+- Undo: `incus snapshot restore --diskonly core-giga:hermes <snap>` (daily,
+  14 days; same disks, brings back credentials). Never without
+  `--diskonly`: a full restore also writes back the snapshot's config and
+  devices, which can drop delete protection and drifts from Terraform. On
+  ZFS this reaches only the newest snapshot; for an older one see the
+  Storage section of infrastructure `incus/giga.md`.
