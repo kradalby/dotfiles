@@ -1,9 +1,10 @@
 module github-star-feed
 
-go 1.27.0
+go 1.27.4
 
 require (
 	github.com/google/go-cmp v0.7.0
+	github.com/kradalby/kra/promrules v0.0.0-20261217151002-3904b5f1daa8
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/sync v0.24.0

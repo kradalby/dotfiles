@@ -1,0 +1,50 @@
+# promtool tests for `github-star-feed alerts github-star-feed`; the package writes that to github-star-feed.rules.yaml beside this file.
+rule_files:
+  - github-star-feed.rules.yaml
+evaluation_interval: 1m
+tests:
+  # github-star-feed: an hour of failed polls pages; the absent() arm catches
+  # a renamed or never-exported gauge.
+  - interval: 5m
+    input_series:
+      - series: 'github_star_feed_last_success_timestamp_seconds{job="github-star-feed", instance="192.168.253.1:63469"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: GithubStarFeedStale
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: GithubStarFeedStale
+        exp_alerts:
+          - exp_labels:
+              job: github-star-feed
+              instance: 192.168.253.1:63469
+              severity: warning
+            exp_annotations:
+              summary: "github-star-feed cannot read the GitHub feed"
+              description: "No successful poll of the GitHub private feed for over an hour; stars older than the feed's window are lost. A 401 means the token is revoked: replace the URL in secrets/github-star-feed.age. journalctl -u github-star-feed says why."
+  - interval: 5m
+    input_series:
+      - series: 'up{job="github-star-feed", instance="192.168.253.1:63469"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: GithubStarFeedStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: github-star-feed
+            exp_annotations:
+              summary: "github-star-feed cannot read the GitHub feed"
+              description: "No successful poll of the GitHub private feed for over an hour; stars older than the feed's window are lost. A 401 means the token is revoked: replace the URL in secrets/github-star-feed.age. journalctl -u github-star-feed says why."
+  # Another job's stale feed is not ours to warn about.
+  - interval: 5m
+    input_series:
+      - series: 'github_star_feed_last_success_timestamp_seconds{job="github-star-feed", instance="192.168.253.1:63469"}'
+        values: "0+300x30"
+      - series: 'github_star_feed_last_success_timestamp_seconds{job="other", instance="elsewhere:63469"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: GithubStarFeedStale
+        exp_alerts: []

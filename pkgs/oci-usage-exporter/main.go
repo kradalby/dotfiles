@@ -247,6 +247,21 @@ func run(logger *slog.Logger) error {
 }
 
 func main() {
+	// `alerts JOB` prints the Prometheus rules for that scrape job.
+	if len(os.Args) > 1 && os.Args[1] == "alerts" {
+		if len(os.Args) != 3 || os.Args[2] == "" {
+			fmt.Fprintln(os.Stderr, "usage: oci-usage-exporter alerts JOB")
+			os.Exit(2)
+		}
+
+		if err := writeAlerts(os.Stdout, os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, "write alerts:", err)
+			os.Exit(1)
+		}
+
+		return
+	}
+
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	if err := run(logger); err != nil {
 		logger.Error("oci-usage-exporter failed", "err", err)

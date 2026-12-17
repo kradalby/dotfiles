@@ -88,7 +88,7 @@ url = "gh:cpick/nix-rosetta-builder"
 # The pin manager itself; nixpkgs lags its releases.
 # Shared flake library; dotfiles takes only its Go toolchain.
 [inputs.system.kranix]
-url = "kra:kranix"
+url = "kra:kranix/prometheus-rules"
 
 # main until a release ships placeholder inputs (manic-systems/tack#260).
 [inputs.system.tack]

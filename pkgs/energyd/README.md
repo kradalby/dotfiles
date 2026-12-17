@@ -1,6 +1,6 @@
 # energyd
 
-Ledger of what energy costs this home. It reads NextEnergy's app backend, EnergyZero day-ahead prices, the HomeWizard P1 meter and yr.no weather into SQLite. It serves `/metrics` and a JSON API on localhost for Prometheus and Grafana's Infinity datasource. The Leiden dashboard that charts it lives in `pkgs/dashboards`, because it charts other services too.
+Ledger of what energy costs this home. It reads NextEnergy's app backend, EnergyZero day-ahead prices, the HomeWizard P1 meter and yr.no weather into SQLite. It serves `/metrics` and a JSON API on localhost for Prometheus and Grafana's Infinity datasource. The Leiden dashboard that charts it lives in `pkgs/dashboards`, because it charts other services too. Its alert rules live in `cmd/energyd/alerts.go`; `energyd alerts` prints them.
 
 NextEnergy has no customer API. The client speaks the app's undocumented protocol, and may break without notice.
 

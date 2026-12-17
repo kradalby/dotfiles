@@ -97,6 +97,8 @@ func newRootCommand(log *slog.Logger) *ff.Command {
 	backfillFlags := ff.NewFlagSet("backfill").SetParent(fs)
 	from := backfillFlags.StringLong("from", "", "first local day to read (default: contract start)")
 	unblockFlags := ff.NewFlagSet("unblock").SetParent(fs)
+	alertsFlags := ff.NewFlagSet("alerts")
+	alertsJob := alertsFlags.StringLong("job", "energyd", "the fleet's Prometheus scrape job for energyd")
 
 	return &ff.Command{
 		Name:  "energyd",
@@ -120,6 +122,14 @@ func newRootCommand(log *slog.Logger) *ff.Command {
 			Flags:     unblockFlags,
 			Exec: func(ctx context.Context, _ []string) error {
 				return unblock(ctx, cfg)
+			},
+		}, {
+			Name:      "alerts",
+			Usage:     "energyd alerts [--job JOB]",
+			ShortHelp: "print the Prometheus alert rules for a scrape job",
+			Flags:     alertsFlags,
+			Exec: func(context.Context, []string) error {
+				return writeAlerts(os.Stdout, *alertsJob)
 			},
 		}},
 	}
