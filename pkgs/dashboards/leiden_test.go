@@ -30,43 +30,13 @@ func energydFile(t *testing.T, path string) []byte {
 func model(t *testing.T) map[string]any {
 	t.Helper()
 
-	d, err := buildLeiden()
-	require.NoError(t, err)
-
-	raw, err := json.Marshal(d)
-	require.NoError(t, err)
-
-	var out map[string]any
-	require.NoError(t, json.Unmarshal(raw, &out))
-
-	return out
+	return dashboardModel(t, buildLeiden)
 }
 
-// panels flattens top-level panels and those nested in collapsed rows.
 func panels(t *testing.T) []map[string]any {
 	t.Helper()
 
-	var out []map[string]any
-
-	var walk func(items []any)
-	walk = func(items []any) {
-		for _, item := range items {
-			p := item.(map[string]any)
-			if p["type"] == "row" {
-				nested, _ := p["panels"].([]any)
-				walk(nested)
-
-				continue
-			}
-
-			out = append(out, p)
-		}
-	}
-
-	walk(model(t)["panels"].([]any))
-	require.NotEmpty(t, out)
-
-	return out
+	return dashboardPanels(t, buildLeiden)
 }
 
 func TestDashboardIdentity(t *testing.T) {
@@ -75,27 +45,6 @@ func TestDashboardIdentity(t *testing.T) {
 	require.Equal(t, "Leiden", m["title"])
 	require.NotEmpty(t, m["description"])
 	require.Equal(t, "Europe/Amsterdam", m["timezone"], "a browser timezone shifts day bars")
-}
-
-func TestEveryDataPanelHasADescription(t *testing.T) {
-	for _, p := range panels(t) {
-		require.NotEmpty(t, p["description"], "%v has no help text", p["title"])
-	}
-}
-
-// The convention wants a legend on every panel. Stat and table builders have no
-// legend option, so they are the only exceptions.
-func TestPanelsThatCanCarryALegendDo(t *testing.T) {
-	for _, p := range panels(t) {
-		switch p["type"] {
-		case "stat", "table":
-			continue
-		}
-
-		options, _ := p["options"].(map[string]any)
-		legend, _ := options["legend"].(map[string]any)
-		require.Equal(t, true, legend["showLegend"], "%v (%v) has no legend", p["title"], p["type"])
-	}
 }
 
 // Without parser backend, Infinity returns rows unparsed and the panel is empty.
@@ -333,63 +282,6 @@ func TestLivePowerAndIntraDayGasAreVisibleWithoutExpandingARow(t *testing.T) {
 
 func TestDashboardRefreshesOftenEnoughForLivePower(t *testing.T) {
 	require.Equal(t, "1m", model(t)["refresh"])
-}
-
-func TestEveryBuilderProducesADashboard(t *testing.T) {
-	for name, build := range builders {
-		d, err := build()
-		require.NoError(t, err, name)
-		require.NotEmpty(t, d.Title, name)
-	}
-}
-
-func TestRunWritesEachDashboardValidJSON(t *testing.T) {
-	dir := t.TempDir()
-	require.NoError(t, run(dir))
-
-	raw, err := os.ReadFile(filepath.Join(dir, "leiden.json"))
-	require.NoError(t, err)
-
-	var out map[string]any
-	require.NoError(t, json.Unmarshal(raw, &out))
-	require.Equal(t, "leiden-energy", out["uid"])
-}
-
-// Grafana rejects queries with the same ID as duplicates, and an empty ID counts.
-// The panel then shows an error and drops a series, which no build step catches.
-func TestPanelsWithSeveralQueriesGiveEachAUniqueID(t *testing.T) {
-	seen := 0
-
-	for _, p := range panels(t) {
-		targets, _ := p["targets"].([]any)
-		if len(targets) < 2 {
-			continue
-		}
-
-		seen++
-		ids := map[string]bool{}
-
-		for _, target := range targets {
-			id, _ := target.(map[string]any)["refId"].(string)
-			require.NotEmpty(t, id, "%v has a query with no ID", p["title"])
-			require.False(t, ids[id], "%v repeats query ID %s", p["title"], id)
-			ids[id] = true
-		}
-	}
-
-	require.Positive(t, seen)
-}
-
-// Titles are the only label a tile has, so a tile must be wide enough to show one.
-func TestAnswerTilesAreWideEnoughForTheirTitles(t *testing.T) {
-	for _, p := range panels(t) {
-		if p["type"] != "stat" {
-			continue
-		}
-
-		width := p["gridPos"].(map[string]any)["w"].(float64)
-		require.GreaterOrEqual(t, width, 6.0, "%v", p["title"])
-	}
 }
 
 // Infinity sorts table columns by name, which puts the day after hour 23, off the
