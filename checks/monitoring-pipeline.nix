@@ -41,6 +41,10 @@ pkgs.testers.runNixOSTest {
   name = "monitoring-pipeline";
 
   nodes.machine = { pkgs, lib, ... }: {
+    # Grafana's read-only path to Alertmanager, as production runs it.
+    imports = [ ../machines/core.oracldn/alertmanager-read.nix ];
+    environment.systemPackages = [ pkgs.curl ];
+
     # Start Prometheus only after the sinks are ready: otherwise its initial
     # source-alert batch can fail, while later guest alerts arrive first.
     systemd.services.prometheus.wantedBy = lib.mkForce [ ];
@@ -303,6 +307,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(
         "grep -q '\"name\": \"headscale\"' /tmp/hits", timeout=120
     )
+    machine.wait_until_succeeds(
+        "grep -q '\"name\": \"hermes\"' /tmp/hits", timeout=120
+    )
     hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
     guests = {
         (a["labels"]["name"], a["labels"]["hypervisor"])
@@ -314,6 +321,7 @@ pkgs.testers.runNixOSTest {
         ("garnix", "gigabuilder"),
         ("gw", "core-giga"),
         ("headscale", "core-giga"),
+        ("hermes", "core-giga"),
     }, guests
     daemon = [
         (a["labels"]["alertname"], hit["path"])
@@ -351,5 +359,53 @@ pkgs.testers.runNixOSTest {
         ("severity-test-host", "critical", "/critical"),
         ("other-severity-host", "warning", "/discord"),
     }, severity
+
+    # Grafana reads alerts through the read-only listener: the Fleet panel's
+    # exact GET answers, every write is refused before Alertmanager sees it.
+    ro = "http://127.0.0.1:63485"
+    machine.wait_for_open_port(63485)
+    panel = json.loads(machine.succeed(
+        f"curl -sf '{ro}/api/v2/alerts?active=true&silenced=false&inhibited=false"
+        "&filter=severity%3D~%22critical%7Cwarning%22'"
+    ))
+    names = {a["labels"]["alertname"] for a in panel}
+    assert "AlwaysCritical" in names and "Watchdog" not in names, names
+    assert "DependentAlert" not in names, names
+
+    silence = json.dumps({
+        "matchers": [{"name": "alertname", "value": "AlwaysCritical", "isRegex": False}],
+        "startsAt": "2000-01-01T00:00:00Z",
+        "endsAt": "2100-01-01T00:00:00Z",
+        "createdBy": "test",
+        "comment": "test",
+    })
+    alert = json.dumps([{"labels": {"alertname": "Injected", "severity": "critical"}}])
+
+    def status(method, base, path, body=""):
+        return machine.succeed(
+            f"curl -s -o /dev/null -w '%{{http_code}}' -X {method} "
+            f"-H 'Content-Type: application/json' --data-raw '{body}' '{base}{path}'"
+        ).strip()
+
+    for method, path, body, want in [
+        ("POST", "/api/v2/silences", silence, "404"),
+        ("POST", "/api/v2/alerts", alert, "403"),
+        ("PUT", "/api/v2/alerts", alert, "403"),
+        ("DELETE", "/api/v2/silence/x", "", "404"),
+        ("GET", "/api/v2/silences", "", "404"),
+        ("GET", "/api/v2/status", "", "404"),
+        ("GET", "/api/v2/alerts/groups", "", "404"),
+        ("GET", "/api/v2/x/../silences", "", "404"),
+    ]:
+        got = status(method, ro, path, body)
+        assert got == want, (method, path, got)
+    am = "http://127.0.0.1:9093"
+    assert machine.succeed(f"curl -sf {am}/api/v2/silences").strip() == "[]"
+    machine.fail(f"curl -sf {am}/api/v2/alerts | grep -q Injected")
+
+    # The same bodies are writes Alertmanager accepts, so the refusals above
+    # come from the listener, not from malformed requests.
+    assert status("POST", am, "/api/v2/silences", silence) == "200"
+    assert status("POST", am, "/api/v2/alerts", alert) == "200"
   '';
 }

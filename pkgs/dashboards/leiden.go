@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	promVar     = "datasource"
 	infinityVar = "energyd"
 
 	unitEUR     = "currencyEUR"
@@ -57,20 +56,8 @@ const (
 
 func pad(hour int) string { return fmt.Sprintf("%02d", hour) }
 
-func promDS() common.DataSourceRef {
-	return common.DataSourceRef{Type: new("prometheus"), Uid: new("${" + promVar + "}")}
-}
-
 func infinityDS() common.DataSourceRef {
 	return common.DataSourceRef{Type: new("yesoreyeram-infinity-datasource"), Uid: new("${" + infinityVar + "}")}
-}
-
-func prom(expr, legendFmt string) *prometheus.DataqueryBuilder {
-	return prometheus.NewDataqueryBuilder().Expr(expr).LegendFormat(legendFmt)
-}
-
-func promInstant(expr, legendFmt string) *prometheus.DataqueryBuilder {
-	return prom(expr, legendFmt).Instant()
 }
 
 type column struct{ selector, text, kind string }
@@ -107,34 +94,6 @@ func series(url string, columns ...column) *variants.UnknownDataqueryBuilder {
 	return infinity(url, "timeseries", append([]column{tsColumn()}, columns...)...)
 }
 
-func legend(calcs ...string) *common.VizLegendOptionsBuilder {
-	return common.NewVizLegendOptionsBuilder().
-		ShowLegend(true).
-		DisplayMode(common.LegendDisplayModeTable).
-		Placement(common.LegendPlacementBottom).
-		Calcs(calcs)
-}
-
-func simpleLegend() *common.VizLegendOptionsBuilder {
-	return common.NewVizLegendOptionsBuilder().
-		ShowLegend(true).
-		DisplayMode(common.LegendDisplayModeList).
-		Placement(common.LegendPlacementBottom)
-}
-
-// palette gives each series its own colour; the SDK's default paints them alike.
-func palette() *dashboard.FieldColorBuilder {
-	return dashboard.NewFieldColorBuilder().Mode(dashboard.FieldColorModeIdPaletteClassic)
-}
-
-func graph(title, desc, unit string, span uint32) *timeseries.PanelBuilder {
-	return timeseries.NewPanelBuilder().
-		Title(title).Description(desc).Unit(unit).
-		Span(span).Height(9).FillOpacity(10).
-		ColorScheme(palette()).
-		Legend(legend("lastNotNull", "max", "mean"))
-}
-
 // bars is the panel type for energy and money: they are amounts per period, so
 // a line between them would invent values that never existed.
 func bars(title, desc, unit string, span uint32) *timeseries.PanelBuilder {
@@ -150,10 +109,6 @@ func bars(title, desc, unit string, span uint32) *timeseries.PanelBuilder {
 // zeroBased stops an axis starting just below the data, which turns small
 // differences between bars into large ones.
 func zeroBased(p *timeseries.PanelBuilder) *timeseries.PanelBuilder { return p.AxisSoftMin(0) }
-
-func stacked(p *timeseries.PanelBuilder) *timeseries.PanelBuilder {
-	return p.Stacking(common.NewStackingConfigBuilder().Mode(common.StackingModeNormal))
-}
 
 // colored pins a series to one hue, so the same quantity keeps its colour on
 // every panel however many series a panel has.
@@ -175,40 +130,6 @@ func lineOnRight(unit string) []dashboard.DynamicConfigValue {
 		{Id: "unit", Value: unit},
 		colorOf(colorPrice),
 	}
-}
-
-// queries names each query of a panel. Grafana rejects queries sharing an ID, and
-// an empty ID counts, which shows an error and drops a series.
-func queries(targets ...*prometheus.DataqueryBuilder) []*prometheus.DataqueryBuilder {
-	for i, t := range targets {
-		t.RefId(string(rune('A' + i)))
-	}
-
-	return targets
-}
-
-func tile(title, desc, unit string, targets ...*prometheus.DataqueryBuilder) *stat.PanelBuilder {
-	p := stat.NewPanelBuilder().
-		Title(title).Description(desc).Unit(unit).
-		Datasource(promDS()).Span(6).Height(4).
-		TimeFrom(nowWindow).
-		HideTimeOverride(true).
-		GraphMode(common.BigValueGraphModeNone).
-		// Vertical puts values side by side. Stacked, the second value overflows a
-		// tile this short and is simply not shown.
-		Orientation(common.VizOrientationVertical).
-		// The default thresholds paint any number above 80 red, which says nothing.
-		ColorScheme(dashboard.NewFieldColorBuilder().Mode(dashboard.FieldColorModeIdFixed).FixedColor("text")).
-		ReduceOptions(common.NewReduceDataOptionsBuilder().Calcs([]string{"lastNotNull"}))
-	for _, t := range queries(targets...) {
-		p = p.WithTarget(t)
-	}
-
-	return p
-}
-
-func threshold(steps ...dashboard.Threshold) *dashboard.ThresholdsConfigBuilder {
-	return dashboard.NewThresholdsConfigBuilder().Mode(dashboard.ThresholdsModeAbsolute).Steps(steps)
 }
 
 func bandMappings() []dashboard.ValueMapping {
@@ -248,25 +169,30 @@ func (v versioned) Build() (dashboard.Panel, error) {
 	return p, err
 }
 
+// answer is a tile pinned to now, because the dashboard's range ends tomorrow.
+func answer(title, desc, unit string, targets ...*prometheus.DataqueryBuilder) *stat.PanelBuilder {
+	return tile(title, desc, unit, targets...).TimeFrom(nowWindow).HideTimeOverride(true)
+}
+
 func answersPanels() []cog.Builder[dashboard.Panel] {
 	return []cog.Builder[dashboard.Panel]{
-		tile("Price now", "All-in electricity price this hour: market, fee, tax and VAT. The band says where it sits in today's prices.", unitEUR,
+		answer("Price now", "All-in electricity price this hour: market, fee, tax and VAT. The band says where it sits in today's prices.", unitEUR,
 			promInstant(`energyd_price_eur_per_kwh{level="all_in",period="current"}`, "now"),
 			promInstant(`energyd_price_eur_per_kwh{level="all_in",period="next"}`, "next hour")),
-		tile("Now against today", "Where this hour sits within today's prices: cheapest third, middle, or dearest third.", "none",
+		answer("Now against today", "Where this hour sits within today's prices: cheapest third, middle, or dearest third.", "none",
 			promInstant(`energyd_price_band`, "band")).
 			Mappings(bandMappings()).
 			ColorMode(common.BigValueColorModeBackground),
-		tile("Next cheap window", "Start of the cheapest three hours still ahead, for the dishwasher or the laundry. Automation beats looking at this.", "dateTimeFromNow",
+		answer("Next cheap window", "Start of the cheapest three hours still ahead, for the dishwasher or the laundry. Automation beats looking at this.", "dateTimeFromNow",
 			promInstant(`energyd_cheapest_window_start_timestamp_seconds * 1000`, "starts")),
-		tile("Power now", "What the whole home draws right now, at the P1 meter.", unitWatt,
+		answer("Power now", "What the whole home draws right now, at the P1 meter.", unitWatt,
 			promInstant(meterWatts, "now")),
-		tile("Today (computed)", "Computed cost so far today, including fixed cost. It lags the meter by up to 15 minutes, and NextEnergy's figure replaces it a day later.", unitEUR,
+		answer("Today (computed)", "Computed cost so far today, including fixed cost. It lags the meter by up to 15 minutes, and NextEnergy's figure replaces it a day later.", unitEUR,
 			promInstant(`energyd_cost_today_eur`, "today")),
-		tile("Month so far", "This month from NextEnergy's daily figures, computed where they have not arrived, against the monthly advance.", unitEUR,
+		answer("Month so far", "This month from NextEnergy's daily figures, computed where they have not arrived, against the monthly advance.", unitEUR,
 			promInstant(`energyd_cost_month_eur`, "cost"),
 			promInstant(`energyd_advance_eur`, "advance")),
-		tile("Year-end settlement (estimate)", "Projected annual statement: contract-year cost minus all twelve advances. Negative is a refund. This is an estimate, not a bill.", unitEUR,
+		answer("Year-end settlement (estimate)", "Projected annual statement: contract-year cost minus all twelve advances. Negative is a refund. This is an estimate, not a bill.", unitEUR,
 			promInstant(`energyd_settlement_estimate_eur`, "settlement")).
 			ColorScheme(dashboard.NewFieldColorBuilder().Mode(dashboard.FieldColorModeIdThresholds)).
 			Thresholds(threshold(
@@ -274,7 +200,7 @@ func answersPanels() []cog.Builder[dashboard.Panel] {
 				dashboard.Threshold{Value: new(1.0), Color: "red"},
 			)).
 			ColorMode(common.BigValueColorModeValue),
-		tile("Always-on floor", "The lowest 5% of power over two days, so a dropped reading cannot pull it down, and what that costs in a year at the 30-day mean price. Everything that never turns off is in here, and for this home it is the biggest lever.", unitWatt,
+		answer("Always-on floor", "The lowest 5% of power over two days, so a dropped reading cannot pull it down, and what that costs in a year at the 30-day mean price. Everything that never turns off is in here, and for this home it is the biggest lever.", unitWatt,
 			promInstant(floorWatts, "floor"),
 			promInstant(floorWatts+` / 1000 * 8760 * `+meanPrice, "per year")).
 			OverrideByName("per year", []dashboard.DynamicConfigValue{{Id: "unit", Value: unitEUR}}),
@@ -460,9 +386,9 @@ func detailPanels() []cog.Builder[dashboard.Panel] {
 
 	return []cog.Builder[dashboard.Panel]{
 		heat,
-		tile("Gas meter", "The gas meter's lifetime reading, to check against the meter itself.", unitM3,
+		answer("Gas meter", "The gas meter's lifetime reading, to check against the meter itself.", unitM3,
 			promInstant(`max(homewizard_gas_m3_total)`, "reading")),
-		tile("Power failures", "Lifetime counts from the meter. Each new failure is also marked on the time graphs.", "none",
+		answer("Power failures", "Lifetime counts from the meter. Each new failure is also marked on the time graphs.", "none",
 			promInstant(`max(homewizard_any_power_fail_count)`, "any"),
 			promInstant(`max(homewizard_long_power_fail_count)`, "long")),
 		graph("Voltage", "Voltage per phase at the meter.", unitVolt, 12).
@@ -491,7 +417,7 @@ func buildLeiden() (dashboard.Dashboard, error) {
 		// every day bar; bills are in this zone.
 		Timezone("Europe/Amsterdam").
 		Time("now-1d/d", "now+1d/d").
-		WithVariable(dashboard.NewDatasourceVariableBuilder(promVar).Label("Prometheus").Type("prometheus")).
+		WithVariable(promVariable()).
 		WithVariable(dashboard.NewDatasourceVariableBuilder(infinityVar).Label("energyd").Type("yesoreyeram-infinity-datasource").Regex("/^energyd$/")).
 		Annotation(dashboard.NewAnnotationQueryBuilder().
 			Name("Power failures").
@@ -501,38 +427,12 @@ func buildLeiden() (dashboard.Dashboard, error) {
 			Expr(`changes(homewizard_any_power_fail_count[5m]) > 0`).
 			TitleFormat("Power failure"))
 
-	rows := []struct {
-		title     string
-		collapsed bool
-		panels    []cog.Builder[dashboard.Panel]
-	}{
-		{"Answers", false, answersPanels()},
-		{"Today and tomorrow", false, todayPanels()},
-		{"This month", false, monthPanels()},
-		{"Gas and heating", false, gasPanels()},
-		{"Contract years", false, yearPanels()},
-		{"Detail", true, detailPanels()},
-	}
-
-	for _, r := range rows {
-		row := dashboard.NewRowBuilder(r.title)
-
-		if r.collapsed {
-			row = row.Collapsed(true)
-			for _, p := range r.panels {
-				row = row.WithPanel(p)
-			}
-
-			b = b.WithRow(row)
-
-			continue
-		}
-
-		b = b.WithRow(row)
-		for _, p := range r.panels {
-			b = b.WithPanel(p)
-		}
-	}
-
-	return b.Build()
+	return withRows(b, []row{
+		{"Answers", false, "", answersPanels()},
+		{"Today and tomorrow", false, "", todayPanels()},
+		{"This month", false, "", monthPanels()},
+		{"Gas and heating", false, "", gasPanels()},
+		{"Contract years", false, "", yearPanels()},
+		{"Detail", true, "", detailPanels()},
+	}).Build()
 }

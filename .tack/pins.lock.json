@@ -27,7 +27,6 @@
     "golink": "github:tailscale/golink",
     "golinkdiff": "github:kradalby/golinkdiff/main",
     "gotools": "github:golang/tools",
-    "grafana-incus": "https://grafana.com/api/dashboards/19727/revisions/2/download",
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
     "grafana-sloth": "https://grafana.com/api/dashboards/14348/revisions/5/download",
     "headscale": "github:juanfont/headscale/release-branch/0.30",
@@ -406,12 +405,6 @@
     "public": true,
     "tag": "v0.54.0",
     "version": "0.54.0"
-  },
-  "grafana-incus": {
-    "type": "fixed",
-    "url": "https://grafana.com/api/dashboards/19727/revisions/2/download",
-    "sha256": "sha256-3+f11v3qfTmM6poCwjUAlQmyZNs9X0TwcCdxFTreyuQ=",
-    "unpack": "file"
   },
   "grafana-node-exporter-full": {
     "type": "fixed",

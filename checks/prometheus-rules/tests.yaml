@@ -298,6 +298,9 @@ tests:
         values: "1000x30"
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="headscale"}'
         values: "1000x30"
+      # hermes has no site suffix; its instance name is the tailnet name.
+      - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="hermes"}'
+        values: "1000x30"
       # A guest with the same name on a different hypervisor cannot mask ts1p.
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="gigabuilder:8443", host="gigabuilder", name="ts1p"}'
         values: "1000x30"
@@ -713,6 +716,154 @@ tests:
             exp_annotations:
               summary: "Rex login server is unavailable on proton-ldn"
               description: "The Rex login server probe is failing, stale, or missing. Check rex-login-server.service, rex-tailscale-serve.service, and rex-login-server-health.timer."
+
+  # IncusOS hypervisors' own disks count like any host's. Their read-only
+  # image, scratch mounts and per-VM config datasets must stay quiet. A full
+  # root pages once through HypervisorLowDisk, not also InstanceLowDiskAbs;
+  # any other full host disk takes the generic pair.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="/dev/mapper/root", fstype="ext4", mountpoint="/"}'
+        values: "524288000x10"
+      - series: 'node_filesystem_avail_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/custom/default_backups", fstype="zfs", mountpoint="/var/lib/incus/storage-pools/local/custom/default_backups"}'
+        values: "524288000x10"
+      - series: 'node_filesystem_avail_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="/dev/mapper/usr", fstype="erofs", mountpoint="/usr"}'
+        values: "0x10"
+      - series: 'node_filesystem_avail_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="tmpfs", fstype="tmpfs", mountpoint="/var/lib/incus/guestapi"}'
+        values: "0x10"
+      - series: 'node_filesystem_avail_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/virtual-machines/dev", fstype="zfs", mountpoint="/var/lib/incus/storage-pools/local/virtual-machines/dev"}'
+        values: "523763712x10"
+      - series: 'node_filesystem_avail_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/virtual-machines/dev", fstype="zfs", mountpoint="/var/lib/incus/devices/dev/config.mount"}'
+        values: "523763712x10"
+      - series: 'node_filesystem_size_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="/dev/mapper/root", fstype="ext4", mountpoint="/"}'
+        values: "10485760000x10"
+      - series: 'node_filesystem_size_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/custom/default_backups", fstype="zfs", mountpoint="/var/lib/incus/storage-pools/local/custom/default_backups"}'
+        values: "10485760000x10"
+      - series: 'node_filesystem_size_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="/dev/mapper/usr", fstype="erofs", mountpoint="/usr"}'
+        values: "1000000000x10"
+      - series: 'node_filesystem_size_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="tmpfs", fstype="tmpfs", mountpoint="/var/lib/incus/guestapi"}'
+        values: "1000000x10"
+      - series: 'node_filesystem_size_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/virtual-machines/dev", fstype="zfs", mountpoint="/var/lib/incus/storage-pools/local/virtual-machines/dev"}'
+        values: "524288000x10"
+      - series: 'node_filesystem_size_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/virtual-machines/dev", fstype="zfs", mountpoint="/var/lib/incus/devices/dev/config.mount"}'
+        values: "524288000x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HypervisorLowDisk
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: incus
+              instance: core-ldn:8443
+              host: core-ldn
+              role: incus
+              device: /dev/mapper/root
+              fstype: ext4
+              mountpoint: /
+            exp_annotations:
+              summary: "Hypervisor core-ldn:8443: 500MB free on root filesystem"
+              description: "The Incus hypervisor root filesystem has less than 2GB free. This can prevent VM operations and daemon functionality."
+      - eval_time: 10m
+        alertname: InstanceLowDiskAbs
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: incus
+              instance: core-ldn:8443
+              host: core-ldn
+              role: incus
+              device: local/incus/custom/default_backups
+              fstype: zfs
+              mountpoint: /var/lib/incus/storage-pools/local/custom/default_backups
+            exp_annotations:
+              summary: "core-ldn:8443: 500MB free on local/incus/custom/default_backups @ /var/lib/incus/storage-pools/local/custom/default_backups"
+              description: "Less than 1GB of free disk space left on /var/lib/incus/storage-pools/local/custom/default_backups."
+      - eval_time: 10m
+        alertname: InstanceLowDiskPerc
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: incus
+              instance: core-ldn:8443
+              host: core-ldn
+              role: incus
+              device: /dev/mapper/root
+              fstype: ext4
+              mountpoint: /
+            exp_annotations:
+              summary: "core-ldn:8443: 5% free on /dev/mapper/root"
+              description: "Less than 10% of free disk space left on /."
+          - exp_labels:
+              severity: warning
+              job: incus
+              instance: core-ldn:8443
+              host: core-ldn
+              role: incus
+              device: local/incus/custom/default_backups
+              fstype: zfs
+              mountpoint: /var/lib/incus/storage-pools/local/custom/default_backups
+            exp_annotations:
+              summary: "core-ldn:8443: 5% free on local/incus/custom/default_backups"
+              description: "Less than 10% of free disk space left on /var/lib/incus/storage-pools/local/custom/default_backups."
+
+  # The 12h prediction reads the same filter: a real mount filling steadily
+  # fires, a per-VM config dataset falling just as fast does not.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_free_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/custom/default_backups", fstype="zfs", mountpoint="/var/lib/incus/storage-pools/local/custom/default_backups"}'
+        values: "100000000000-200000000x330"
+      - series: 'node_filesystem_free_bytes{job="incus", instance="core-ldn:8443", host="core-ldn", role="incus", device="local/incus/virtual-machines/dev", fstype="zfs", mountpoint="/var/lib/incus/devices/dev/config.mount"}'
+        values: "100000000000-200000000x330"
+    alert_rule_test:
+      - eval_time: 330m
+        alertname: InstanceLowDiskPrediction12Hours
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: incus
+              instance: core-ldn:8443
+              host: core-ldn
+              role: incus
+              device: local/incus/custom/default_backups
+              fstype: zfs
+              mountpoint: /var/lib/incus/storage-pools/local/custom/default_backups
+            exp_annotations:
+              summary: "core-ldn:8443: /var/lib/incus/storage-pools/local/custom/default_backups (local/incus/custom/default_backups) will be full in <12h"
+              description: "Disk /var/lib/incus/storage-pools/local/custom/default_backups (local/incus/custom/default_backups) on core-ldn:8443 is predicted to fill within 12 hours based on the last 3 hours of data."
+
+  # Without its agent a VM reports guest clock 0 and OOM kills 0. VM a loses
+  # its agent and gets it back with its count unchanged: no kill. VM b kills
+  # once with its agent up: one alert.
+  - interval: 1m
+    input_series:
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "1000+60x10 0x5 1600+60x10"
+      - series: 'incus_memory_OOM_kills_total{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "10x10 0x5 10x10"
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "1000+60x27"
+      - series: 'incus_memory_OOM_kills_total{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "10x12 11x14"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: IncusInstanceOOMKill
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: incus
+              host: core-ldn
+              project: default
+              name: b
+              type: virtual-machine
+            exp_annotations:
+              summary: "OOM kill in Incus VM b"
+              description: "An OOM kill was detected inside the Incus VM b (virtual-machine)."
+      - eval_time: 18m
+        alertname: IncusInstanceOOMKill
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: IncusInstanceOOMKill
+        exp_alerts: []
 
   # Host-dead vs exporter-broken split: h1 answers ping (scrape broken),
   # h2 does not (host down). Each fires exactly one of the pair.
