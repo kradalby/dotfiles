@@ -143,7 +143,7 @@ url = "kra:leidenquiz"
 
 # Upstream builds on unstable but takes its Go from stable.
 [inputs.services.headscale]
-url = "gh:juanfont/headscale/main"
+url = "gh:juanfont/headscale/release-branch/0.30"
 
 [inputs.services.golink]
 url = "ts:golink"
