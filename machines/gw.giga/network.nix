@@ -111,7 +111,13 @@ in
   networking.firewall = {
     # The global lists are mkForce'd so module defaults (openssh, mosh) cannot
     # open the WAN or the segments. Management is tailnet-only.
-    allowedTCPPorts = lib.mkForce [ ];
+    # 80/443 are the public proxy (proxy.nix), open on every interface: public
+    # v6 for the internal ::2 arrives on that segment, and guests reach the
+    # shared v4 from theirs.
+    allowedTCPPorts = lib.mkForce [
+      80
+      443
+    ];
     allowedUDPPorts = lib.mkForce [ ];
     allowedUDPPortRanges = lib.mkForce [ ];
     trustedInterfaces = [ "tailscale0" ];
