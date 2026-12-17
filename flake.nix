@@ -429,6 +429,7 @@
             inherit inputs;
           };
           backups = import ./checks/backups { inherit pkgs self; };
+          vhost = import ./checks/vhost { inherit pkgs self; };
           sqlite-backup = import ./modules/sqlite-backup/tests.nix { inherit pkgs; };
           sqlite-backup-ordering = import ./modules/sqlite-backup/ordering-test.nix { inherit pkgs; };
           # treefmt in check mode: fails when any file is unformatted, making
