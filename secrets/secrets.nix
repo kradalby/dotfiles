@@ -61,7 +61,7 @@ with builtins;
   "restic-core-oracldn-token.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "restic-dev-oracfurt-token.age".publicKeys = u ++ [ hosts.dev-oracfurt ];
   "restic-dev-ldn-token.age".publicKeys = u ++ [ hosts.dev-ldn ];
-  # dev.giga's host key joins once the VM exists (machines/dev.giga).
+  # dev.giga joins once its VM exists (machines/dev.giga/README.md).
   "restic-dev-giga-token.age".publicKeys = u;
   "restic-core-tjoda-token.age".publicKeys = u ++ [ hosts.core-tjoda ];
   "restic-storage-ldn-token.age".publicKeys = u ++ [ hosts.storage-ldn ];
