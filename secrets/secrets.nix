@@ -130,6 +130,23 @@ with builtins;
   # garage/tjoda/litestream-<host>/ for the tofu grants)
   "litestream-oracldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "litestream-oracfurt.age".publicKeys = u ++ [ hosts.dev-oracfurt ];
+  # Uncomment each line just before creating its file: checks.secrets-sync
+  # fails on a rule without a file, and headscale.giga leaves a feature off
+  # until its file exists.
+  # "litestream-giga.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # Its own restic repo password (machines/headscale.giga/restic.nix).
+  # "restic-headscale-giga-token.age".publicKeys = u ++ [ hosts.headscale-giga ];
+
+  # headscale.giga instances (machines/headscale.giga/*.nix). The Gigahost
+  # keys are each scoped to that instance's zone only.
+  # "headscale-sfiber-oidc-secret.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # "headscale-sfiber-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # "headscale-kradalby-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # "headscale-hsnet-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # The live servers' noise keys, added at migration only
+  # (machines/headscale.giga/README.md): the file switches the identity on.
+  # "headscale-kradalby-noise-private-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # "headscale-sfiber-noise-private-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
 
   # golink
   "golink-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
