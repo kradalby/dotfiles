@@ -30,7 +30,7 @@
     "grafana-incus": "https://grafana.com/api/dashboards/19727/revisions/2/download",
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
     "grafana-sloth": "https://grafana.com/api/dashboards/14348/revisions/5/download",
-    "headscale": "github:juanfont/headscale/main",
+    "headscale": "github:juanfont/headscale/release-branch/0.30",
     "herald": "https://github.com/herald-email/herald-mail-app/releases/download/{tag}/herald-{tag}-linux-amd64.tar.gz",
     "hermes-agent": "github:NousResearch/hermes-agent",
     "hermes-official-plugins": "github:NousResearch/hermes-official-plugins",
@@ -429,9 +429,9 @@
     "type": "github",
     "owner": "juanfont",
     "repo": "headscale",
-    "rev": "c2cac445a6946761fe5c0acdf83d2ac63ecce08f",
-    "narHash": "sha256-P/8bKD8sAT3aZ8GmLP5b7xV559d85ZMvveD5xpD1FZI=",
-    "lastModified": 1797439359,
+    "rev": "332a37e824eb9cad1e940143f4ce28b9452d1ee5",
+    "narHash": "sha256-rPcvIRXvpEbKHEhxP9Xv0LRMCuvVMzinDSpT0yr1N7c=",
+    "lastModified": 1797455591,
     "public": true
   },
   "herald": {
