@@ -247,6 +247,21 @@
               name = "headscale.giga";
             };
 
+            # VM on core.giga (IncusOS) for public web apps behind gw.giga.
+            "web.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "web.giga";
+            };
+
+            # Second dev box on core.giga (IncusOS), beside dev.ldn.
+            "dev.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              homeBase = home-manager;
+              name = "dev.giga";
+              # Agents build locally.
+              buildOnTarget = true;
+            };
+
             # protonmail-bridge (svc:proton-bridge) + the mail-triage agents.
             "proton.ldn" = box.nixosBox {
               arch = "x86_64-linux";
