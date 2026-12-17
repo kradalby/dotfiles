@@ -46,6 +46,8 @@
     enable = true;
     authKeyFile = config.age.secrets.headscale-sfiber-client-preauthkey.path;
     extraUpFlags = [ "--login-server=https://headscale.sandefjordfiber.no" ];
+    # Logtail goes to Tailscale Inc, which does not run this tailnet.
+    disableUpstreamLogging = true;
     extraSetFlags = [ "--hostname=gigabuilder" ];
   };
 

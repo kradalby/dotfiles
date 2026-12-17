@@ -33,6 +33,8 @@
         enable = true;
         tailscaleKeyPath = config.age.secrets.headscale-sfiber-authkey.path;
         loginServer = "https://headscale.sandefjordfiber.no";
+        # Logtail goes to Tailscale Inc, which does not run this tailnet.
+        disableUpstreamLogging = true;
 
         hostname = "s3-tjoda";
         backendPort = 3900;

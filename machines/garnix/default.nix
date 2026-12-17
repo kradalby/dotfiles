@@ -71,6 +71,8 @@ in
     enable = true;
     authKeyFile = config.age.secrets.headscale-sfiber-ci-preauthkey.path;
     extraUpFlags = [ "--login-server=https://headscale.sandefjordfiber.no" ];
+    # Logtail goes to Tailscale Inc, which does not run this tailnet.
+    disableUpstreamLogging = true;
     extraSetFlags = [ "--hostname=garnix" ];
     proxy = "socks";
     proxyListenAddress = ":1055";

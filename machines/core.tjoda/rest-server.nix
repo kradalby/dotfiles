@@ -33,6 +33,8 @@ in
     enable = true;
     tailscaleKeyPath = config.age.secrets.restic-sfiber-tskey.path;
     loginServer = "https://headscale.sandefjordfiber.no";
+    # Logtail goes to Tailscale Inc, which does not run this tailnet.
+    disableUpstreamLogging = true;
     hostname = "restic-tjoda";
     backendPort = port;
   };

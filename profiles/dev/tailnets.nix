@@ -22,6 +22,8 @@ in
     enable = true;
     authKeyFile = config.age.secrets.headscale-sfiber-client-preauthkey.path;
     extraUpFlags = [ "--login-server=https://headscale.sandefjordfiber.no" ];
+    # Logtail goes to Tailscale Inc, which does not run this tailnet.
+    disableUpstreamLogging = true;
     extraSetFlags = [
       "--hostname=${hostname}"
       # Routes advertised on the sfiber tailnet are unreachable without this.
@@ -38,6 +40,8 @@ in
     enable = true;
     authKeyFile = config.age.secrets.headscale-kradalby-preauthkey.path;
     extraUpFlags = [ "--login-server=https://headscale.kradalby.no" ];
+    # Logtail goes to Tailscale Inc, which does not run this tailnet.
+    disableUpstreamLogging = true;
     extraSetFlags = [
       "--hostname=${hostname}"
       # Userspace mode hands inbound connections to host loopback, and that
