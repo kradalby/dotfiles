@@ -1001,6 +1001,19 @@ in
         job = aspargesJob;
         calendar = config.services.asparges.calendarURL != null;
       })
+      # Generated and tested beside each service's code, from its flake.
+      (inputs.ghdl.lib.prometheusRules {
+        inherit pkgs;
+        job = "ghdl";
+      })
+      (inputs.tsnixcache.lib.prometheusRules {
+        inherit pkgs;
+        job = "tsnixcache";
+      })
+      (inputs.ts1p.lib.prometheusRules {
+        inherit pkgs;
+        job = "ts1p";
+      })
       # Generated and tested beside each package's code (pkgs/<name>).
       (pkgs.energyd.prometheusRules { job = "energyd"; })
       (pkgs.oci-usage-exporter.prometheusRules { job = "oci-usage"; })
@@ -1720,32 +1733,6 @@ in
                   description = "The weekly restore + integrity check has not succeeded recently; the sqlite replicas may not be restorable. Check litestream-restore-test.service.";
                 };
               }
-              {
-                alert = "GhdlScrapeStale";
-                # Per-source freshness: a source (github_release/dockerhub/ghcr)
-                # that stops updating while the exporter is still up — e.g. the
-                # GHCR HTML scrape breaking — goes stale after 36h (daily scrape
-                # plus margin).
-                expr = "time() - ghdl_last_success_timestamp > 36 * 3600";
-                for = "1h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "ghdl source {{ $labels.source }} is stale";
-                  description = "ghdl has not had a successful {{ $labels.source }} collection in over 36h. The source API or scrape may have broken.";
-                };
-              }
-              {
-                alert = "GhdlMetricsMissing";
-                # Canary against metric renames: exporter up but the health
-                # metric gone (version bump, or no collection ever succeeded).
-                expr = ''absent(ghdl_last_success_timestamp) and on() up{job="ghdl"} == 1'';
-                for = "15m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "ghdl is up but ghdl_last_success_timestamp is absent";
-                  description = "The ghdl metric names changed (version bump?), or no collection has ever succeeded. All ghdl freshness alerts are blind until fixed.";
-                };
-              }
               # Syncthing folder states verified against pinned 2.0.15 source:
               # 0=idle … 8=error (lib/model/folderstate.go).
               {
@@ -2043,20 +2030,6 @@ in
                   description = "Parse errors mean the log format drifted; nginxlog_http_response_count_total is silently undercounting and the nginx SLO is blind.";
                 };
               }
-              {
-                alert = "Ts1pOpAuthFailed";
-                # A revoked/expired 1Password service-account credential —
-                # otherwise hidden behind the 24h secret cache until it drains.
-                # ts1p_op_auth_failed_total is a varz counter (source-verified);
-                # requires the ts1p /metrics fork + tcp:443 ACL to setec.
-                expr = "increase(ts1p_op_auth_failed_total[30m]) > 0";
-                for = "5m";
-                labels.severity = "critical";
-                annotations = {
-                  summary = "ts1p (setec) 1Password authentication is failing";
-                  description = "The fleet secrets server cannot authenticate to 1Password; secret warms will fail once the cache drains.";
-                };
-              }
             ];
           }
 
@@ -2288,27 +2261,6 @@ in
                 };
               }
 
-              {
-                alert = "TsnixcacheDiskFull";
-                # tsnixcache is the ONLY GC on gigabuilder's nix store (fleet
-                # GC is force-disabled); if GC wedges, the build host fills up.
-                expr = "tsnixcache_gc_disk_used_pct > 97";
-                for = "1h";
-                labels.severity = "critical";
-                annotations = {
-                  summary = "tsnixcache store disk {{ $value }}% full";
-                  description = "GC is not keeping up (or is broken) on gigabuilder; builds will start failing when the store fills.";
-                };
-              }
-              {
-                alert = "TsnixcacheGCErrors";
-                expr = "increase(tsnixcache_gc_errors_total[1h]) > 0";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "tsnixcache GC reporting errors";
-                  description = "Garbage collection on the fleet nix cache is failing; disk-full follows if this persists.";
-                };
-              }
               {
                 alert = "IncusInstanceOOMKill";
                 expr = "increase(incus_memory_OOM_kills_total[5m]) > 0";

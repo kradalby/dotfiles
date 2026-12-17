@@ -28,8 +28,21 @@ let
     calendar = aspargesCfg.calendarURL != null;
   };
 
-  # In-repo packages' rules; their promtool tests live beside each package.
+  # Rules shipped by services and in-repo packages; their promtool tests live
+  # beside each one's code.
   packageRules = [
+    (inputs.ghdl.lib.prometheusRules {
+      inherit pkgs;
+      job = "ghdl";
+    })
+    (inputs.tsnixcache.lib.prometheusRules {
+      inherit pkgs;
+      job = "tsnixcache";
+    })
+    (inputs.ts1p.lib.prometheusRules {
+      inherit pkgs;
+      job = "ts1p";
+    })
     (pkgs.energyd.prometheusRules { job = "energyd"; })
     (pkgs.oci-usage-exporter.prometheusRules { job = "oci-usage"; })
     (pkgs.github-star-feed.prometheusRules { job = "github-star-feed"; })
@@ -97,9 +110,6 @@ let
       "TjodaPingDown"
       "TlsCertExpiringSoon"
       "TlsCertExpiryCritical"
-      "Ts1pOpAuthFailed"
-      "TsnixcacheDiskFull"
-      "TsnixcacheGCErrors"
       "ZFSPoolMissing"
       "ZFSPoolSpaceCritical"
       "ZFSPoolSpaceWarning"
