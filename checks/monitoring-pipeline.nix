@@ -173,6 +173,38 @@ pkgs.testers.runNixOSTest {
                     host = "other-severity-host";
                   };
                 }
+                # One host and job scrape several headscale servers: a down
+                # exporter mutes its own server's alerts, never a sibling's.
+                {
+                  alert = "ExporterDown";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    job = "headscale";
+                    host = "headscale-test-host";
+                    headscale = "down";
+                  };
+                }
+                {
+                  alert = "HeadscaleSiblingTest";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    job = "headscale";
+                    host = "headscale-test-host";
+                    headscale = "down";
+                  };
+                }
+                {
+                  alert = "HeadscaleSiblingTest";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    job = "headscale";
+                    host = "headscale-test-host";
+                    headscale = "up";
+                  };
+                }
               ];
             }
           ];
@@ -351,5 +383,20 @@ pkgs.testers.runNixOSTest {
         ("severity-test-host", "critical", "/critical"),
         ("other-severity-host", "warning", "/discord"),
     }, severity
+
+    # ExporterDown carries headscale=down too, so both labels arrive only
+    # once the sibling's alert and the source have been delivered.
+    for headscale in ["up", "down"]:
+        machine.wait_until_succeeds(
+            f"grep -q '\"headscale\": \"{headscale}\"' /tmp/hits", timeout=120
+        )
+    hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
+    siblings = {
+        a["labels"]["headscale"]
+        for hit in hits
+        for a in hit["alerts"]
+        if a["labels"]["alertname"] == "HeadscaleSiblingTest"
+    }
+    assert siblings == {"up"}, siblings
   '';
 }

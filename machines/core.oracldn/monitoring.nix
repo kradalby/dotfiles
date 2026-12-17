@@ -322,6 +322,27 @@ let
   # from the asparges flake, parameterised by it.
   aspargesJob = config.services.asparges.hostname;
 
+  # headscale servers, labelled `headscale=<name>` so alerts say which one
+  # fired. headscale.giga's come from its own config; its host port is
+  # 9090 + id (modules/headscales.nix), DNATed to the container.
+  headscaleGigaConfig = inputs.self.nixosConfigurations.headscale-giga.config;
+  headscaleGiga = headscaleGigaConfig.services.headscales;
+  # Instances on headscale.giga that serve real nodes. Add a name at cutover:
+  # until then it is empty by design and must not trip HeadscaleNodestoreEmpty.
+  headscaleGigaLive = [ ];
+  headscaleTargets = [
+    {
+      name = "kradalby";
+      target = "core-oracldn:54910";
+      live = true;
+    }
+  ]
+  ++ lib.mapAttrsToList (name: icfg: {
+    inherit name;
+    target = "headscale-giga:${toString (9090 + icfg.id)}";
+    live = lib.elem name headscaleGigaLive;
+  }) headscaleGiga;
+
   # absent() retains equality matchers, but cannot recover scrape relabels.
   # Supply the backing labels explicitly so daemon/host inhibition still
   # works when a guest's series has disappeared.
@@ -618,11 +639,29 @@ in
       (scrapeJob "oci-usage" [ "localhost:63461" ])
       (scrapeJob "energyd" [ "localhost:63463" ])
       (scrapeJob "github-star-feed" [ config.services.github-star-feed.listenAddr ])
-      (scrapeJob "litestream" [
-        "core-oracldn:54909"
-        "dev-oracfurt:54909"
-      ])
-      (scrapeJob "headscale" [ "core-oracldn:54910" ])
+      (scrapeJob "litestream" (
+        [
+          "core-oracldn:54909"
+          "dev-oracfurt:54909"
+        ]
+        # On once its bucket key exists (machines/headscale.giga/litestream.nix).
+        ++ lib.optional headscaleGigaConfig.services.litestream.enable "headscale-giga:54909"
+      ))
+      (
+        (scrapeJob "headscale" [ ])
+        // {
+          # `live` is a label on the target, not a matcher built from a list,
+          # so the empty-nodestore alert cannot lose a live instance to an
+          # empty or mistyped list.
+          static_configs = map (t: {
+            targets = [ t.target ];
+            labels = {
+              headscale = t.name;
+            }
+            // lib.optionalAttrs t.live { live = "true"; };
+          }) headscaleTargets;
+        }
+      )
 
       # atuin shell-history sync server on dev.oracfurt (native metrics).
       # up{job="atuin"} feeds the generic scrape-success burn-rate SLO.
@@ -2220,12 +2259,12 @@ in
               {
                 alert = "HeadscaleNodestoreEmpty";
                 # The fingerprint of a bad restore / wiped sqlite: process up,
-                # zero nodes.
-                expr = "headscale_nodestore_nodes == 0";
+                # zero nodes. Live instances only (headscaleGigaLive).
+                expr = ''headscale_nodestore_nodes{live="true"} == 0'';
                 for = "15m";
                 labels.severity = "critical";
                 annotations = {
-                  summary = "Headscale reports zero nodes";
+                  summary = "Headscale {{ $labels.headscale }} on {{ $labels.host }} reports zero nodes";
                   description = "The node table is empty while headscale runs — wiped or corrupt database, or a bad litestream restore.";
                 };
               }
@@ -2236,7 +2275,7 @@ in
                 for = "10m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "Headscale nodestore queue depth {{ $value }}";
+                  summary = "Headscale {{ $labels.headscale }} on {{ $labels.host }} nodestore queue depth {{ $value }}";
                   description = "Write operations are queueing — sqlite contention or an overloaded event loop.";
                 };
               }
@@ -2254,7 +2293,7 @@ in
                 for = "15m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "Headscale resource pressure on {{ $labels.instance }}";
+                  summary = "Headscale {{ $labels.headscale }} resource pressure on {{ $labels.host }}";
                   description = "File descriptors, CPU, goroutines, or RSS are far above baseline — headscale is overloaded or leaking.";
                 };
               }
@@ -2680,9 +2719,12 @@ in
             # ExporterDown by hypervisor; inhibiting it back would mute both.
             source_matchers = [ "alertname=\"ExporterDown\"" ];
             target_matchers = [ "alertname!~\"ExporterDown|NodeExporterDown|IncusDaemonDown\"" ];
+            # headscale: one host and job scrape several servers, and one
+            # down must not mute its siblings. Absent on both sides elsewhere.
             equal = [
               "host"
               "job"
+              "headscale"
             ];
           }
           {
