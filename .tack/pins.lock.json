@@ -20,7 +20,7 @@
     "freshrss-mcp": "github:ni-c/freshrss-mcp",
     "garnix-ci": "github:kradalby/garnix/nixos-2611",
     "garnixlogs": "github:kradalby/garnixlogs",
-    "ghdl": "github:kradalby/ghdl",
+    "ghdl": "github:kradalby/ghdl/alerts-go",
     "github-coauthors.nvim": "github:cwebster2/github-coauthors.nvim",
     "github-mcp-server": "github:github/github-mcp-server",
     "go": "https://go.dev/dl/go{version}.src.tar.gz",
@@ -71,9 +71,9 @@
     "tasmota-exporter": "github:kradalby/tasmota-exporter",
     "tasmota-homekit": "github:kradalby/tasmota-homekit",
     "treefmt-nix": "github:numtide/treefmt-nix",
-    "ts1p": "github:kradalby/ts1p/main",
+    "ts1p": "github:kradalby/ts1p/alerts-go",
     "tsidp": "github:tailscale/tsidp",
-    "tsnixcache": "github:kradalby/tsnixcache/main",
+    "tsnixcache": "github:kradalby/tsnixcache/alerts-go",
     "unifi-mcp": "github:yo61/unifi-mcp",
     "vim-plist": "github:darfink/vim-plist",
     "z2m-homekit": "github:kradalby/z2m-homekit"
@@ -333,9 +333,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "ghdl",
-    "rev": "2a7897ad6ce10ebe4ef9e58b4f5af606d8bf0325",
-    "narHash": "sha256-t8+IFss/jkUnaKG1v+GSo0uMNwLhF0rSG6gFQbAofmk=",
-    "lastModified": 1796723330,
+    "rev": "be1fa9bf31bc858b2b4d8c2fc4f54cb1282c4dd7",
+    "narHash": "sha256-GmO0gah6Si7/zjuDMT/hVlE1fLp1Qlh8wEk6KrQK/ac=",
+    "lastModified": 1797522466,
     "public": true
   },
   "github-coauthors.nvim": {
@@ -869,9 +869,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "ts1p",
-    "rev": "003d775ec05e77beb08b798a27de203add7eaca1",
-    "narHash": "sha256-J+mRklppP1QpdMuk38LsLnfvooRVtk2G0xyYIeXevQc=",
-    "lastModified": 1796723490,
+    "rev": "7e4cb9e6946515b14f9288c3f61e68063edb758a",
+    "narHash": "sha256-S0yLShSTdbY18Mj+bzrLmvtdoG/DvthYrKQmOGaAUHM=",
+    "lastModified": 1798038291,
     "public": true
   },
   "tsidp": {
@@ -887,9 +887,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsnixcache",
-    "rev": "727ae3e16e49a3250666d0ef5801203f30db62e4",
-    "narHash": "sha256-VtdZ37Gbp0M1vIzDybiJWiIWHreslfYtyAhE3Qd2O70=",
-    "lastModified": 1796723504,
+    "rev": "37bee2e0b6c790f639e52ed451e379487726a649",
+    "narHash": "sha256-1OQfEuUmq5kZ7CbwvB5tRe9BwAMliDs6hbxmqfncoZA=",
+    "lastModified": 1798038915,
     "public": true
   },
   "unifi-mcp": {

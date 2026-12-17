@@ -131,7 +131,7 @@ url = "kra:tasmota-exporter"
 url = "kra:homewizard-p1-exporter"
 
 [inputs.services.ghdl]
-url = "kra:ghdl"
+url = "kra:ghdl/alerts-go"
 
 # aspargesgaarden.no; branch asparges until it replaces the Pages site on main.
 # headscale is only its VM-test control server.
@@ -156,7 +156,7 @@ url = "kra:hugin"
 
 # setec-compatible secrets server.
 [inputs.services.ts1p]
-url = "kra:ts1p/main"
+url = "kra:ts1p/alerts-go"
 
 # Go links changed since the last look.
 [inputs.services.golinkdiff]
@@ -192,7 +192,7 @@ url = "kra:garnixlogs"
 
 # Nix binary cache served over tailscale.
 [inputs.ci.tsnixcache]
-url = "kra:tsnixcache/main"
+url = "kra:tsnixcache/alerts-go"
 
 ## apps
 
