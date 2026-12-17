@@ -30,6 +30,11 @@ let
     host: inputs.self.nixosConfigurations.${host}.config.systemd.services ? codex-remote-control
   ) allHosts;
   devHosts = lib.concatStringsSep "|" devHostList;
+  # A dev host advertises its syncthing VIP only while syncthing runs.
+  syncthingDevHosts = lib.filter (
+    host:
+    inputs.self.nixosConfigurations.${host}.config.services.tailscale.services ? "syncthing-${host}"
+  ) devHostList;
 
   scratchHosts = lib.concatStringsSep "|" (
     lib.filter (
@@ -291,7 +296,7 @@ let
     "z2m-homekit" = "home-ldn";
   }
   # profiles/dev gives each dev host its own syncthing VIP.
-  // lib.listToAttrs (map (host: lib.nameValuePair "syncthing-${host}" host) devHostList);
+  // lib.listToAttrs (map (host: lib.nameValuePair "syncthing-${host}" host) syncthingDevHosts);
   vipTargetRelabels = lib.mapAttrsToList (vip: host: {
     source_labels = [ "host" ];
     regex = builtins.replaceStrings [ "." ] [ ''\.'' ] vip;
@@ -652,7 +657,7 @@ in
           "syncthing-tjoda:80"
           "syncthing-bassan:80"
         ]
-        ++ map (host: "syncthing-${host}:80") devHostList
+        ++ map (host: "syncthing-${host}:80") syncthingDevHosts
       ))
 
       # Garage metrics (litestream's replica target, tjoda only), on the

@@ -13,14 +13,15 @@ in
 
   # Secondary Tailscale instance: headscale.sandefjordfiber.no.
   # The key file is shared and single-use: a new host needs a fresh key in it
-  # and itself as a recipient.
+  # and itself as a recipient. Gated so a host can stay off until then.
   # Userspace networking (no TUN conflicts with the primary instance).
-  age.secrets.headscale-sfiber-client-preauthkey = {
+  age.secrets.headscale-sfiber-client-preauthkey = lib.mkIf config.services.tailscales.sfiber.enable {
     file = ../../secrets/headscale-sfiber-client-preauthkey.age;
   };
   services.tailscales.sfiber = {
     enable = true;
-    authKeyFile = config.age.secrets.headscale-sfiber-client-preauthkey.path;
+    # `or null`: the secret is gone while the instance is off.
+    authKeyFile = config.age.secrets.headscale-sfiber-client-preauthkey.path or null;
     extraUpFlags = [ "--login-server=https://headscale.sandefjordfiber.no" ];
     # Logtail goes to Tailscale Inc, which does not run this tailnet.
     disableUpstreamLogging = true;
@@ -40,7 +41,7 @@ in
   };
   services.tailscales.headscale = {
     enable = true;
-    authKeyFile = config.age.secrets.headscale-kradalby-preauthkey.path;
+    authKeyFile = config.age.secrets.headscale-kradalby-preauthkey.path or null;
     extraUpFlags = [ "--login-server=https://headscale.kradalby.no" ];
     # Logtail goes to Tailscale Inc, which does not run this tailnet.
     disableUpstreamLogging = true;
