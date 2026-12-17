@@ -30,8 +30,8 @@ in
       homeBase ? null,
       name,
       modules ? [ ],
-      # Default off: nodes don't build (max-jobs = 0 below). dev.ldn is the
-      # sole builder and opts back in with buildOnTarget = true.
+      # Default off: nodes don't build (max-jobs = 0 below). A host that
+      # builds opts back in with buildOnTarget = true; dev.ldn builds deploys.
       buildOnTarget ? false,
     }:
     nixpkgs.lib.nixosSystem {
