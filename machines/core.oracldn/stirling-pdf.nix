@@ -39,7 +39,12 @@ lib.mkMerge [
       ports = [
         "127.0.0.1:${toString port}:8080/tcp"
       ];
-      environment = { };
+      # Never send usage data; posthog and scarf follow analytics only when unset.
+      environment = {
+        SYSTEM_ENABLEANALYTICS = "false";
+        SYSTEM_ENABLEPOSTHOG = "false";
+        SYSTEM_ENABLESCARF = "false";
+      };
       volumes = [
       ];
     };

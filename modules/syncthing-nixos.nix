@@ -573,6 +573,12 @@ let
         '';
       };
     };
+
+    # Never send usage data or crash reports, whatever the GUI was told.
+    config.settings.options = {
+      urAccepted = -1;
+      crashReportingEnabled = false;
+    };
   };
 in
 {
