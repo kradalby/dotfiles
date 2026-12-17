@@ -2,6 +2,7 @@
   lib,
   buildGoModule,
   runCommand,
+  prometheus,
 }:
 buildGoModule (finalAttrs: {
   pname = "dashboards";
@@ -16,6 +17,8 @@ buildGoModule (finalAttrs: {
   # Tests check panels against the metrics and fields of the services they chart,
   # because a rename there leaves a panel silently empty here.
   env.ENERGYD_SRC = "${../energyd}";
+  # Query tests evaluate PromQL against fixtures; without promtool they skip.
+  env.PROMTOOL = lib.getExe' prometheus.cli "promtool";
 
   # Build() validates each model, so a broken dashboard fails this derivation
   # rather than shipping.

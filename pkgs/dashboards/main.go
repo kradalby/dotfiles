@@ -16,6 +16,7 @@ import (
 
 //nolint:staticcheck // v1 model required for portable file-based provisioning
 var builders = map[string]func() (dashboard.Dashboard, error){
+	"incus":  buildIncus,
 	"leiden": buildLeiden,
 }
 

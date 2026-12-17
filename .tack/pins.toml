@@ -347,11 +347,6 @@ url = "gh:darfink/vim-plist"
 [inputs.nvim-plugins."github-coauthors.nvim"]
 url = "gh:cwebster2/github-coauthors.nvim"
 
-## dashboards
-
-[inputs.dashboards.grafana-incus]
-url = "https://grafana.com/api/dashboards/19727/revisions/2/download"
-
 [inputs.dashboards.grafana-node-exporter-full]
 url = "https://grafana.com/api/dashboards/1860/revisions/46/download"
 
