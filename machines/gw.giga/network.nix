@@ -16,6 +16,8 @@ let
   lans = map lanOf (lib.attrNames segments);
   # Only staging needs IPv6 on a LAN interface.
   v6Segment = "internal";
+  # Rendered, not written here: it changes during the cutover.
+  publicV4 = lib.head (lib.splitString "/" net.wan.address4);
 in
 {
   my.wan = wan;
@@ -109,15 +111,9 @@ in
   };
 
   networking.firewall = {
-    # The global lists are mkForce'd so module defaults (openssh, mosh) cannot
-    # open the WAN or the segments. Management is tailnet-only.
-    # 80/443 are the public proxy (proxy.nix), open on every interface: public
-    # v6 for the internal ::2 arrives on that segment, and guests reach the
-    # shared v4 from theirs.
-    allowedTCPPorts = lib.mkForce [
-      80
-      443
-    ];
+    # The global lists are mkForce'd so module defaults (openssh, mosh, nginx)
+    # cannot open the WAN or the segments. Management is tailnet-only.
+    allowedTCPPorts = lib.mkForce [ ];
     allowedUDPPorts = lib.mkForce [ ];
     allowedUDPPortRanges = lib.mkForce [ ];
     trustedInterfaces = [ "tailscale0" ];
@@ -128,6 +124,16 @@ in
         config.services.tailscale.relayServerPort
       ];
     });
+
+    # The public proxy (proxy.nix) answers on the public addresses only, never
+    # on gw's private segment legs. The public v4 is reachable from the WAN and
+    # from every segment, as from anywhere on the internet. Public v6 for gw's
+    # published address arrives on its v6 segment, where its only global
+    # address is that one; other segments are refused /48 v6 by the host.
+    extraInputRules = ''
+      ip daddr ${publicV4} tcp dport { 80, 443 } accept comment "public proxy"
+      iifname "${lanOf v6Segment}" ip6 daddr != fe80::/10 tcp dport { 80, 443 } accept comment "public proxy"
+    '';
 
     filterForward = true;
     # mkBefore: networking.nat accepts segment -> WAN for both families, and
