@@ -1,5 +1,11 @@
-# Base VM on core.giga (IncusOS) that will run headscale; see ../core.giga/README.md.
-{ config, lib, ... }:
+# VM on core.giga (IncusOS) running several headscale servers in containers;
+# see README.md and ../core.giga/README.md.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   sshKeys = import ../../metadata/ssh.nix;
 in
@@ -9,6 +15,12 @@ in
     ../../common/incus.nix
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
+    ../../modules/headscales.nix
+    ./sfiber.nix
+    ./kradalby.nix
+    ./hsnet.nix
+    ./litestream.nix
+    ./restic.nix
   ];
 
   networking = {
@@ -27,6 +39,16 @@ in
   # Management is tailnet-only: nothing opens on the segment.
   services.openssh.openFirewall = lib.mkForce false;
   networking.firewall.allowedUDPPortRanges = lib.mkForce [ ];
+
+  services.tailscale.tags = [
+    # tag:server: the grants that let tag:monitoring scrape this host.
+    "tag:server"
+    # backup-client: the restic rest-servers accept only this tag (restic.nix).
+    "tag:backup-client"
+  ];
+
+  # The restore and migration steps in README.md check databases with it.
+  environment.systemPackages = [ pkgs.sqlite ];
 
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
   users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;

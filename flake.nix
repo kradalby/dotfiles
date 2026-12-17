@@ -424,6 +424,7 @@
           prometheus-rules = import ./checks/prometheus-rules { inherit pkgs self inputs; };
           monitoring-pipeline = import ./checks/monitoring-pipeline.nix { inherit pkgs self; };
           umami = import ./checks/umami.nix { inherit pkgs self; };
+          headscales = import ./checks/headscales.nix { inherit pkgs inputs; };
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };
