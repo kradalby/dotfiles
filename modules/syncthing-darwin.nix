@@ -502,6 +502,12 @@ in
       '';
     in
     {
+      # Never send usage data or crash reports, whatever the GUI was told.
+      services.syncthing.extraOptions.options = {
+        urAccepted = -1;
+        crashReportingEnabled = false;
+      };
+
       launchd.user.agents = {
         syncthing = {
           # Syncthing will have to be added manually to "Allow disk access" in

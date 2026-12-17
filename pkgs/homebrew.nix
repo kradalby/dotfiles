@@ -1,4 +1,8 @@
 _: {
+  # Never send usage data. Activation runs brew under sudo with a clean env,
+  # so the shell variable alone misses it.
+  environment.variables.HOMEBREW_NO_ANALYTICS = "1";
+
   homebrew = {
     enable = true;
 
@@ -10,6 +14,7 @@ _: {
       cleanup = "zap"; # zap;
       autoUpdate = true;
       upgrade = true;
+      extraEnv.HOMEBREW_NO_ANALYTICS = "1";
     };
 
     brews = [
