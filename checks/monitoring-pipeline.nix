@@ -173,6 +173,42 @@ pkgs.testers.runNixOSTest {
                     host = "other-severity-host";
                   };
                 }
+                {
+                  alert = "HypervisorLowDisk";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "critical";
+                    host = "disk-test-host";
+                    instance = "disk-test-host:8443";
+                    job = "incus";
+                    device = "/dev/sda2";
+                    mountpoint = "/";
+                  };
+                }
+                {
+                  alert = "InstanceLowDiskPerc";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    host = "disk-test-host";
+                    instance = "disk-test-host:8443";
+                    job = "incus";
+                    device = "/dev/sda2";
+                    mountpoint = "/";
+                  };
+                }
+                {
+                  alert = "InstanceLowDiskPerc";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    host = "disk-test-host";
+                    instance = "disk-test-host:8443";
+                    job = "incus";
+                    device = "/dev/sdb1";
+                    mountpoint = "/var/lib/incus";
+                  };
+                }
               ];
             }
           ];
@@ -360,5 +396,20 @@ pkgs.testers.runNixOSTest {
         ("severity-test-host", "critical", "/critical"),
         ("other-severity-host", "warning", "/discord"),
     }, severity
+
+    # A critically low root inhibits its own percentage warning, not the
+    # warning for another filesystem on the same host.
+    machine.wait_until_succeeds("grep -q /var/lib/incus /tmp/hits", timeout=120)
+    hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
+    disks = {
+        (a["labels"]["alertname"], a["labels"]["mountpoint"], hit["path"])
+        for hit in hits
+        for a in hit["alerts"]
+        if a["labels"].get("host") == "disk-test-host"
+    }
+    assert disks == {
+        ("HypervisorLowDisk", "/", "/critical"),
+        ("InstanceLowDiskPerc", "/var/lib/incus", "/discord"),
+    }, disks
   '';
 }

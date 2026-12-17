@@ -203,13 +203,18 @@ let
           preferred_ip_protocol: ip4
   '';
 
-  # Filesystem filter for disk alerts — excludes virtual, boot, and Incus
-  # filesystems. Incus guests have dedicated alerts (role="incus"), but the
-  # Incus *host* carries no role label, so two host-side mounts leak through and
-  # storm on every build spike: /var/lib/lxcfs (fuse.lxcfs always reports 0 free)
-  # and the per-VM /var/lib/incus/devices/*.mount config datasets (~500MB ZFS
-  # metadata, not the real VM disk). Exclude both by fstype and mountpoint.
-  diskFilter = ''fstype!~"(tmpfs|ramfs|fuse.lxcfs)",mountpoint!~"^/boot.?/?.*",mountpoint!~"^/var/lib/incus/devices/.*",role!="incus"'';
+  # Filesystem filter for disk alerts: real, writable filesystems only.
+  # Excluded: scratch (tmpfs, ramfs), fuse.lxcfs (always reports 0 free),
+  # read-only images (IncusOS mounts /usr as erofs), boot (its own alert), and
+  # the per-VM config datasets (ZFS metadata, not the VM disk), which Incus
+  # mounts under devices/ and, on IncusOS, again under storage-pools/.
+  # Guest filesystems never appear here: Incus exports them as
+  # incus_filesystem_*, so the hypervisors' own disks are judged like any host's.
+  # IncusOS's root has HypervisorLowDisk, at a higher threshold; the generic
+  # absolute alert skips it so one full disk pages once.
+  hypervisorRoot = ''node_filesystem_avail_bytes{role="incus",fstype="ext4",mountpoint="/"}'';
+
+  diskFilter = ''fstype!~"(tmpfs|ramfs|fuse.lxcfs|erofs|squashfs)",mountpoint!~"^/boot.?/?.*",mountpoint!~"^/var/lib/incus/(devices|storage-pools/[^/]+/virtual-machines)/.*"'';
 
   # Every job carries a port-free "host" label so Alertmanager can group and
   # inhibit per machine; the instance label includes the port, which made the
@@ -1192,7 +1197,7 @@ in
               }
               {
                 alert = "InstanceLowDiskAbs";
-                expr = "node_filesystem_avail_bytes{${diskFilter}} / 1024 / 1024 < 1024";
+                expr = "node_filesystem_avail_bytes{${diskFilter}} / 1024 / 1024 < 1024 unless ${hypervisorRoot}";
                 for = "5m";
                 labels.severity = "critical";
                 annotations = {
@@ -2654,7 +2659,7 @@ in
               }
               {
                 alert = "HypervisorLowDisk";
-                expr = ''node_filesystem_avail_bytes{role="incus",fstype="ext4",mountpoint="/"} / 1024 / 1024 < 2048'';
+                expr = "${hypervisorRoot} / 1024 / 1024 < 2048";
                 for = "5m";
                 labels.severity = "critical";
                 annotations = {
@@ -2811,6 +2816,20 @@ in
               {
                 webhook_url = "$DISCORD_WEBHOOK_URL";
               }
+            ];
+          }
+          {
+            # A disk that is critically low is also under 10% free. The
+            # percentage warning stays an early signal, but not a second page
+            # for the same filesystem; another filesystem's warning still goes.
+            source_matchers = [ ''alertname=~"HypervisorLowDisk|InstanceLowDiskAbs"'' ];
+            target_matchers = [ ''alertname="InstanceLowDiskPerc"'' ];
+            equal = [
+              "host"
+              "instance"
+              "job"
+              "device"
+              "mountpoint"
             ];
           }
           {
