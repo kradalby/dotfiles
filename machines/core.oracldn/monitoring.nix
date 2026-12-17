@@ -2554,9 +2554,18 @@ in
                   description = "Garbage collection on the fleet nix cache is failing; disk-full follows if this persists.";
                 };
               }
+              # Incus leaves OOM kills and link errors at 0 for Linux VMs, since
+              # its agent does not fill them, and its swap is only the cached
+              # part, so it under-reads. OOMKill, SwapThrash and
+              # NetworkInterfaceErrors, from the guests' node exporters, are the
+              # ones that fire; IncusInstanceOOMKill, IncusInstanceSwapHigh and
+              # IncusInstanceNetworkErrors start to work once the agent does.
               {
                 alert = "IncusInstanceOOMKill";
-                expr = "increase(incus_memory_OOM_kills_total[5m]) > 0";
+                # Without its agent a VM reports a guest clock and OOM count of
+                # 0; increase() would read the agent's return as new kills. A
+                # kill during an agent gap of 5m or more is missed.
+                expr = "increase((incus_memory_OOM_kills_total and on (host, project, name) incus_time_seconds > 0)[5m:]) > 0";
                 for = "1m";
                 labels.severity = "critical";
                 annotations = {
@@ -2566,7 +2575,9 @@ in
               }
               {
                 alert = "IncusInstanceMemoryPressure";
-                expr = "(incus_memory_MemAvailable_bytes / incus_memory_MemTotal_bytes) < 0.10";
+                # Without its agent a VM's available memory is the host's
+                # estimate, total minus QEMU's RSS, which reads near zero.
+                expr = "(incus_memory_MemAvailable_bytes / incus_memory_MemTotal_bytes and on (host, project, name) incus_time_seconds > 0) < 0.10";
                 for = "5m";
                 labels.severity = "warning";
                 annotations = {
@@ -2576,7 +2587,8 @@ in
               }
               {
                 alert = "IncusInstanceSwapHigh";
-                expr = "incus_memory_Swap_bytes > 1e9";
+                # Without its agent a VM's swap is not the guest's own.
+                expr = "incus_memory_Swap_bytes > 1e9 and on (host, project, name) incus_time_seconds > 0";
                 for = "15m";
                 labels.severity = "warning";
                 annotations = {
@@ -2586,6 +2598,9 @@ in
               }
               {
                 alert = "IncusInstanceNetworkErrors";
+                # No agent guard: without it Incus names the NIC by its device
+                # in the VM's config, a series of its own unless the guest uses
+                # the same name.
                 expr = ''rate(incus_network_receive_errs_total{device!="lo"}[5m]) + rate(incus_network_transmit_errs_total{device!="lo"}[5m]) > 0'';
                 for = "5m";
                 labels.severity = "warning";
@@ -2793,6 +2808,20 @@ in
             ];
           }
           {
+            # A disk that is critically low is also under 10% free. The
+            # percentage warning stays an early signal, but not a second page
+            # for the same filesystem; another filesystem's warning still goes.
+            source_matchers = [ ''alertname=~"HypervisorLowDisk|InstanceLowDiskAbs"'' ];
+            target_matchers = [ ''alertname="InstanceLowDiskPerc"'' ];
+            equal = [
+              "host"
+              "instance"
+              "job"
+              "device"
+              "mountpoint"
+            ];
+          }
+          {
             # A scrape-SLO burn is redundant with the exporter/node being down
             # that caused it — page on the symptom, not the burn. Sloth burn
             # alerts carry `job` (not host/target), so match on job.
@@ -2816,20 +2845,6 @@ in
               {
                 webhook_url = "$DISCORD_WEBHOOK_URL";
               }
-            ];
-          }
-          {
-            # A disk that is critically low is also under 10% free. The
-            # percentage warning stays an early signal, but not a second page
-            # for the same filesystem; another filesystem's warning still goes.
-            source_matchers = [ ''alertname=~"HypervisorLowDisk|InstanceLowDiskAbs"'' ];
-            target_matchers = [ ''alertname="InstanceLowDiskPerc"'' ];
-            equal = [
-              "host"
-              "instance"
-              "job"
-              "device"
-              "mountpoint"
             ];
           }
           {

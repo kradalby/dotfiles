@@ -866,6 +866,125 @@ tests:
               summary: "core-ldn:8443: /var/lib/incus/storage-pools/local/custom/default_backups (local/incus/custom/default_backups) will be full in <12h"
               description: "Disk /var/lib/incus/storage-pools/local/custom/default_backups (local/incus/custom/default_backups) on core-ldn:8443 is predicted to fill within 12 hours based on the last 3 hours of data."
 
+  # Without its agent a VM reports guest clock 0 and OOM kills 0. VM a loses
+  # its agent and gets it back with its count unchanged: no kill. VM b kills
+  # once with its agent up: one alert.
+  - interval: 1m
+    input_series:
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "1000+60x10 0x5 1600+60x10"
+      - series: 'incus_memory_OOM_kills_total{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "10x10 0x5 10x10"
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "1000+60x27"
+      - series: 'incus_memory_OOM_kills_total{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "10x12 11x14"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: IncusInstanceOOMKill
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: incus
+              host: core-ldn
+              project: default
+              name: b
+              type: virtual-machine
+            exp_annotations:
+              summary: "OOM kill in Incus VM b"
+              description: "An OOM kill was detected inside the Incus VM b (virtual-machine)."
+      - eval_time: 18m
+        alertname: IncusInstanceOOMKill
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: IncusInstanceOOMKill
+        exp_alerts: []
+
+  # Without its agent a VM's available memory is total minus QEMU's RSS: a
+  # reads 3% for 10 minutes without it, b reads 5% with it.
+  - interval: 1m
+    input_series:
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "1000+60x5 0x10 1660+60x5"
+      - series: 'incus_memory_MemAvailable_bytes{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "50x5 3x10 50x5"
+      - series: 'incus_memory_MemTotal_bytes{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "100x20"
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "1000+60x20"
+      - series: 'incus_memory_MemAvailable_bytes{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "50x5 5x15"
+      - series: 'incus_memory_MemTotal_bytes{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "100x20"
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: IncusInstanceMemoryPressure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: incus
+              host: core-ldn
+              project: default
+              name: b
+              type: virtual-machine
+            exp_annotations:
+              summary: "Incus VM b has less than 10% memory available"
+              description: "The Incus VM b has 5% memory available. Consider increasing its memory allocation."
+
+  # Without its agent a VM's swap does not count: a reads 2 GB without it, b
+  # with it.
+  - interval: 1m
+    input_series:
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "0x30"
+      - series: 'incus_memory_Swap_bytes{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "2000000000x30"
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "1000+60x30"
+      - series: 'incus_memory_Swap_bytes{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "2000000000x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: IncusInstanceSwapHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: incus
+              host: core-ldn
+              project: default
+              name: b
+              type: virtual-machine
+            exp_annotations:
+              summary: "Incus VM b using 1.863GiB swap"
+              description: "The Incus VM b is using more than 1GB of swap for over 15 minutes. This may indicate memory pressure."
+
+  # Errors on a VM's link page; loopback's do not.
+  - interval: 1m
+    input_series:
+      - series: 'incus_network_receive_errs_total{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine", device="enp5s0"}'
+        values: "0+1x20"
+      - series: 'incus_network_transmit_errs_total{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine", device="enp5s0"}'
+        values: "0x20"
+      - series: 'incus_network_receive_errs_total{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine", device="lo"}'
+        values: "0+1x20"
+      - series: 'incus_network_transmit_errs_total{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine", device="lo"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: IncusInstanceNetworkErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: incus
+              host: core-ldn
+              project: default
+              name: a
+              type: virtual-machine
+              device: enp5s0
+            exp_annotations:
+              summary: "Network errors on enp5s0 in Incus VM a"
+              description: "The network interface enp5s0 in Incus VM a has been experiencing errors."
+
   # Host-dead vs exporter-broken split: h1 answers ping (scrape broken),
   # h2 does not (host down). Each fires exactly one of the pair.
   - interval: 1m
