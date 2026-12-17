@@ -13,6 +13,20 @@ let
     sed 's|''${DS_PROMETHEUS}|''${Datasource}|g' ${inputs.grafana-sloth} > $out
   '';
 
+  # Infinity appends a query's URL to the datasource URL, so a crafted query
+  # ("@host/", ".other.tld", extra port digits) lands elsewhere, and anonymous
+  # viewers can send queries. Allowing only the datasource URL plus its slash
+  # keeps every query on that service. It limits where, not what: any method
+  # and path on that service stays open to viewers.
+  infinity =
+    ds:
+    ds
+    // {
+      type = "yesoreyeram-infinity-datasource";
+      access = "proxy";
+      jsonData.allowedHosts = [ "${ds.url}/" ];
+    };
+
   dashboardDir = pkgs.runCommand "grafana-dashboards" { passthru = { inherit slothDashboard; }; } ''
     mkdir -p $out
     cp ${inputs.grafana-node-exporter-full} $out/node-exporter-full.json
@@ -46,6 +60,8 @@ let
   '';
 in
 {
+  imports = [ ./alertmanager-read.nix ];
+
   age.secrets.grafana-admin = {
     file = ../../secrets/grafana-admin.age;
     mode = "0400";
@@ -140,23 +156,32 @@ in
               timeInterval = "60s";
             };
           }
-          {
+          (infinity {
             # ghdl's JSON API, served on the tailnet node "ghdl" (:80). The data
             # dashboard queries /api/timeseries through this.
             name = "ghdl";
-            type = "yesoreyeram-infinity-datasource";
-            access = "proxy";
             url = "http://ghdl";
-            jsonData = { };
-          }
-          {
+          })
+          (infinity {
             # energyd's JSON API, on localhost beside Grafana.
             name = "energyd";
-            type = "yesoreyeram-infinity-datasource";
-            access = "proxy";
             url = "http://${config.services.energyd.listenAddr}";
-            jsonData = { };
-          }
+          })
+          (infinity {
+            # Alertmanager's API, for the fleet dashboard's alert table: it has
+            # already applied silences and inhibit rules, which Prometheus'
+            # ALERTS has not. Infinity reads it because Grafana's own
+            # alertmanager type cannot be queried from panels, and the alert
+            # list panel reads rule state, not Alertmanager. Through the
+            # read-only listener: Alertmanager itself takes writes.
+            name = "Alertmanager";
+            uid = "alertmanager";
+            url =
+              let
+                l = lib.head config.services.nginx.virtualHosts.alertmanager-read.listen;
+              in
+              "http://${l.addr}:${toString l.port}";
+          })
         ];
       };
       dashboards = {
