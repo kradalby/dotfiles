@@ -39,6 +39,12 @@ in
             description = "Tailscale Control server to connect to";
           };
 
+          disableUpstreamLogging = mkOption {
+            type = types.bool;
+            default = false;
+            description = "Disable tsnet logtail uploads to Tailscale's log server.";
+          };
+
           backendPort = mkOption {
             type = types.port;
             description = "Port to proxy onto the tailscale network";
@@ -77,6 +83,7 @@ in
         wantedBy = [ "multi-user.target" ];
         after = [ "network.target" ];
         restartTriggers = [ svcConfig.package ];
+        environment = mkIf svcConfig.disableUpstreamLogging { TS_NO_LOGS_NO_SUPPORT = "true"; };
         script = ''
           set -euo pipefail
           mkdir -p ${dataDir}
