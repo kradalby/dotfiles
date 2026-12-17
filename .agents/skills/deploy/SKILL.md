@@ -38,7 +38,7 @@ the flake. Everything after `--` goes to `nix build`.
 Builds run on the deploying machine (dev.ldn) and fetch from tsnixcache
 (priority 30) and cachix first, via `nix.settings.substituters`. Fleet hosts
 have `max-jobs = 0` and never build, except `buildOnTarget` hosts (dev.ldn,
-gigabuilder). There is no fleet-wide command: deploy host by host in the
+dev.giga, gigabuilder). There is no fleet-wide command: deploy host by host in the
 Order below.
 
 ## Preconditions

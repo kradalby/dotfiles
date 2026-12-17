@@ -175,7 +175,7 @@
               arch = "x86_64-linux";
               homeBase = home-manager;
               name = "dev.ldn";
-              # Sole builder for the fleet.
+              # Builds the fleet's deploys.
               buildOnTarget = true;
             };
 
