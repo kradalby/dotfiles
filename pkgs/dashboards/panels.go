@@ -278,6 +278,19 @@ func grid(title, desc string, cols ...cell) *table.PanelBuilder {
 		}})
 }
 
+// abovePanels shows a dashboard link in the header. The SDK defaults every link
+// into the controls menu, where nobody looks, and has no setter to undo it.
+type abovePanels struct {
+	*dashboard.DashboardLinkBuilder
+}
+
+func (a abovePanels) Build() (dashboard.DashboardLink, error) {
+	l, err := a.DashboardLinkBuilder.Build()
+	l.Placement = nil
+
+	return l, err
+}
+
 // textColored paints a table cell's text by thresholds; based on "text", a value
 // stays plain until it crosses one.
 func textColored(t dashboard.ThresholdsConfig) []dashboard.DynamicConfigValue {
