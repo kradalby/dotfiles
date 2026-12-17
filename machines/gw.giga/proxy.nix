@@ -3,7 +3,7 @@
 # `internal`. No app code runs here; gw sees every segment. Backends see
 # gw as 10.60.10.1 and admit only that source.
 #
-# Every certificate is HTTP-01 (`acmeHttp01`): the DNS-edit token stays off
+# Every certificate is HTTP-01: the DNS-edit token stays off
 # the router, so a name gets its cert only once it resolves here.
 { lib, ... }:
 let
@@ -16,7 +16,6 @@ let
   headscale = port: {
     proxyPass = "http://10.60.10.16:${toString port}";
     denyPaths = [ "/metrics" ];
-    acmeHttp01 = true;
     extraConfig = ''
       keepalive_requests          100000;
       keepalive_timeout           160s;
@@ -37,6 +36,8 @@ in
     defaults = {
       email = "kristoffer@dalby.cc";
       group = "nginx";
+      # No dnsProvider: every cert is HTTP-01 from nginx's challenge root.
+      webroot = "/var/lib/acme/acme-challenge";
     };
   };
 

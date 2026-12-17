@@ -40,20 +40,12 @@ let
         };
 
         denyPaths = mkOption {
-          type = types.listOf types.str;
+          # Each entry becomes a location key: a modifier (`~`, `=`, `@`) or
+          # a bare `/` would change what else matches or replace the proxy.
+          type = types.listOf (types.strMatching "/[^[:space:]{};]+");
           default = [ ];
-          description = "Path prefixes answered with 403 instead of being proxied.";
+          description = "Path prefixes answered with 403 instead of being proxied. Not `/` itself.";
           example = [ "/metrics" ];
-        };
-
-        acmeHttp01 = mkOption {
-          type = types.bool;
-          default = false;
-          description = ''
-            Get the certificate by HTTP-01 on this vhost instead of the default
-            DNS-01, for names in zones the DNS provider credentials cannot edit.
-            The name must already resolve to this host.
-          '';
         };
       };
     })
@@ -87,18 +79,7 @@ in
   };
 
   config = mkIf (cfg != { }) {
-    security.acme.certs = mapAttrs (
-      domain: vhostCfg:
-      {
-        inherit domain;
-      }
-      // optionalAttrs vhostCfg.acmeHttp01 {
-        # nginx serves the challenge from acmeRoot once dnsProvider is null.
-        dnsProvider = null;
-        environmentFile = null;
-        webroot = config.services.nginx.virtualHosts.${domain}.acmeRoot;
-      }
-    ) cfg;
+    security.acme.certs = mapAttrs (domain: _: { inherit domain; }) cfg;
 
     services.nginx.virtualHosts = mapAttrs (domain: vhostCfg: {
       forceSSL = true;
