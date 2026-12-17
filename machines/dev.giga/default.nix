@@ -1,31 +1,16 @@
 # Second dev box beside dev.ldn, on core.giga (IncusOS). Same role, none of
 # dev.ldn's site duties: the standing agents, subnet routes and LAN-only
 # bits stay there.
-{ config, lib, ... }:
+{ lib, ... }:
 {
   imports = [
     ../../profiles/dev
-    ../../common/incus.nix
+    ../../common/incus-vm-giga.nix
   ];
 
-  networking = {
-    hostName = "dev";
-    domain = "giga.fap.no";
-    # The host hands out fixed DHCPv4/DHCPv6 leases.
-    interfaces.${config.my.lan}.useDHCP = true;
-    # The NIC's IPv6 filter admits only the leased address.
-    tempAddresses = "disabled";
-  };
-
-  # The host matches the fixed v6 lease on the MAC, which only a link-layer
-  # DUID carries.
-  systemd.network.config.dhcpV6Config.DUIDType = "link-layer";
+  networking.hostName = "dev";
 
   services.tailscale.tags = [ "tag:server" ];
-
-  # Management is tailnet-only: nothing opens on the segment.
-  services.openssh.openFirewall = lib.mkForce false;
-  networking.firewall.allowedUDPPortRanges = lib.mkForce [ ];
 
   # Off until a headscale.kradalby.no key is minted for this host
   # (secrets/headscale-kradalby-dev-giga-preauthkey.age).
