@@ -2509,7 +2509,9 @@ in
               }
               {
                 alert = "IncusInstanceOOMKill";
-                expr = "increase(incus_memory_OOM_kills_total[5m]) > 0";
+                # Without its agent a VM reports a guest clock and OOM count
+                # of 0; increase() would read the agent's return as new kills.
+                expr = "increase((incus_memory_OOM_kills_total and on (host, project, name) incus_time_seconds > 0)[5m:]) > 0";
                 for = "1m";
                 labels.severity = "critical";
                 annotations = {

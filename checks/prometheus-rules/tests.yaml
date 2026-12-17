@@ -831,6 +831,40 @@ tests:
               summary: "core-ldn:8443: /var/lib/incus/storage-pools/local/custom/default_backups (local/incus/custom/default_backups) will be full in <12h"
               description: "Disk /var/lib/incus/storage-pools/local/custom/default_backups (local/incus/custom/default_backups) on core-ldn:8443 is predicted to fill within 12 hours based on the last 3 hours of data."
 
+  # Without its agent a VM reports guest clock 0 and OOM kills 0. VM a loses
+  # its agent and gets it back with its count unchanged: no kill. VM b kills
+  # once with its agent up: one alert.
+  - interval: 1m
+    input_series:
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "1000+60x10 0x5 1600+60x10"
+      - series: 'incus_memory_OOM_kills_total{job="incus", host="core-ldn", project="default", name="a", type="virtual-machine"}'
+        values: "10x10 0x5 10x10"
+      - series: 'incus_time_seconds{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "1000+60x27"
+      - series: 'incus_memory_OOM_kills_total{job="incus", host="core-ldn", project="default", name="b", type="virtual-machine"}'
+        values: "10x12 11x14"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: IncusInstanceOOMKill
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: incus
+              host: core-ldn
+              project: default
+              name: b
+              type: virtual-machine
+            exp_annotations:
+              summary: "OOM kill in Incus VM b"
+              description: "An OOM kill was detected inside the Incus VM b (virtual-machine)."
+      - eval_time: 18m
+        alertname: IncusInstanceOOMKill
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: IncusInstanceOOMKill
+        exp_alerts: []
+
   # Host-dead vs exporter-broken split: h1 answers ping (scrape broken),
   # h2 does not (host down). Each fires exactly one of the pair.
   - interval: 1m

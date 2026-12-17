@@ -51,7 +51,6 @@ let
       "IncusDaemonRestarted"
       "IncusInstanceMemoryPressure"
       "IncusInstanceNetworkErrors"
-      "IncusInstanceOOMKill"
       "IncusInstanceSwapHigh"
       "InstanceLowBootDiskAbs"
       "InstanceLowMem"
