@@ -20,7 +20,7 @@ is proposed.
 | `mail`        | `mail.giga`      | Stalwart                                         | 4   | 8 GiB  | 200 GiB                   | `fast`             | uplink + internal | 19       |
 | `dev`         | `dev.giga`       | second dev box beside `dev.ldn`                  | 64  | 64 GiB | 1 TiB                     | `scratch`          | internal          | 20       |
 | `ci`          | `ci.giga`        | reserved; CI is expected to live on gigabuilder  | -   | -      | -                         | -                  | internal          | 21       |
-| `git`         | `git.giga`       | forge, maybe                                     | 2   | 4 GiB  | 32 GiB                    | `fast`             | internal          | 22       |
+| `git`         | `git.giga`       | forge, tailnet only                              | 2   | 4 GiB  | 32 GiB                    | `fast`             | internal          | 22       |
 | `hermes`      | `hermes`         | untrusted agent                                  | 4   | 8 GiB  | 50 GiB                    | `fast`             | agent             | 16       |
 
 Host number N gives `10.60.<zone>.N` and `2a03:94e0:200d:<zone>::<N in hex>`.
@@ -62,7 +62,7 @@ disk only, so a data volume needs its own schedule.
 
 ## RAM
 
-Guests total about 96 GiB before git. The host keeps the remainder for
+Guests total about 100 GiB. The host keeps the remainder for
 itself and the ZFS cache, which the raidz2 pool leans on. Any new guest has to
 fit in that remainder or take from dev.
 
