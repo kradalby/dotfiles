@@ -365,13 +365,56 @@ let
     replacement = hv;
   }) hypervisorBacking;
 
+  # site/kind describe `host`, so they land only where `host` is a machine;
+  # VIP and tsnet jobs, whose `host` is a service name, stay unlabelled. They
+  # are target labels: per-VM incus_* series carry the hypervisor's site and
+  # kind, since their `host` is the hypervisor and the VM is `name`.
+  machines = import ../../metadata/machines.nix;
+  unlabelled = lib.subtractLists (lib.attrNames machines) (allHosts ++ incusosHosts);
+  staleMachines = lib.subtractLists (allHosts ++ incusosHosts) (lib.attrNames machines);
+  misplacedGuests = lib.attrNames (
+    lib.filterAttrs (
+      guest: hv: machines.${guest}.kind != "vm" || machines.${guest}.site != machines.${hv}.site
+    ) hypervisorBacking
+  );
+  # A guest missing from hypervisorBacking gets no IncusVMVanished rule and
+  # no hypervisor label, so its alerts page through a hypervisor outage.
+  unbackedGuests = lib.subtractLists (lib.attrNames hypervisorBacking) (
+    lib.attrNames (lib.filterAttrs (_: m: m.kind == "vm") machines)
+  );
+  machineRelabels =
+    assert lib.assertMsg (unlabelled == [ ]) "metadata/machines.nix lacks: ${toString unlabelled}";
+    assert lib.assertMsg (
+      staleMachines == [ ]
+    ) "metadata/machines.nix lists machines nothing scrapes: ${toString staleMachines}";
+    assert lib.assertMsg (misplacedGuests == [ ])
+      "metadata/machines.nix: guests not kind=vm at their hypervisor's site: ${toString misplacedGuests}";
+    assert lib.assertMsg (
+      unbackedGuests == [ ]
+    ) "kind=vm machines missing from hypervisorBacking: ${toString unbackedGuests}";
+    lib.concatMap
+      (
+        label:
+        lib.mapAttrsToList (value: hosts: {
+          source_labels = [ "host" ];
+          regex = lib.concatStringsSep "|" hosts;
+          target_label = label;
+          replacement = value;
+        }) (lib.groupBy (host: machines.${host}.${label}) (lib.attrNames machines))
+      )
+      [
+        "site"
+        "kind"
+      ];
+
   # The full host/target relabel chain used by every simple exporter job.
   hostTargetRelabels = [
     hostRelabel
     targetRelabel
   ]
   ++ vipTargetRelabels
-  ++ hypervisorRelabels;
+  ++ hypervisorRelabels
+  ++ machineRelabels;
 
   # Helper for blackbox probe jobs: probe each target through the local
   # blackbox exporter with the given module.
@@ -474,10 +517,9 @@ in
     webExternalUrl = "http://prom/";
 
     globalConfig = {
-      external_labels = {
-        cluster = "homelab";
-        site = "oracldn";
-      };
+      # No `site` here: alerts would inherit site="oracldn" whenever their
+      # series lack the per-machine site label, blaming the wrong place.
+      external_labels.cluster = "homelab";
     };
 
     alertmanagers = [
@@ -585,7 +627,8 @@ in
             target_label = "__address__";
             replacement = "127.0.0.1:9115";
           }
-        ];
+        ]
+        ++ machineRelabels;
       }
 
       # Incus hypervisor metrics (per-VM instance + host node_exporter)
