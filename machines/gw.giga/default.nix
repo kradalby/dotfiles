@@ -11,6 +11,7 @@ in
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
     ./network.nix
+    ./proxy.nix
   ];
 
   networking = {

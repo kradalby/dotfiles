@@ -109,6 +109,7 @@ let
     "core-oracldn"
     # "core-terra"
     "gigabuilder"
+    "gw-giga"
   ];
 
   # Restic REST server Tailscale service names
