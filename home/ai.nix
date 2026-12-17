@@ -21,6 +21,13 @@ in
     env = {
       CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
 
+      # Never send usage data. Not CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:
+      # it also stops auto-update.
+      DISABLE_TELEMETRY = "1";
+      DISABLE_ERROR_REPORTING = "1";
+      DISABLE_BUG_COMMAND = "1";
+      CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1";
+
       # Pairs with ponytail: ponytail what gets built, caveman how it reads.
       CAVEMAN_DEFAULT_MODE = "full";
 
@@ -109,6 +116,9 @@ in
   opencode = {
     "$schema" = "https://opencode.ai/config.json";
 
+    # Never upload sessions to opencode.ai.
+    share = "disabled";
+
     providers.splash = {
       name = "Splash (kratail2)";
       package = "@opencode/ai/providers/openai-compatible";
@@ -172,6 +182,10 @@ in
     features.daemon_auto_start = false;
     features.hooks = true;
     shell_environment_policy.set.BASH_ENV = "${../pkgs/scripts/codex-session-env.sh}";
+    # Never send usage data. metrics_exporter defaults to statsig.
+    analytics.enabled = false;
+    feedback.enabled = false;
+    otel.metrics_exporter = "none";
   };
 
   # Hooks in the system layer are trusted without a `/hooks` prompt.
