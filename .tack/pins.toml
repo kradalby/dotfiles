@@ -183,7 +183,7 @@ url = "kra:z2m-homekit"
 # risks breaking the action-runner.
 [inputs.ci.garnix-ci]
 url = "kra:garnix/nixos-2611"
-frozen = "feada108da16dc5c6417dae56005990c3034e03a"
+frozen = "dc8c3e30e397c5ee7abd94d504a709daa71fb4df"
 exclude_follow = ["*"]
 
 # garnix CI build logs as plain text, on the garnix VM.
