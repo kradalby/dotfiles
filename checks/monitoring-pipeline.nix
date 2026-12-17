@@ -303,6 +303,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(
         "grep -q '\"name\": \"headscale\"' /tmp/hits", timeout=120
     )
+    machine.wait_until_succeeds(
+        "grep -q '\"name\": \"hermes\"' /tmp/hits", timeout=120
+    )
     hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
     guests = {
         (a["labels"]["name"], a["labels"]["hypervisor"])
@@ -314,6 +317,7 @@ pkgs.testers.runNixOSTest {
         ("garnix", "gigabuilder"),
         ("gw", "core-giga"),
         ("headscale", "core-giga"),
+        ("hermes", "core-giga"),
     }, guests
     daemon = [
         (a["labels"]["alertname"], hit["path"])
