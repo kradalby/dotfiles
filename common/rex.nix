@@ -7,6 +7,8 @@
 }:
 let
   cfg = config.services.rex;
+  loginSocket = "/run/rex/login-server.sock";
+  uid = toString config.users.users.kradalby.uid;
   # shortcut: checks the Serve mapping, not its data path. A probe from this host
   # would likely skip Serve, and an off-host one needs its own ACL grant. Upgrade
   # if the mapping is ever up while clients fail.
@@ -37,9 +39,15 @@ in
     { services.rex.loginServer.enable = lib.mkDefault true; }
     (lib.mkIf cfg.loginServer.enable {
       services.rex.loginServer = {
-        accounts.kradalby.principals = [ "tailscale:kradalby@kradalby.no" ];
+        accounts.kradalby.principals = [
+          "tailscale:kradalby@kradalby.no"
+          # Local ac: the login server, never ac, starts the account server.
+          "peer:${uid}"
+        ];
         tailscaleServe.enable = lib.mkDefault true;
       };
+
+      environment.etc."rex/ac-server".text = "unix://${loginSocket}\n";
 
       # The Rex module calls getExe on this package expecting the CLI, as in nixpkgs,
       # but Tailscale's flake sets mainProgram to tailscaled. Merged rather than
@@ -57,6 +65,9 @@ in
       systemd.services.rex-login-server = {
         requires = lib.mkForce [ ];
         wants = [ "tailscaled.service" ];
+        # Upstream keeps the socket root-only and has no group option. Runs
+        # after READY, so on every (re)start the socket already exists.
+        serviceConfig.ExecStartPost = "${pkgs.acl}/bin/setfacl -m u:${uid}:rw ${loginSocket}";
       };
       systemd.services.rex-tailscale-serve = lib.mkIf cfg.loginServer.tailscaleServe.enable {
         requires = lib.mkForce [ "rex-login-server.service" ];
