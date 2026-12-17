@@ -10,7 +10,10 @@ Terraform, outside this repo. Its recovery keys are in setec under
 This repo holds only what runs NixOS or watches the host:
 
 - [`gw.giga`](../gw.giga): the gateway VM, routing IPv4 (NAT44) for the
-  `internal` and `agent` segments. The host routes IPv6 itself.
+  `internal` and `agent` segments, and the public nginx front door
+  (`proxy.nix`). The host routes IPv6 itself.
 - [`headscale.giga`](../headscale.giga): a base VM on the `internal` segment
   that will run headscale.
+- [`web.giga`](../web.giga): public web apps behind gw's proxy.
+- [`dev.giga`](../dev.giga): a second dev box beside dev.ldn.
 - `machines/core.oracldn/monitoring.nix`: scrape targets and alerts.
