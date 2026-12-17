@@ -303,6 +303,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds(
         "grep -q '\"name\": \"headscale\"' /tmp/hits", timeout=120
     )
+    machine.wait_until_succeeds("grep -q '\"name\": \"web\"' /tmp/hits", timeout=120)
+    # dev exists on both hypervisors: only core-giga's may arrive.
+    machine.wait_until_succeeds("grep -q '\"name\": \"dev\"' /tmp/hits", timeout=120)
     hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
     guests = {
         (a["labels"]["name"], a["labels"]["hypervisor"])
@@ -314,6 +317,8 @@ pkgs.testers.runNixOSTest {
         ("garnix", "gigabuilder"),
         ("gw", "core-giga"),
         ("headscale", "core-giga"),
+        ("web", "core-giga"),
+        ("dev", "core-giga"),
     }, guests
     daemon = [
         (a["labels"]["alertname"], hit["path"])
