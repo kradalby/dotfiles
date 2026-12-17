@@ -28,12 +28,9 @@ let
     calendar = aspargesCfg.calendarURL != null;
   };
 
-  # In-repo packages' rules; their promtool tests live beside each package.
-  packageRules = [
-    (pkgs.energyd.prometheusRules { job = "energyd"; })
-    (pkgs.oci-usage-exporter.prometheusRules { job = "oci-usage"; })
-    (pkgs.github-star-feed.prometheusRules { job = "github-star-feed"; })
-  ];
+  # Rules shipped by services and in-repo packages; their promtool tests live
+  # beside each one's code.
+  packageRules = import ../../machines/core.oracldn/shipped-alerts.nix { inherit inputs pkgs; };
 
   # Alerts that predate the "an alert with no test is not done" convention.
   # This list may only shrink: a NEW inline alert without a promtool test fails
@@ -97,9 +94,6 @@ let
       "TjodaPingDown"
       "TlsCertExpiringSoon"
       "TlsCertExpiryCritical"
-      "Ts1pOpAuthFailed"
-      "TsnixcacheDiskFull"
-      "TsnixcacheGCErrors"
       "ZFSPoolMissing"
       "ZFSPoolSpaceCritical"
       "ZFSPoolSpaceWarning"
