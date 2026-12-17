@@ -70,6 +70,24 @@ in
   };
   users.groups.garage = { };
 
+  # Objects are content-addressed blocks (immutable files, snapshot-safe), but
+  # the metadata DB needs a consistent copy: snapshot it next to metadata_dir.
+  # Hosts set the schedule.
+  systemd.services.garage-meta-snapshot = {
+    description = "garage metadata snapshot";
+    serviceConfig = {
+      Type = "oneshot";
+      User = "garage";
+      Group = "garage";
+      EnvironmentFile = config.age.secrets.garage.path;
+      ExecStart = "${lib.getExe config.services.garage.package} meta snapshot";
+    };
+  };
+  systemd.timers.garage-meta-snapshot = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.Persistent = true;
+  };
+
   services.tailscale.services.${serviceName} = {
     endpoints = {
       # S3 API for cross-site consumers (litestream replicas, backups);

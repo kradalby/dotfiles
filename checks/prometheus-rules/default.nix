@@ -39,7 +39,6 @@ let
       "ConntrackNearLimit"
       "ExporterDown"
       "FileDescriptorsNearLimit"
-      "GarageUnhealthy"
       "HeadscaleNodestoreEmpty"
       "HeadscaleQueueBacklog"
       "HeadscaleResourceExhaustion"

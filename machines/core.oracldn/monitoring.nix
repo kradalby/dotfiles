@@ -254,13 +254,18 @@ let
     }
   ];
 
+  # Garage S3 sites (independent single-node clusters): VIP -> backing host.
+  garageSites = {
+    "s3-tjoda" = "core-tjoda";
+    "s3-giga" = "storage-giga";
+  };
+
   # Some scrape jobs target a VIP name (s3-tjoda, restic-tjoda, syncthing-*,
   # go.dalby.ts.net, setec…), so hostRelabel/targetRelabel above derive the VIP
   # name, not the host that backs it. Remap `target` to the backing host so a
   # backing-host outage inhibits the VIP's alerts. Anchored + dot-escaped, so it
   # only fires on these exact VIP names and is a no-op for real hostnames.
   vipBacking = {
-    "s3-tjoda" = "core-tjoda";
     "restic-tjoda" = "core-tjoda";
     "restic-ldn" = "storage-ldn";
     "syncthing-tjoda" = "core-tjoda";
@@ -284,6 +289,7 @@ let
     "z2m-homekit" = "home-ldn";
   }
   # profiles/dev gives each dev host its own syncthing VIP.
+  // garageSites
   // lib.listToAttrs (map (host: lib.nameValuePair "syncthing-${host}" host) devHostList);
   vipTargetRelabels = lib.mapAttrsToList (vip: host: {
     source_labels = [ "host" ];
@@ -306,7 +312,25 @@ let
     "garnix" = "gigabuilder";
     "gw-giga" = "core-giga";
     "headscale-giga" = "core-giga";
+    "storage-giga" = "core-giga";
   };
+
+  # A renamed or dropped metric leaves cluster_healthy silently absent per
+  # site; supply the backing labels so inhibition still works.
+  garageMissingRules = lib.mapAttrsToList (vip: host: {
+    alert = "GarageMetricsAbsent";
+    expr = ''absent(cluster_healthy{job="garage",host="${vip}"})'';
+    for = "15m";
+    labels = {
+      severity = "critical";
+      host = vip;
+      target = host;
+    };
+    annotations = {
+      summary = "Garage ${vip} reports no cluster_healthy metric";
+      description = "The garage scrape on ${vip} returns no cluster_healthy series (target gone, or the metric was renamed). GarageUnhealthy is blind until fixed.";
+    };
+  }) garageSites;
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's
   # node_exporter, including the SMART textfile IncusOS writes.
@@ -646,11 +670,11 @@ in
         ++ map (host: "syncthing-${host}:80") devHostList
       ))
 
-      # Garage metrics (litestream's replica target, tjoda only), on the
-      # admin API via the s3-tjoda VIP; /metrics is public (no metrics_token).
+      # Garage metrics, one independent site per VIP, on the admin API;
+      # /metrics is public (no metrics_token).
       {
         job_name = "garage";
-        static_configs = [ { targets = [ "s3-tjoda:3903" ]; } ];
+        static_configs = [ { targets = map (vip: "${vip}:3903") (lib.attrNames garageSites); } ];
         relabel_configs = hostTargetRelabels;
       }
 
@@ -777,11 +801,11 @@ in
               "http://owntone.dalby.ts.net"
             ];
           }
-          {
-            target = "core-tjoda";
-            targets = [ "http://s3-tjoda:3903/health" ];
-          }
         ]
+        ++ lib.mapAttrsToList (vip: host: {
+          target = host;
+          targets = [ "http://${vip}:3903/health" ];
+        }) garageSites
       ))
 
       # rpi5.ldn parked (flake.nix); restore with it.
@@ -1626,7 +1650,7 @@ in
           # Application-level alerts
           {
             name = "application";
-            rules = [
+            rules = garageMissingRules ++ [
               # Labels verified against MCPHub's metricsService/metricsController.
               # oauth_required counts too: it waits on an admin in the dashboard.
               # Summed over status and type, so an upstream moving between
@@ -1789,7 +1813,7 @@ in
                 labels.severity = "critical";
                 annotations = {
                   summary = "Garage on {{ $labels.host }} reports unhealthy";
-                  description = "Garage is the litestream replica target — sqlite replication is failing while this is down.";
+                  description = "Garage backs S3 consumers (litestream replicas, app data); their writes fail while this is down.";
                 };
               }
               {

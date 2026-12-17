@@ -247,6 +247,12 @@
               name = "headscale.giga";
             };
 
+            # S3 (garage, svc:s3-giga) on core.giga (IncusOS).
+            "storage.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "storage.giga";
+            };
+
             # protonmail-bridge (svc:proton-bridge) + the mail-triage agents.
             "proton.ldn" = box.nixosBox {
               arch = "x86_64-linux";
