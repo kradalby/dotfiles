@@ -452,6 +452,33 @@ agent_argv() {
   printf '%s\0' "${cmd[@]}"
 }
 
+# idle_block echoes the job's block when it sits at a bare shell prompt: a
+# restored session keeps the tab and its tag but restarts only the shell.
+idle_block() {
+  local sid="$1" wid="$2" meta="$3" bid
+  bid=$(rex session inspect "$sid" --json | jq -r --arg w "$wid" --arg m "$meta" '
+    .windows[] | select(.window_id == $w) | [.layers[]?.blocks[]?]
+    | (map(select(.label == $m)) + .)[0].block_id // empty') || return 1
+  [[ -n "$bid" ]] || return 0
+  rex block call -s "$sid" -b "$bid" process 2>/dev/null | jq -e '
+    .child.pid == .foreground.pid and (.child.name | test("^-?(fish|bash|zsh|sh)$"))' >/dev/null || return 0
+  echo "$bid"
+}
+
+# relaunch starts the agent in the tab's own shell, so the tab keeps its ID and
+# place. A script, because the shell may be fish and argv holds a multi-line prompt.
+relaunch() {
+  local state="$1" sid="$2" bid="$3" dir="$4" script
+  shift 4
+  script="$state/launch-${bid#block:}.sh"
+  {
+    printf 'cd %q || exit 1\nexec' "$dir"
+    printf ' %q' "$@"
+    echo
+  } >"$script" || return 1
+  rex send -s "$sid" -b "$bid" --submit "bash $script" >/dev/null
+}
+
 # Sorting and job creation both depend on a consistent snapshot of Rex windows.
 with_window_lock() (
   local operation="$1" state="${XDG_STATE_HOME:-$HOME/.local/state}/ac" known=/dev/null
@@ -484,6 +511,15 @@ ensure_job() {
       | select(. != null) | [.session_id,.id] | @tsv' <<<"$inventory") || return 1
     if [[ -n "$target" ]]; then
       IFS=$'\t' read -r sid wid <<<"$target"
+      bid=$(idle_block "$sid" "$wid" "$meta") || return 1
+      if [[ -n "$bid" ]]; then
+        if mapfile -d '' -t cmd < <(MODEL=$(jq -r '.model // empty' <<<"$slot") agent_argv "$agent" "$dir" "$repo" "$branch") && [[ ${#cmd[@]} -gt 0 ]]; then
+          relaunch "$state" "$sid" "$bid" "$dir" "${cmd[@]}" ||
+            echo "warning: could not relaunch $agent in $tab" >&2
+        else
+          echo "warning: could not prepare $agent for $(display "$repo" "$branch")" >&2
+        fi
+      fi
     else
       if ! mapfile -d '' -t cmd < <(MODEL=$(jq -r '.model // empty' <<<"$slot") agent_argv "$agent" "$dir" "$repo" "$branch") || [[ ${#cmd[@]} -eq 0 ]]; then
         echo "warning: could not prepare $agent for $(display "$repo" "$branch")" >&2

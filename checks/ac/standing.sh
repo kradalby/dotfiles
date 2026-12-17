@@ -88,4 +88,26 @@ if (fail_inspect=1 main spawn infra); then
   echo 'failed inspection reported success' >&2
   exit 1
 fi
+# A restored tab keeps its tag but runs only a shell: relaunch in place.
+rex window close -s app "$(jq -r '.[2][0]' <<<"$before")" >/dev/null
+shell=$(rex window new -s app infra --focus=false --shell=none --json -- bash --norc --noprofile)
+bid=$(jq -r '.block_ids[0]' <<<"$shell")
+rex block rename -s app "$bid" 'ac|infra|||claude' >/dev/null
+fg() { rex block call -s app -b "$bid" process | jq -r "$1"; }
+for _ in {1..100}; do
+  [[ "$(fg .child.name)" == bash ]] && break
+  sleep 0.05
+done
+(main standing)
+shell=$(fg .child.pid)
+for _ in {1..100}; do
+  [[ "$(fg .foreground.pid)" != "$shell" ]] && break
+  sleep 0.05
+done
+[[ "$(fg .foreground.pid)" != "$shell" ]]
+agent=$(fg .foreground.pid)
+(main standing)
+[[ "$(fg .foreground.pid)" == "$agent" ]]
+rex session inspect app --json | jq -e '[.windows[].label] | index("infra") == 2 and length == 5' >/dev/null
 echo 'ok   standing tabs reuse IDs and keep order across opens, races and reruns'
+echo 'ok   standing tab left at a shell gets its agent back in place'
