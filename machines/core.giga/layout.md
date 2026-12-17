@@ -1,109 +1,103 @@
 # core.giga VM layout
 
-The plan for which guests run on core.giga, how big they are, which pool
-holds them and how they reach the network. The Terraform model in
-`~/git/infrastructure/incus/giga_model/main.tf` is the source of truth for
-what exists; this file is the plan it is moving towards. Addresses follow
-`incus/giga-ipam.md`.
+The agreed plan for core.giga's guests: what each is for, where its disk
+lives, how it reaches the network, and the order the changes land in.
+Sizes, pools and addresses are set in the infrastructure model
+(`incus/giga_model/main.tf`) and its address plan (`incus/giga-ipam.md`);
+this file says why, and must agree with them.
 
-Status: **draft**. Rows marked _agreed_ were decided with kradalby; the rest
-is proposed.
+Three parts, kept apart: [Decided](#decided) is the plan,
+[In code](#in-code) is what the two repos implement, [Live](#live) is what
+runs.
 
-## Guests
+## Decided
 
-| guest (Incus) | host (dotfiles)  | role                                             | CPU | RAM    | disk                      | pool               | segment           | host no. |
-| ------------- | ---------------- | ------------------------------------------------ | --- | ------ | ------------------------- | ------------------ | ----------------- | -------- |
-| `gw`          | `gw.giga`        | NAT router, nginx front door for the shared IPv4 | 2   | 2 GiB  | 16 GiB                    | `local`            | wan + all         | 1        |
-| `headscale`   | `headscale.giga` | headscale instances                              | 2   | 2 GiB  | 16 GiB                    | `fast`             | internal          | 16       |
-| `web`         | `web.giga`       | public web apps (asparges, kra page)             | 4   | 4 GiB  | 32 GiB                    | `fast`             | internal          | 17       |
-| `storage`     | `storage.giga`   | S3 for apps, Jotta proxy                         | 4   | 8 GiB  | 32 GiB root + data volume | `fast` + `storage` | internal          | 18       |
-| `mail`        | `mail.giga`      | Stalwart                                         | 4   | 8 GiB  | 200 GiB                   | `fast`             | uplink + internal | 19       |
-| `dev`         | `dev.giga`       | second dev box beside `dev.ldn`                  | 64  | 64 GiB | 1 TiB                     | `scratch`          | internal          | 20       |
-| `ci`          | `ci.giga`        | reserved; CI is expected to live on gigabuilder  | -   | -      | -                         | -                  | internal          | 21       |
-| `git`         | `git.giga`       | forge, tailnet only                              | 2   | 4 GiB  | 32 GiB                    | `fast`             | internal          | 22       |
-| `hermes`      | `hermes`         | untrusted agent                                  | 4   | 8 GiB  | 50 GiB                    | `fast`             | agent             | 16       |
+### Guests
+
+| guest (Incus) | host (dotfiles)  | role                                         | pool                    | segment      | host no. | snapshots |
+| ------------- | ---------------- | -------------------------------------------- | ----------------------- | ------------ | -------- | --------- |
+| `gw`          | `gw.giga`        | NAT44 router, nginx front door               | `local`                 | wan + every  | 1        | no        |
+| `headscale`   | `headscale.giga` | the three headscale instances                | `fast`                  | internal     | 16       | yes       |
+| `web`         | `web.giga`       | public web apps, `files.kradalby.no`, SQLite | `fast`                  | internal     | 17       | yes       |
+| `storage`     | `storage.giga`   | S3 for apps, Jotta proxy                     | `fast` + data `storage` | internal     | 18       | yes       |
+| `mail`        | `mail.giga`      | Stalwart, `mail.kradalby.no`                 | `fast`                  | dmz + uplink | 19       | yes       |
+| `dev`         | `dev.giga`       | second dev box beside `dev.ldn`              | `scratch`               | internal     | 20       | no        |
+| `garnix`      | -                | temporary CI and fleet cache, slot `ci`      | `scratch`               | internal     | 21       | no        |
+| `git`         | `git.giga`       | forge, tailnet only                          | `fast`                  | internal     | 22       | yes       |
+| `hermes`      | `hermes`         | untrusted agent                              | `fast`                  | agent        | 16       | yes       |
 
 Host number N gives `10.60.<zone>.N` and `2a03:94e0:200d:<zone>::<N in hex>`.
-
-Agreed:
+gw is the exception: `.1` on every segment and `::2` on `internal`.
 
 - Web apps run on their own VM, not on gw. gw sees every segment, so app
   code stays off it; gw only terminates TLS and proxies.
-- gw stays on `local`; every other guest is on `fast`; dev is on `scratch`.
-  `headscale` and `hermes` therefore move off `local`.
-- dev is 64 CPU / 64 GiB / 1 TiB and is a second dev box. `dev.ldn` keeps the
-  deploy and triage agents.
-- The storage guest's data volume takes the `storage` pool.
-- The binary cache belongs on gigabuilder, and the CI server follows it.
-  The `ci` slot is reserved but probably unused.
-- web and dev share `internal` with the other trusted guests; no new segment.
-- `headscale` is empty, so it is rebuilt on `fast`. `hermes` holds state and
-  is moved with `incus move`.
-- Assume Gigahost needs nothing from us (see the TODO list at the end).
-- The shared model files in the infrastructure repo are edited from one
-  worktree owned by this work package; peers supply values.
+- web holds state (SQLite apps, files), so it has snapshots and delete
+  protection like every stateful guest. Each app brings its own backup.
+- dev keeps the deploy and triage agents on `dev.ldn`. It has 48 GiB of RAM
+  while the `garnix` guest exists and 64 GiB after it is deleted: dev is the
+  slack the host's RAM is balanced with.
+- `garnix` stands in for gigabuilder's CI and fleet cache while gigabuilder
+  is wiped: 12 vCPU, 24 GiB, 400 GiB, no snapshots. Its slot is reserved; the
+  guest is added only once its plan is approved.
+- storage's data volume is 3200 GiB, about 75% of the `storage` pool,
+  grown in place later. It is XFS, formatted once by label in the guest.
+- mail has a 500 GiB root; a separate data volume may replace part of it
+  later.
+- No Gradient VMs on core.giga.
 
-## Pools
+### Pools
 
-| pool      | disks                                   | survives | holds                |
-| --------- | --------------------------------------- | -------- | -------------------- |
-| `local`   | 2x SATA SSD mirror, also the boot disks | 1 disk   | host volumes, gw     |
-| `fast`    | 2x NVMe mirror                          | 1 disk   | every stateful guest |
-| `storage` | 6x SAS raidz2                           | 2 disks  | storage data volume  |
-| `scratch` | 1x NVMe                                 | nothing  | dev                  |
+| pool      | disks                                       | survives | holds                 |
+| --------- | ------------------------------------------- | -------- | --------------------- |
+| `local`   | data partition of the 2 SATA SSDs, mirrored | 1 disk   | host volumes, gw      |
+| `fast`    | 2x NVMe mirror                              | 1 disk   | every stateful guest  |
+| `storage` | 6x SAS raidz2                               | 2 disks  | storage's data volume |
+| `scratch` | 1x NVMe                                     | nothing  | dev, garnix           |
 
-dev sits on the pool with no redundancy: its work must be pushed or backed up
-elsewhere to count as safe.
+Only one SSD holds ESP and root; IncusOS mirrors the `local` data
+partition, not the boot partitions. dev's work is safe only once pushed or
+backed up.
 
-Snapshots are an undo button on the same pool, not a backup (see
-`snapshots.md` from the incus-snapshots work). Stateful guests get the model's
-`snapshots` flag and delete protection. An instance snapshot covers the root
-disk only, so a data volume needs its own schedule.
+Snapshots are an undo on the same pool, not a backup. An instance snapshot
+covers the root disk only, so a data volume has its own schedule. Restore
+with `--diskonly`; the Storage section of infrastructure `incus/giga.md`
+has the details and the limits.
 
-## RAM
+Delete protection does not prevent an outage: a destroy or `-replace` of a
+protected guest force-stops it, then Incus refuses the delete and the guest
+stays down. To really replace one, clear `security.protection.delete` in its
+own in-place apply first.
 
-Guests total about 100 GiB. The host keeps the remainder for
-itself and the ZFS cache, which the raidz2 pool leans on. Any new guest has to
-fit in that remainder or take from dev.
+### Network
 
-## Network
+- Segments: `internal` (zone 10), `agent` (20) and `dmz` (30). `agent` and
+  `dmz` are isolated: internet only, nothing on our /48 or the provider LAN
+  over IPv6, and nothing reaches into them. v4 never crosses segments.
+- gw NATs every segment out of its own IPv4 and runs nginx
+  (`services.vhost`, `common/nginx.nix`) as the front door on 80/443,
+  proxying plain HTTP to backends on `internal` from `10.60.10.1`.
+- gw's public addresses: IPv4 `185.243.216.96` from cutover step 1, then
+  `185.243.216.95` after the swap; IPv6 `2a03:94e0:200d:10::2` throughout,
+  from the routed /48, which arrives on `internal`.
+- The host keeps only `2a03:94e0:200d:1::1` and the on-link
+  `2a03:94e0:ffff:185:243:216::95`, the next hop Gigahost routes the /48 to.
+  It gives up `185.243.216.95` once v6-only management holds.
+- mail is on `dmz`, not `internal`, and talks to the fleet over the tailnet
+  only, under a strict ACL. It holds `185.243.216.96` and
+  `2a03:94e0:ffff:185:243:216::96` on a NIC on the uplink, as an exact pair
+  with reverse DNS on both. This is the one exception to publishing only /48
+  addresses.
+- Every other guest is a public IPv6 host in the /48 with its own firewall.
+- Admin, SSH and metrics stay on the tailnet per
+  `docs/conventions/services.md`. The fleet SMTP relay moves to gw, on
+  `tailscale0` only.
 
-- **Shared IPv4** `185.243.216.96` is gw's WAN. gw NATs every segment and
-  runs nginx (`services.vhost`, `common/nginx.nix`) as the
-  front door on 80/443, proxying by plain HTTP to backends on `internal`.
-  gw opens 80/443 on every interface: public IPv6 for its published address
-  arrives on `internal`, and guests reach the shared IPv4 from their segment.
-- **Second IPv4** `185.243.216.95` is the host's today (`host_v4`). After the
-  host goes v6-only it moves to `mail`, which attaches straight to the uplink
-  and keeps a second NIC on `internal`.
-- **IPv6**: every guest is a public host in the routed /48 with its own
-  firewall. Publish only /48 addresses, never the on-link range. That holds
-  for mail too.
-- Admin, SSH and metrics stay on the tailnet per `docs/conventions/services.md`.
+### Shared proxy on gw
 
-## Missing in the Terraform model
-
-1. A pool per guest (everything uses `local` today).
-2. Extra data volumes on a guest.
-3. A guest NIC on the uplink with a pinned MAC and its own public IPv4.
-
-## Order of events
-
-1. gw NixOS prep: static `2a03:94e0:200d:10::2` on `internal`, proxy ports.
-2. Cutover step 1: `stage = "production"` with `host_v4 = true`. Proves
-   `.96` on gw's MAC, which also shows whether Gigahost filters by MAC.
-3. Cutover step 2: `host_v4 = false` once v6-only management holds.
-4. `.95` is free. A separate switch (`guest_v4`) attaches `mail` to the
-   uplink, so a rolled-back step 3 can never leave two holders of the
-   address. Then repoint its PTR.
-
-Guests on `internal` only (web, storage, dev, headscale) do not wait for
-steps 3 and 4.
-
-## Shared proxy on gw
-
-Each proxied name is a `services.vhost` entry in gw's own config
-(`machines/gw.giga/proxy.nix`). Known consumers:
+Each proxied name is a `services.vhost` entry in
+`machines/gw.giga/proxy.nix`. Every certificate is HTTP-01, so the DNS-edit
+token never sits on the router; a name gets its certificate only after its
+DNS points at gw.
 
 | name                           | backend                   |
 | ------------------------------ | ------------------------- |
@@ -112,33 +106,60 @@ Each proxied name is a `services.vhost` entry in gw's own config
 | `vpn.headscale.net`            | `http://10.60.10.16:8083` |
 | web apps                       | `web` at `10.60.10.17`    |
 
-gw proxies over IPv4 from `10.60.10.1`, so a backend allows that one source.
-Public names point at `185.243.216.96` and `2a03:94e0:200d:10::2`; both
-families terminate on gw. headscale needs long timeouts, no buffering and a
-blocked `/metrics`; `modules/vhost.nix` has options for both.
+The three headscale names migrate one at a time: move DNS for that name,
+add the name to `headscaleCutover` on gw, deploy gw.
 
-Every certificate on gw is HTTP-01, so the DNS-edit token never sits on the
-router. The cost: a name gets its certificate only after its DNS points at
-gw, so each migrated site is briefly without a valid one.
+80/443 answer only on gw's public addresses: the public IPv4 from anywhere,
+including every segment, and IPv6 on `internal`. A Host or SNI gw does not
+serve gets no answer. Guests on `agent` and `dmz` therefore reach gw only as
+the internet does: the public IPv4 on 80/443, plus ICMP.
 
-## Open
+### Order of events
 
-- headscale's embedded DERP needs STUN on UDP 3478, which nginx cannot carry
-  and three instances cannot share on one IPv4. No instance runs DERP yet;
-  settle it before the kradalby migration.
-- gw holds `2a03:94e0:200d:10::2` as a DHCPv6 lease, which is enough for the
-  proxy. Making it static and adding the WAN IPv6 from the cutover checklist
-  needs `address6` in the rendered `network.json` and a choice of which
-  IPv6 default route gw uses.
+Each step is its own apply or deploy, checked live before the next. No
+address ever has two holders; a rollback runs the same steps backwards.
 
-## TODO: unverified Gigahost assumptions
+1. Existing guests: apply delete protection in place with `pool` unchanged.
+   Stop, `incus move --storage fast`, start: hermes, then headscale. Then set
+   their `pool` to `fast`; the plan must show no change to the root device.
+   Never `-replace` either.
+2. New guests on `internal`: web and dev (the bring-up in
+   [README.md](README.md#bringing-up-a-guest)), then storage and git. They do
+   not wait for the cutover.
+3. Cutover step 1: `stage = "production"` with `host_v4 = true`. gw takes
+   `185.243.216.96`, which also shows whether Gigahost filters by MAC.
+4. Cutover step 2: `host_v4 = false` once v6-only management holds.
+5. Swap: gw moves to `185.243.216.95` (re-render `network.json`, deploy gw).
+   DNS for gw's names moves from `.96` to `.95` with it.
+6. mail takes `185.243.216.96` (`guest_v4`), once mail.giga's config is
+   deployed over the tailnet. Then its PTR.
 
-The plan assumes all three are fine. Verify before mail depends on them.
+mail must be live before 2027-01-03.
+
+## In code
+
+- dotfiles: `machines/gw.giga` (front door, no names listed yet),
+  `machines/headscale.giga` (base VM, no headscale yet), `machines/web.giga`,
+  `machines/dev.giga`, `common/incus-vm-giga.nix`, `checks/vhost`.
+- infrastructure: per-guest pools, data volumes, the uplink NIC behind
+  `guest_v4`, the `dmz` segment and the address plan above.
+- Not yet anywhere: NixOS configs for storage, mail and git; headscale
+  itself; the `garnix` guest.
+
+## Live
+
+- core.giga runs IncusOS in `staging`: gw's WAN is `incusbr0`, the host
+  holds its provider LAN addresses by DHCP and SLAAC.
+- gw.giga, headscale.giga and hermes run on `local`.
+
+## Assumptions to verify
+
+Not decisions: facts about Gigahost the plan relies on. Check each before
+mail depends on it.
 
 - Port 25 is not filtered, outbound or inbound, on a dedicated server. The
   terms block 25/465 on virtual servers and may impose a waiting period.
-- The provider LAN does not bind IPs to MACs. Cutover step 1 shows this.
-- Reverse DNS for the /48 can be delegated to us. IPv4 PTR is self-service
-  through the API; `.95` still carries the old `terra.fap.no` name.
-
-Fallback if the /48 has no reverse DNS: mail runs IPv4-only until it does.
+- The provider LAN does not bind IPs to MACs. Cutover step 1 shows this for
+  gw; mail's MAC needs its own check.
+- Reverse DNS is self-service through the API for both addresses of
+  mail's pair.
