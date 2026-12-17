@@ -438,8 +438,11 @@
           go-p3-controller = pkgs.p3-controller;
           owntone-restart = pkgs.p3-controller.tests.owntone-restart;
           go-oci-usage-exporter = pkgs.oci-usage-exporter;
+          oci-usage-exporter-prometheus-rules = pkgs.oci-usage-exporter.tests.prometheus-rules;
           go-github-star-feed = pkgs.github-star-feed;
+          github-star-feed-prometheus-rules = pkgs.github-star-feed.tests.prometheus-rules;
           go-energyd = pkgs.energyd;
+          energyd-prometheus-rules = pkgs.energyd.tests.prometheus-rules;
           go-dashboards = pkgs.dashboards;
           go-authkey = pkgs.authkey;
           go-rnb = pkgs.rnb;
