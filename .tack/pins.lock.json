@@ -315,9 +315,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "garnix",
-    "rev": "feada108da16dc5c6417dae56005990c3034e03a",
-    "narHash": "sha256-K72uwuu5ihPmlr9sCuCOreQT+xUUou372mqAmlX8sl0=",
-    "lastModified": 1796755949,
+    "rev": "dc8c3e30e397c5ee7abd94d504a709daa71fb4df",
+    "narHash": "sha256-S7/Z83fZQVXz13Z6DQ827e+5q/rx8zketYs7vt0ZBrY=",
+    "lastModified": 1797506544,
     "public": true
   },
   "garnixlogs": {
