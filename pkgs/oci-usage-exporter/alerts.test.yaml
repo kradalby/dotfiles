@@ -1,0 +1,97 @@
+# promtool tests for `oci-usage-exporter alerts oci-usage`; the package writes that to oci-usage.rules.yaml beside this file.
+rule_files:
+  - oci-usage.rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: An OCI account failing from startup cannot hide behind a healthy account
+    interval: 1m
+    input_series:
+      - series: 'up{job="oci-usage", instance="localhost:63461", host="localhost", target="core-oracldn"}'
+        values: "1x120"
+      - series: 'oci_usage_up{job="oci-usage", instance="localhost:63461", host="localhost", target="core-oracldn", account="kradalby"}'
+        values: "1x120"
+      - series: 'oci_usage_month_total{job="oci-usage", instance="localhost:63461", account="kradalby"}'
+        values: "0x120"
+      - series: 'oci_usage_up{job="oci-usage", instance="localhost:63461", host="localhost", target="core-oracldn", account="vsdalby"}'
+        values: "0x120"
+      - series: 'up{job="oci-usage", instance="down:63461"}'
+        values: "0x120"
+      - series: 'oci_usage_up{job="oci-usage", instance="down:63461", account="vsdalby"}'
+        values: "0x120"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: OracleUsageMetricsMissing
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: OracleUsageMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              account: vsdalby
+              job: oci-usage
+              instance: localhost:63461
+              host: localhost
+              target: core-oracldn
+              severity: warning
+            exp_annotations:
+              summary: "OCI usage metrics missing for vsdalby on localhost:63461"
+              description: "oci_usage_month_total is absent for this account or scrape while the exporter is up; the Oracle cost and staleness alerts are blind."
+  # Oracle cloud spend: usage that stops refreshing goes stale after 3h (fresh
+  # at 4m, stale at 4h with the timestamp frozen at 60).
+  - interval: 1m
+    input_series:
+      - series: 'oci_usage_month_total{account="prod", instance="localhost:63461", job="oci-usage"}'
+        values: "0x540"
+      - series: 'oci_usage_last_success_seconds{account="prod", instance="localhost:63461", job="oci-usage"}'
+        values: "60x540"
+      - series: 'up{job="oci-usage", instance="localhost:63461", host="localhost"}'
+        values: "1x540"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OracleCostNonZero
+        exp_alerts: []
+      - eval_time: 240m
+        alertname: OracleUsageStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              account: prod
+              instance: localhost:63461
+              job: oci-usage
+            exp_annotations:
+              summary: "Oracle usage data for prod is stale"
+              description: "The OCI usage exporter has not had a successful usage query for account prod in over 3 hours."
+  # Any nonzero month total is a departure from the Always Free tier → critical.
+  - interval: 1m
+    input_series:
+      - series: 'oci_usage_month_total{account="prod", instance="localhost:63461", job="oci-usage"}'
+        values: "5x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: OracleCostNonZero
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              account: prod
+              instance: localhost:63461
+              job: oci-usage
+            exp_annotations:
+              summary: "Oracle account prod has spent 5 this month"
+              description: "Oracle Cloud account prod reports nonzero cost this month; something has left the Always Free tier."
+  # Metric-rename canary: exporter up, oci_usage_month_total absent → the cost
+  # alert is blind, so page. Guards the same class as LitestreamMetricsMissing.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="oci-usage", instance="localhost:63461", host="localhost"}'
+        values: "1x120"
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: OracleUsageMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: oci-usage
+              instance: localhost:63461
+              host: localhost
+            exp_annotations:
+              summary: "OCI usage metrics missing on localhost:63461"
+              description: "oci_usage_month_total is absent for this account or scrape while the exporter is up; the Oracle cost and staleness alerts are blind."

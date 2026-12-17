@@ -39,7 +39,7 @@
     "hugin": "github:kradalby/hugin",
     "hvor": "github:kradalby/hvor",
     "isponsorblocktv": "github:dmunozv04/iSponsorBlockTV",
-    "kranix": "github:kradalby/kranix",
+    "kranix": "github:kradalby/kranix/prometheus-rules",
     "krapage": "github:kradalby/kra",
     "leidenquiz": "github:kradalby/leidenquiz",
     "mcp-picnic": "github:ivo-toby/mcp-picnic",
@@ -519,9 +519,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "kranix",
-    "rev": "a62475618035170a78fe26ef8f2d4de5955583f4",
-    "narHash": "sha256-e/043u5cALx9FhbjV3R9jeaoh/WSHWGBmZDnVXSwVzQ=",
-    "lastModified": 1796723390,
+    "rev": "1b71d0267055f4e77c3fe3ff6a3f1fb7245b6145",
+    "narHash": "sha256-J2O3CZBgB6t1zbhrDLnifS/OICEoR+c5mEryAqFJNlk=",
+    "lastModified": 1797513920,
     "public": true
   },
   "krapage": {

@@ -1,9 +1,10 @@
 module energyd
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/juanfont/headscale v0.29.7
+	github.com/kradalby/kra/promrules v0.0.0-20261217151002-3904b5f1daa8
 	github.com/peterbourgon/ff/v4 v4.0.0-beta.1
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
