@@ -203,16 +203,16 @@
     "type": "github",
     "owner": "cooklang",
     "repo": "cookcli",
-    "rev": "203f44062f77e3391e339aaf63279df86fff5f7b",
-    "narHash": "sha256-WABCAsO9PTgqOZhJAvPdKj4+AZirzObHPpWQzTV1rLs=",
-    "lastModified": 1797249483,
+    "rev": "3941cdfd8041d9a298c5f0dc8d7e75cdaa0265ac",
+    "narHash": "sha256-iY3CPzRPbIMzx/MmDr05ctCsbvmoFd1WitWb596KKTA=",
+    "lastModified": 1796148587,
     "archive": {
-      "hash": "sha256-+qhVbELslaGlM8eVHIg5KRBZ2jLwNnduDYmVSIG2kc4=",
-      "outHash": "sha256-OY3wCCWDgMBFvLVNDSEfYIU4exiAUVCeras2W88R2Bw="
+      "hash": "sha256-uHuNDyRf81NwgdJQ/6iwoe4ZWYLYmQoF9E31r9EYJ44=",
+      "outHash": "sha256-Tv0cSjv9WhORUn6SK0TaOe4WsXEIuTjJgAlk1IYtuRc="
     },
     "public": true,
-    "tag": "v0.43.0",
-    "version": "0.43.0"
+    "tag": "v0.42.0",
+    "version": "0.42.0"
   },
   "cook-mcp": {
     "type": "github",

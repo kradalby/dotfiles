@@ -240,9 +240,12 @@ url = "gh:raggi/aperture-models"
 url = "gh:rye/eb"
 tag = "v{version}"
 
+# TODO: unfreeze once a release fixes its own locale test (0.43.0: ar-SA lacks
+# `action-new`).
 [inputs.src.cook-cli]
 url = "gh:cooklang/cookcli"
 tag = "v{version}"
+frozen = "3941cdfd8041d9a298c5f0dc8d7e75cdaa0265ac"
 
 [inputs.src.cook-mcp]
 url = "gh:cook-md/cook-mcp"
