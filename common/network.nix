@@ -5,6 +5,17 @@
 }:
 {
   options = {
+    # DHCP and router advertisements must not bypass the configured bootstrap DNS.
+    systemd.network.networks = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          dhcpV4Config.UseDNS = lib.mkDefault false;
+          dhcpV6Config.UseDNS = lib.mkDefault false;
+          ipv6AcceptRAConfig.UseDNS = lib.mkDefault false;
+        }
+      );
+    };
+
     my.wan = lib.mkOption {
       type = lib.types.str;
       default = "";
