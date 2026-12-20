@@ -1,7 +1,7 @@
-Disk full? Run `disk-cleanup -y` (see `--help`). It frees `/tmp` and `/`, cheapest loss first, and stops once `/` is below its limit. Exit 3 means the rest needs a person, so ask.
+Disk full? Run `disk-cleanup -y` (see `--help`). Exit 3 means the rest needs a person, so ask.
 
-`/tmp` shares the root disk. Moving scratch to `~/.cache/tmp` does not free space on it.
+`/tmp` shares the root disk. Use one disposable directory per task. For large jobs use `mkdir -p ~/.cache/tmp && mktemp -d ~/.cache/tmp/task.XXXXXXXX`. Set `TMPDIR` to that directory for the job. Remove your scratch when done. Daily cleanup skips open files, Git trees and tasks changed within a week. Preview with `tmp-cleanup --scratch-only`.
 
-`[DIRTY]` trees hold unsaved work: ask before removing them.
+Keep Git worktrees in `~/worktrees`. Ask before removing unsaved work. Keep results you need outside scratch.
 
-Scratch under `~/.cache` or `~/*tmp*` can be removed once idle for a week. Keep results you need elsewhere.
+Stop test services when done. Bound background services with `systemd-run --user --collect --property=RuntimeMaxSec=1h --working-directory="$PWD" -- <command>`. Adjust the limit to the task.
