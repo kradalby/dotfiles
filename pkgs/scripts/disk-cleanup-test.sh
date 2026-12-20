@@ -67,14 +67,16 @@ touch "$new" "$private/trim.txt" "$private/new"
 touch -d '1 day ago' "$old" "$private/old" "$plain/old"
 RELIEF_docker=80 run 90 50 -y
 [[ $rc == 0 && ! -e "$old" && -e "$new" ]]
-[[ ! -e "$private/old" && -e "$private/new" && -e "$plain/old" ]]
+[[ -e "$private/old" && -e "$private/new" && -e "$plain/old" ]]
 called 'tmp-cleanup -f 101 -y -o 7$'
 called 'docker system prune -af$'
 if called nix-collect-garbage; then exit 1; fi
 echo 'ok   full / stops as soon as a step brings it under, keeps fresh go cache'
-echo 'ok   private go cache in overflow scratch is trimmed, other scratch is not'
+echo 'ok   pressure cleanup leaves private task contents to the guarded cleaner'
 
-RELIEF_tmp=80 run 90 50 -y
+TMP_MOUNT=/ RELIEF_tmp=80 run 90 90 -y
+called 'tmp-cleanup --scratch-only -y -o 7$'
+[[ $rc == 0 ]]
 if called docker; then exit 1; fi
 echo 'ok   first step that frees enough ends the run'
 

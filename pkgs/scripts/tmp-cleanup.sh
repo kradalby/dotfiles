@@ -55,10 +55,11 @@ SKIP_PATTERNS=(
   'claude-[0-9]*'
 )
 
+SCRATCH_ONLY=0
+OVERFLOW_DAYS=
 EXECUTE=0
 AGE_MIN=20
 SESSION_AGE_MIN=480
-OVERFLOW_DAYS=0
 FULL_PCT=90
 VERBOSE=0
 USE_LSOF=1
@@ -69,13 +70,14 @@ tmp-cleanup — prune stale entries from /tmp.
 
 USAGE
   tmp-cleanup [-y|--execute] [-d MINUTES] [-s MINUTES] [-o DAYS] [-f PERCENT]
-              [-v] [--no-lsof] [-h|--help]
+              [--scratch-only] [-v] [--no-lsof] [-h|--help]
 
 OPTIONS
   -y, --execute    actually delete (default: dry-run)
   -d MINUTES       age threshold in minutes (default: 20)
   -s MINUTES       claude session-scratch threshold (default: 480)
-  -o DAYS          also prune overflow scratch on disk idle this long (default: off)
+  -o DAYS          also prune tasks under ~/.cache/tmp idle this long (default: off)
+  --scratch-only   skip /tmp and its fullness check, clean only tasks (default: 7 days)
   -f PERCENT       exit 3 if /tmp is still this full afterwards (default: 90)
   -v               verbose: also list KEEP entries
   --no-lsof        skip lsof guard (NOT recommended)
@@ -90,8 +92,8 @@ $(printf '    %s\n' "${FILE_PATTERNS[@]}")
   Claude session scratch (older than -s AND no open fd):
     /tmp/claude-<pid>/<project>/<session-uuid>
 
-  Overflow scratch on disk (only with -o, older than -o AND no open fd):
-    ~/.cache/*  ~/*tmp  ~/*tmp-*
+  Scratch tasks (-o or --scratch-only, older than threshold AND no open fd):
+    ~/.cache/tmp/<task> (always keep trees containing .git)
 
 NEVER TOUCHED (regardless of age or pattern)
 $(printf '    %s\n' "${SKIP_PATTERNS[@]}")
@@ -137,7 +139,7 @@ while [ $# -gt 0 ]; do
       ;;
     -o)
       shift
-      [ $# -gt 0 ] || {
+      [ -n "${1:-}" ] || {
         echo "tmp-cleanup: -o needs a value" >&2
         exit 2
       }
@@ -151,6 +153,7 @@ while [ $# -gt 0 ]; do
       }
       FULL_PCT="$1"
       ;;
+    --scratch-only) SCRATCH_ONLY=1 ;;
     -v) VERBOSE=1 ;;
     --no-lsof) USE_LSOF=0 ;;
     -h | --help)
@@ -180,6 +183,10 @@ case "$SESSION_AGE_MIN" in
     ;;
 esac
 
+if [ -z "$OVERFLOW_DAYS" ]; then
+  OVERFLOW_DAYS=0
+  [ "$SCRATCH_ONLY" -eq 1 ] && OVERFLOW_DAYS=7
+fi
 case "$OVERFLOW_DAYS" in
   '' | *[!0-9]*)
     echo "tmp-cleanup: -o needs a non-negative integer (days), got: $OVERFLOW_DAYS" >&2
@@ -230,7 +237,7 @@ if [ "$USE_LSOF" -eq 1 ]; then
     case "$line" in
       n/private/tmp/*) path="/tmp/${line#n/private/tmp/}" ;;
       n/tmp/*) path=${line#n} ;;
-      n"$HOME"/.cache/* | n"$HOME"/*tmp*)
+      n"$HOME"/.cache/tmp/*)
         [ "$OVERFLOW_DAYS" -gt 0 ] && BUSY_PATHS["${line#n}"]=1
         continue
         ;;
@@ -312,7 +319,7 @@ prune() {
     return
   fi
   if [ "$EXECUTE" -eq 1 ]; then
-    if rm -rf -- "$1" 2>/dev/null; then
+    if rm -rf --one-file-system -- "$1" 2>/dev/null; then
       emit "$size_b" RM "$1" "$size_h"
       removed=$((removed + 1))
       freed=$((freed + size_b))
@@ -337,6 +344,7 @@ REPORT=()
 shopt -s nullglob dotglob
 
 for path in /tmp/*; do
+  [ "$SCRATCH_ONLY" -eq 0 ] || break
   [ -e "$path" ] || continue
   name=${path##*/}
 
@@ -394,6 +402,7 @@ done
 # scratch, because -d answers "this build artefact is finished" and -s answers
 # "nobody is using this session".
 for sess in /tmp/claude-[0-9]*/*/*; do
+  [ "$SCRATCH_ONLY" -eq 0 ] || break
   [ -d "$sess" ] || continue
 
   if busy_under "$sess"; then
@@ -413,51 +422,39 @@ for sess in /tmp/claude-[0-9]*/*/*; do
   prune "$sess"
 done
 
-prune_overflow() {
-  # A folder idle as a whole goes in one piece. A shared TMPDIR root stays fresh
-  # while any run uses it, so look inside it for the runs that finished.
-  local dir=$1 depth=$2 child
-  { [ -d "$dir" ] && [ ! -L "$dir" ]; } || return 0
-
-  if ! busy_under "$dir" && ! has_recent_write "$dir" "$((OVERFLOW_DAYS * 1440))"; then
-    get_size "$dir"
-    prune "$dir"
-    return 0
-  fi
-
-  if [ "$depth" -gt 0 ]; then
-    for child in "$dir"/*; do
-      prune_overflow "$child" "$((depth - 1))"
-    done
-    return 0
-  fi
-
-  [ "$VERBOSE" -eq 1 ] && emit 0 KEEP "$dir" "written within ${OVERFLOW_DAYS}d or open fd"
-  kept=$((kept + 1))
-}
-
-# Overflow scratch on disk. /tmp is small, so agents point TMPDIR at folders they
-# name themselves under ~/.cache and ~. Nothing else removes those. Whole-folder
-# removal is safe for real tool caches too: they refill.
-if [ "$OVERFLOW_DAYS" -gt 0 ]; then
-  for dir in "$HOME"/.cache/* "$HOME"/*tmp "$HOME"/*tmp-*; do
-    name=${dir##*/}
-    case "$name" in .*) continue ;; esac
-    # shortcut: only these names are searched inside; a live root under another
-    # name waits until it goes idle. Add a pattern if one grows without bound.
-    depth=0
-    match_any "$name" '*tmp*' '*kreview*' && depth=2
-    prune_overflow "$dir" "$depth"
+# Treat each task as a unit. Descending into a live task can delete its inputs.
+scratch="$HOME/.cache/tmp"
+if [ "$OVERFLOW_DAYS" -gt 0 ] && [ -d "$scratch" ] && [ ! -L "$scratch" ]; then
+  for dir in "$scratch"/*; do
+    [ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ] || continue
+    if busy_under "$dir"; then
+      get_size "$dir"
+      emit "$size_b" BUSY "$dir" "open fd, $size_h"
+      busy=$((busy + 1))
+      continue
+    fi
+    # Keep even clean worktrees: removing one behind Git leaves stale metadata.
+    if ! reason=$(find "$dir" \( -name .git -o -mmin "-$((OVERFLOW_DAYS * 1440))" \) -print -quit); then
+      echo "tmp-cleanup: cannot inspect $dir" >&2
+      errors=$((errors + 1))
+    elif [ -n "$reason" ]; then
+      if [ "$VERBOSE" -eq 1 ]; then
+        get_size "$dir"
+        why="written within ${OVERFLOW_DAYS}d"
+        [ "${reason##*/}" = .git ] && why="Git checkout"
+        emit "$size_b" KEEP "$dir" "$why, $size_h"
+      fi
+      kept=$((kept + 1))
+    else
+      get_size "$dir"
+      prune "$dir"
+    fi
   done
 fi
 
 [ "${#REPORT[@]}" -gt 0 ] && printf '%s\n' "${REPORT[@]}" | sort -t$'\t' -k1,1rn | cut -f2-
 
 freed_h=$(numfmt --to=iec --suffix=B "$freed" 2>/dev/null || echo "${freed}B")
-remaining=$(du -sh /tmp 2>/dev/null | awk '{print $1}')
-used_pct=$(df --output=pcent /tmp 2>/dev/null | tail -1 | tr -dc '0-9')
-case "$used_pct" in '' | *[!0-9]*) used_pct=0 ;; esac
-
 mode="DRY-RUN"
 verb="would remove"
 if [ "$EXECUTE" -eq 1 ]; then
@@ -470,6 +467,15 @@ printf '%-13s %d (%s)\n' "$verb:" "$removed" "$freed_h"
 printf '%-13s %d\n' "busy:" "$busy"
 printf '%-13s %d\n' "kept:" "$kept"
 [ "$errors" -gt 0 ] && printf '%-13s %d\n' "errors:" "$errors"
+if [ "$SCRATCH_ONLY" -eq 1 ]; then
+  [ "$errors" -eq 0 ] || exit 1
+  exit 0
+fi
+
+remaining=$(du -sh /tmp 2>/dev/null | awk '{print $1}')
+used_pct=$(df --output=pcent /tmp 2>/dev/null | tail -1 | tr -dc '0-9')
+case "$used_pct" in '' | *[!0-9]*) used_pct=0 ;; esac
+
 printf '%-13s %s (%s%% full)\n' "/tmp size:" "$remaining" "$used_pct"
 
 [ "$errors" -gt 0 ] && exit 1
