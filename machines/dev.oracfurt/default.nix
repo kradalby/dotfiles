@@ -7,6 +7,7 @@
 {
   imports = [
     ../../common
+    ../../profiles/dev/tmp.nix
     ./hardware-configuration.nix
 
     ../../common/containers.nix

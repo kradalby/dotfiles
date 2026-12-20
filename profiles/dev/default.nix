@@ -1,6 +1,6 @@
 # Dev machine profile: a box where kradalby and a herd of coding agents work.
 # Site-free on purpose; the host file brings the platform module, the network,
-# its routes, /tmp size, and buildOnTarget in flake.nix (agents build locally).
+# its routes, and buildOnTarget in flake.nix (agents build locally).
 { pkgs, ... }:
 let
   sshKeys = import ../../metadata/ssh.nix;
@@ -26,6 +26,7 @@ in
     ./restic.nix
     ./syncthing.nix
     ./tailnets.nix
+    ./tmp.nix
   ];
 
   # Also add work SSH keys

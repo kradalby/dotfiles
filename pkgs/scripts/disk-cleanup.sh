@@ -19,12 +19,12 @@ USAGE
 OPTIONS
   -y, --execute    actually delete (default: dry-run)
   -f PERCENT       act on / at or above this (default: $ROOT_PCT; 0 runs every step)
-  -t PERCENT       act on /tmp at or above this (default: $TMP_PCT)
+  -t PERCENT       act on a separate /tmp at or above this (default: $TMP_PCT)
   -o DAYS          overflow scratch idle threshold (default: $IDLE_DAYS)
   -h, --help       this help
 
 STEPS
-  /tmp is a separate tmpfs, so only tmp-cleanup frees it.
+  When /tmp shares /, only -f applies. A separate /tmp uses -t.
   / runs these in order and stops once it is below -f, cheapest loss first:
     1. tmp-cleanup -o DAYS          overflow scratch nobody uses
     2. trim Go build caches         entries unused for two hours, in
@@ -36,7 +36,7 @@ STEPS
   deletes rollback generations).
 
 EXIT CODES
-  0  / below -f and /tmp below -t
+  0  / below -f and any separate /tmp below -t
   3  either is still at or above its limit: the rest needs a person
 EOF
 }
@@ -77,13 +77,18 @@ root_full() {
   [ "$(used_pct /)" -ge "$ROOT_PCT" ]
 }
 
+tmp_mount=$(df --output=target /tmp | tail -1)
+
 tmp_full() {
-  [ "$(used_pct /tmp)" -ge "$TMP_PCT" ]
+  [ "$tmp_mount" != / ] && [ "$(used_pct /tmp)" -ge "$TMP_PCT" ]
 }
 
 report() {
-  printf '/ %s%% (limit %s%%), /tmp %s%% (limit %s%%)\n' \
-    "$(used_pct /)" "$ROOT_PCT" "$(used_pct /tmp)" "$TMP_PCT"
+  printf '/ %s%% (limit %s%%)' "$(used_pct /)" "$ROOT_PCT"
+  if [ "$tmp_mount" != / ]; then
+    printf ', /tmp %s%% (limit %s%%)' "$(used_pct /tmp)" "$TMP_PCT"
+  fi
+  printf '\n'
 }
 
 run() {

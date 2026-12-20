@@ -24,6 +24,10 @@ mock nix-collect-garbage nix
 
 cat >"$ROOT/bin/df" <<MOCK
 #!$BASH
+if [[ "\$1" == --output=target ]]; then
+  echo "\${TMP_MOUNT:-/tmp}"
+  exit 0
+fi
 case "\$2" in
   /tmp) printf ' Use%%\n %s%%\n' "\$(cat "\$STATE/tmp")" ;;
   *) printf ' Use%%\n %s%%\n' "\$(cat "\$STATE/root")" ;;
@@ -45,6 +49,10 @@ called() { grep -q "^$1" "$LOG"; }
 run 50 50 -y
 [[ $rc == 0 && ! -s "$LOG" ]]
 echo 'ok   below thresholds nothing runs'
+
+TMP_MOUNT=/ run 85 85 -y -f 90
+[[ $rc == 0 && ! -s "$LOG" ]]
+echo 'ok   /tmp on / uses only the root threshold'
 
 run 50 90 -y
 [[ $rc == 3 ]]
