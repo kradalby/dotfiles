@@ -22,7 +22,8 @@ git -C ~/git/<repo> fetch --all --quiet
 git -C ~/git/<repo> for-each-ref --format='%(refname)' 'refs/heads/<branch>' 'refs/remotes/*/<branch>'
 ```
 
-`<slug>` = `<repo>-<branch>`, `/` → `-`. Names the tab, brief file and Remote Control.
+- `<tab>` = branch without a leading `kradalby/`. Replace remaining `/` with `-`. Prefix with `<repo>-` only when the Rex session label differs from the repo. In `headscale`, `kradalby/3886/dns` becomes `3886-dns`.
+- `<slug>` = `<repo>-<branch>` with `/` replaced by `-`. Keep the full branch for brief files and Remote Control.
 
 ## 2. Worktree
 
@@ -39,7 +40,7 @@ dir=$(cd ~/git/<repo> && wt create <branch> <base>)
 Brief = task from `$ARGUMENTS`. Related work: name parent branch and what it already does. Long brief → write `~/.cache/handover/<slug>.md`; brief says read it.
 
 ```sh
-rex window new -s "$REX_SESSION" <slug> -c "$dir" --focus=false --json -- \
+rex window new -s "$REX_SESSION" <tab> -c "$dir" --focus=false --json -- \
   direnv exec "$dir" <argv> "<brief>"
 ```
 

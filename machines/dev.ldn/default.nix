@@ -86,12 +86,10 @@
       {
         repo = "headscale";
         role = "boss";
-        tab = "headscale-boss";
       }
       {
         repo = "headscale";
         role = "triage";
-        tab = "headscale-triage";
         # Watching and routing, not deep work: the research tabs it opens do that.
         model = "sonnet";
       }
