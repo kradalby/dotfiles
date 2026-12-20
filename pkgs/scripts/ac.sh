@@ -67,7 +67,7 @@ tab_name() {
   elif [[ -n "$ROLE" ]]; then
     name="$ROLE"
   elif [[ -n "$branch" ]]; then
-    name=$(slug "$branch")
+    name=$(slug "${branch#kradalby/}")
   else
     name="main"
   fi
@@ -738,7 +738,9 @@ cmd_selftest() {
   }
 
   check "tab main" "$(tab_name "" claude)" "main"
-  check "tab branch" "$(tab_name "kradalby/fix dns" claude)" "kradalby-fix-dns"
+  check "tab branch" "$(tab_name "kradalby/fix dns" claude)" "fix-dns"
+  check "tab nested" "$(tab_name "kradalby/feature/dns" codex)" "feature-dns-cx"
+  check "tab other owner" "$(tab_name "other/dns" claude)" "other-dns"
   check "tab codex" "$(tab_name "" codex)" "main-cx"
   check "tab role" "$(ROLE=deploy tab_name "" claude)" "deploy"
   check "tab override" "$(TAB=infra tab_name "" claude)" "infra"
@@ -806,8 +808,9 @@ Flags:
   -s, --session <name>   Rex session to open tabs in (default: the repo)
   -t, --tab <name>       Tab name (default: role, branch, or "main")
 
-Tabs are named after the job: "main", the role ("deploy"), or the branch with
-'/' as '-'. Codex and opencode tabs get "-cx" / "-oc" appended.
+Tabs are named after the job: "main", the role ("deploy"), or the branch
+without a leading 'kradalby/' and with remaining '/' as '-'.
+Codex and opencode tabs get "-cx" / "-oc" appended.
 
 Roles:
   `ac -r deploy dotfiles` opens a durable agent pinned to a repo and a job.
@@ -829,7 +832,7 @@ $WT_ROOT/<repo>/<branch> (default WT_ROOT: ~/worktrees).
 
 Examples:
   ac headscale                   tab "main" in session "headscale"
-  ac headscale kradalby/3049     tab "kradalby-3049" on that worktree
+  ac headscale kradalby/3049     tab "3049" on that worktree
   ac -c -x sfiber planet-olt     tabs "planet-olt" and "planet-olt-cx"
   ac -r deploy sfiber            tab "deploy" in session "sfiber"
   ac -s dotfiles -t infra infrastructure
