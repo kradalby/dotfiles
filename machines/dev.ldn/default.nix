@@ -27,8 +27,6 @@
     };
   };
 
-  boot.tmp.tmpfsSize = "7G";
-
   # Static addressing only: take no IPv6 config from router advertisements.
   boot.kernel.sysctl = {
     "net.ipv6.conf.all.accept_ra" = 0;
