@@ -31,6 +31,12 @@ let
   ) allHosts;
   devHosts = lib.concatStringsSep "|" devHostList;
 
+  scratchHosts = lib.concatStringsSep "|" (
+    lib.filter (
+      host: inputs.self.nixosConfigurations.${host}.config.systemd.services ? dev-scratch
+    ) allHosts
+  );
+
   setecHosts = lib.concatStringsSep "|" (
     lib.filter (
       host: inputs.self.nixosConfigurations.${host}.config.services.setec-secrets != { }
@@ -1097,6 +1103,36 @@ in
                 annotations = {
                   summary = "Rex login server is unavailable on {{ $labels.host }}";
                   description = "The Rex login server probe is failing, stale, or missing. Check rex-login-server.service, rex-tailscale-serve.service, and rex-login-server-health.timer.";
+                };
+              }
+              {
+                alert = "DevScratchStale";
+                expr = ''
+                  time() - dev_scratch_timestamp_seconds > 36 * 3600
+                  or (up{job="nodes",host=~"${scratchHosts}"} == 1 unless on(host) dev_scratch_timestamp_seconds)
+                '';
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Daily scratch cleanup is stale on {{ $labels.host }}";
+                  description = "Check dev-scratch.service and its timer for a failed or missing run.";
+                };
+              }
+              {
+                alert = "DevScratchHigh";
+                expr = ''
+                  sum by (host) (dev_scratch_bytes)
+                    > on(host) 0.1 * node_filesystem_size_bytes{mountpoint="/",job="nodes"}
+                  and on(host) (
+                    node_filesystem_avail_bytes{mountpoint="/",job="nodes"}
+                      < 0.15 * node_filesystem_size_bytes{mountpoint="/",job="nodes"}
+                  )
+                '';
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Scratch uses over 10% of the root disk on {{ $labels.host }}";
+                  description = "Less than 15% is available. Inspect dev_scratch_bytes by area and preview tmp-cleanup --scratch-only.";
                 };
               }
               {

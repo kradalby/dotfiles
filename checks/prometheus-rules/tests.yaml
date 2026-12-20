@@ -1696,3 +1696,53 @@ tests:
             exp_annotations:
               summary: "IncusOS SMART readings on core-giga are over an hour old"
               description: "smartmon.prom has not been rewritten, so disk health alerts see stale data. Check incus admin os debug log core-giga: for the smart_metrics job."
+
+  - name: scratch pressure needs both large scratch and low free space
+    interval: 1m
+    input_series:
+      - series: 'dev_scratch_bytes{host="dev-ldn",area="tmp"}'
+        values: "60x65"
+      - series: 'dev_scratch_bytes{host="dev-ldn",area="tasks"}'
+        values: "60x65"
+      - series: 'node_filesystem_size_bytes{host="dev-ldn",job="nodes",mountpoint="/"}'
+        values: "1000x65"
+      - series: 'node_filesystem_avail_bytes{host="dev-ldn",job="nodes",mountpoint="/"}'
+        values: "200x31 140x33"
+    alert_rule_test:
+      - eval_time: 31m
+        alertname: DevScratchHigh
+        exp_alerts: []
+      - eval_time: 64m
+        alertname: DevScratchHigh
+        exp_alerts:
+          - exp_labels:
+              host: dev-ldn
+              severity: warning
+            exp_annotations:
+              summary: "Scratch uses over 10% of the root disk on dev-ldn"
+              description: "Less than 15% is available. Inspect dev_scratch_bytes by area and preview tmp-cleanup --scratch-only."
+
+  - name: daily scratch monitoring covers missing and stale samples
+    interval: 1m
+    input_series:
+      - series: 'up{host="dev-oracfurt",job="nodes"}'
+        values: "1x35"
+      - series: 'dev_scratch_timestamp_seconds{host="dev-ldn"}'
+        values: "-140000x35"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: DevScratchStale
+        exp_alerts:
+          - exp_labels:
+              host: dev-oracfurt
+              job: nodes
+              severity: warning
+            exp_annotations:
+              summary: "Daily scratch cleanup is stale on dev-oracfurt"
+              description: "Check dev-scratch.service and its timer for a failed or missing run."
+          - exp_labels:
+              host: dev-ldn
+              severity: warning
+            exp_annotations:
+              summary: "Daily scratch cleanup is stale on dev-ldn"
+              description: "Check dev-scratch.service and its timer for a failed or missing run."
