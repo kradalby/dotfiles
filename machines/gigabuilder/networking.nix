@@ -45,13 +45,6 @@
       address = "2a03:94e0:ffff:194:32:107::1";
       interface = config.my.wan;
     };
-
-    # Provider gave no nameserver; Cloudflare is the safe default.
-    # Swap if they hand you a resolver.
-    nameservers = [
-      "1.1.1.1"
-      "2606:4700:4700::1111"
-    ];
   };
 
   # 27ee:: is our assigned prefix and the primary source address; the shared

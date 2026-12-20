@@ -59,9 +59,6 @@
       address = "10.62.0.1";
       interface = config.my.lan;
     };
-    # No nameservers override: 10.62.0.1 is plain-53 and refuses DoT, so the
-    # forced strict DNSOverTLS made DNS work only via tailscaled. Fall back to
-    # the Cloudflare DoT default in common/resolved.nix.
 
     firewall.trustedInterfaces = [
       config.my.lan

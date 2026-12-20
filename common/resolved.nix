@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -6,24 +7,35 @@
 let
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
 
-  cloudflareServers = [
-    "1.1.1.1#one.one.one.one"
-    "1.0.0.1#one.one.one.one"
-    "2606:4700:4700::1111#one.one.one.one"
-    "2606:4700:4700::1001#one.one.one.one"
+  quad9 = [
+    "9.9.9.9#dns.quad9.net"
+    "149.112.112.112#dns.quad9.net"
+    "2620:fe::fe#dns.quad9.net"
+    "2620:fe::9#dns.quad9.net"
   ];
+  gateway =
+    if
+      builtins.elem config.networking.domain [
+        "ldn.fap.no"
+        "tjoda.fap.no"
+      ]
+    then
+      config.networking.defaultGateway.address or null
+    else
+      null;
 in
 lib.mkIf isLinux {
   networking.resolvconf.enable = lib.mkForce false;
-  networking.nameservers = lib.mkDefault cloudflareServers;
+  networking.nameservers = lib.mkDefault (if gateway != null then [ gateway ] else quad9);
 
   services.resolved = {
     enable = true;
     settings.Resolve = {
       DNSSEC = "true";
-      DNSOverTLS = "true";
-      Domains = [ "~." ];
-      FallbackDNS = cloudflareServers;
+      # UniFi accepts plain DNS on the LAN without DoT.
+      DNSOverTLS = if gateway != null then "false" else "true";
+      # Leave ~. to tailscaled so bootstrap DNS stays secondary.
+      FallbackDNS = config.networking.nameservers;
     };
   };
 }
