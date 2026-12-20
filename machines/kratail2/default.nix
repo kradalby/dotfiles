@@ -7,7 +7,10 @@
   ...
 }:
 let
-  ai = import ../../home/ai.nix { inherit pkgs; };
+  ai = import ../../home/ai.nix {
+    inherit pkgs;
+    goCache = "${config.home-manager.users.kradalby.home.homeDirectory}/Library/Caches/go-build";
+  };
   client = import ../../common/models.nix;
   modelSync = import ../../modules/splash/models.nix {
     inherit pkgs;
