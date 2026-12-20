@@ -8,7 +8,12 @@ let
   cfg = config.my.ai;
   claude = config.programs.claude-code.enable;
   inherit (config.my.packages.ai) codex opencode;
-  ai = import ./ai.nix { inherit pkgs; };
+  goCache =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      "${config.home.homeDirectory}/Library/Caches/go-build"
+    else
+      "${config.xdg.cacheHome}/go-build";
+  ai = import ./ai.nix { inherit pkgs goCache; };
   json = pkgs.formats.json { };
   toml = pkgs.formats.toml { };
   python = pkgs.python3.withPackages (p: [ p.tomlkit ]);
@@ -48,6 +53,13 @@ in
       description = "Root shell commands that install `layer`, for hosts without environment.etc.";
     };
   };
+
+  # Sandboxes need the writable root to exist before the first Go build.
+  config.home.activation.agentGoCache = lib.mkIf (claude || codex || opencode) (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run mkdir -p ${lib.escapeShellArg goCache}
+    ''
+  );
 
   # TODO: Drop once every host has switched from the mutable seeds.
   config.home.activation.aiLayerMigration =

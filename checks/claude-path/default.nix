@@ -1,7 +1,13 @@
 { pkgs }:
 let
-  ai = import ../../home/ai.nix { inherit pkgs; };
+  goCache = "/home/test/.cache/go-build";
+  ai = import ../../home/ai.nix { inherit pkgs goCache; };
+  profile = ai.codex.permissions.${ai.codex.default_permissions};
 in
+assert profile.extends == ":workspace";
+assert profile.filesystem == { "${goCache}" = "write"; };
+assert builtins.elem goCache ai.claude.permissions.additionalDirectories;
+assert ai.opencode.permission.external_directory."${goCache}/**" == "allow";
 pkgs.runCommand "claude-path-test"
   {
     nativeBuildInputs = with pkgs; [

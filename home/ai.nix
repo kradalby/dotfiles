@@ -1,6 +1,6 @@
 # Base agent settings shared across all hosts, fed to `my.ai` (home/ai-layer.nix).
 # Hosts override single keys there with lib.mkForce.
-{ pkgs, ... }:
+{ pkgs, goCache }:
 let
   claudeHook = import ../pkgs/scripts/nix-dev-env.nix { inherit pkgs; };
   codexHook = import ../pkgs/scripts/codex-nix-dev-env-hook.nix { inherit pkgs; };
@@ -14,6 +14,7 @@ in
       # Prompt, not deny: pushing is fine once explicitly asked.
       ask = [ "Bash(git push:*)" ];
       defaultMode = "auto";
+      additionalDirectories = [ goCache ];
     };
 
     # PATH covers NixOS, nix-darwin, and Homebrew locations.
@@ -146,6 +147,7 @@ in
     permission = {
       # Allow reading from common project/build directories.
       external_directory = {
+        "${goCache}/**" = "allow";
         "~/go/**" = "allow";
         "~/git/**" = "allow";
         "~/worktrees/**" = "allow";
@@ -174,7 +176,11 @@ in
   # definitions are split, so hook definitions go to hooks.json (see codexHooks).
   codex = {
     # Approve for me: sandboxed, escalations go to the auto reviewer.
-    default_permissions = ":workspace";
+    default_permissions = "workspace-go";
+    permissions.workspace-go = {
+      extends = ":workspace";
+      filesystem."${goCache}" = "write";
+    };
     approval_policy = "on-request";
     approvals_reviewer = "auto_review";
     daybreak = true;
