@@ -62,6 +62,10 @@ let
     umask 077
     /bin/mkdir -p ${lib.escapeShellArg cfg.stateDir}
     exec >>${lib.escapeShellArg "${cfg.stateDir}/splash.log"} 2>&1
+    ${lib.optionalString (!systemMode) ''
+      if [[ -f ${lib.escapeShellArg "${cfg.stateDir}/stopped"} ]]; then exit 0; fi
+      /bin/rm -f ${lib.escapeShellArg "${cfg.stateDir}/paused"}
+    ''}
     ${lib.getExe cfg.model.sync}
     unset SPLASH_API_KEY
     exec ${
@@ -320,7 +324,16 @@ in
           }
         ];
 
-        environment.systemPackages = [ cfg.model.sync ];
+        environment.systemPackages = [
+          cfg.model.sync
+        ]
+        ++ lib.optional (!systemMode) (
+          import ./control.nix {
+            inherit pkgs;
+            inherit (cfg) stateDir;
+            label = config.launchd.user.agents.splash.serviceConfig.Label;
+          }
+        );
       }
       (lib.mkIf (!systemMode) { launchd.user.agents = launchJobs; })
       (lib.mkIf systemMode { launchd.daemons = launchJobs; })

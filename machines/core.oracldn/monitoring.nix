@@ -1296,7 +1296,7 @@ in
                 alert = "PushgatewayGroupStale";
                 # Rustic laptops are excluded: they legitimately go offline for
                 # days (travel) and have their own 3-day RusticBackupStale rule.
-                expr = ''time() - push_time_seconds{job!="rustic"} > 86400'';
+                expr = ''time() - push_time_seconds{job!~"rustic|splash"} > 86400'';
                 for = "30m";
                 labels.severity = "warning";
                 annotations = {
@@ -1505,6 +1505,21 @@ in
                 annotations = {
                   summary = "Tailnet service {{ $labels.instance }} not responding";
                   description = "Convenience-tier service is down: dead tsnet node, expired node key, broken Serve mapping, or the backend itself.";
+                };
+              }
+              {
+                alert = "SplashUnavailable";
+                # A negative value means the user paused or stopped the model.
+                expr = ''
+                  splash_model_available{job="splash"} == 0
+                  or time() - push_time_seconds{job="splash"} > 3 * 86400
+                  or absent(splash_model_available{job="splash",instance="kratail2"})
+                '';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Splash health check failed on {{ $labels.instance }}";
+                  description = "The proxy did not list the configured model or the laptop stopped reporting. Check splashctl status and the splash-health agent.";
                 };
               }
               {

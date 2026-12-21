@@ -8,6 +8,25 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
+  - name: Splash ignores planned pauses and warns on sustained failure
+    interval: 1m
+    input_series:
+      - series: 'splash_model_available{job="splash",instance="kratail2"}'
+        values: "1x5 -1x20 0x20"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: SplashUnavailable
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: SplashUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: splash
+              instance: kratail2
+              severity: warning
+            exp_annotations:
+              summary: "Splash health check failed on kratail2"
+              description: "The proxy did not list the configured model or the laptop stopped reporting. Check splashctl status and the splash-health agent."
   - name: rpisc SD writes ignore short updates and warn on sustained traffic
     interval: 1m
     input_series:

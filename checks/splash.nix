@@ -91,6 +91,11 @@ let
       modelDir = "/splash-test-models";
       hubPackage = fakeHub;
     };
+  control = import ../modules/splash/control.nix {
+    inherit pkgs;
+    label = agent.serviceConfig.Label;
+    stateDir = "test state";
+  };
   sync = makeSync fixture;
   syncTextOnly = makeSync (
     fixture
@@ -122,7 +127,7 @@ assert agent.command != resized.config.launchd.user.agents.splash.command;
 assert !(config.launchd.agents ? splash || config.launchd.daemons ? splash);
 assert !(system.config.launchd.user.agents ? splash);
 assert daemon.serviceConfig.UserName == config.system.primaryUser;
-assert daemon.command == agent.command;
+assert daemon.command != agent.command;
 assert lib.all (
   name:
   !(builtins.hasAttr name config.launchd.user.agents)
@@ -161,6 +166,32 @@ assert lib.all (host: !(host.config.services.splash.enable or false)) (
   builtins.attrValues (removeAttrs self.darwinConfigurations [ "kratail2" ])
 );
 pkgs.runCommand "splash-check" { } ''
+  export HOME="$TMPDIR/home"
+  mkdir -p "$HOME/Library/LaunchAgents"
+  touch "$HOME/Library/LaunchAgents/${agent.serviceConfig.Label}.plist"
+  launchctl() {
+    case "$1" in
+      print) test -f loaded && echo 'state = running' ;;
+      bootout) rm loaded ;;
+      bootstrap) test -f "$3" && touch loaded ;;
+      kickstart) test -f loaded ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f launchctl
+  ctl=${lib.getExe control}
+  "$ctl" start
+  test "$("$ctl" status)" = running
+  "$ctl" pause
+  test ! -f loaded
+  test "$("$ctl" status)" = paused
+  "$ctl" resume
+  "$ctl" stop
+  test ! -f loaded
+  test "$("$ctl" status)" = stopped
+  "$ctl" start
+  test "$("$ctl" status)" = running
+
   # Put the declared model paths under the build's writable temp directory.
   sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe sync} > sync
   target="$TMPDIR/models${lib.removePrefix "/splash-test-models" sync.modelPath}"
