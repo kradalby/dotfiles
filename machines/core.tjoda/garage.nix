@@ -1,6 +1,5 @@
 {
   config,
-  lib,
   pkgs,
   ...
 }:
@@ -62,25 +61,9 @@
     ''}"
   ];
 
-  # Objects are content-addressed blocks (immutable files, restic-safe), but
-  # the metadata DB needs a consistent copy: snapshot it daily next to
-  # metadata_dir so the restic run picks it up.
-  systemd.services.garage-meta-snapshot = {
-    description = "garage metadata snapshot";
-    serviceConfig = {
-      Type = "oneshot";
-      User = "garage";
-      Group = "garage";
-      EnvironmentFile = config.age.secrets.garage.path;
-      ExecStart = "${lib.getExe config.services.garage.package} meta snapshot";
-    };
-  };
-  systemd.timers.garage-meta-snapshot = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnCalendar = "daily";
-      Persistent = true;
-      RandomizedDelaySec = "1h";
-    };
+  # Next to metadata_dir, so the restic run picks the snapshot up.
+  systemd.timers.garage-meta-snapshot.timerConfig = {
+    OnCalendar = "daily";
+    RandomizedDelaySec = "1h";
   };
 }

@@ -298,6 +298,9 @@ tests:
         values: "1000x30"
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="headscale"}'
         values: "1000x30"
+      # core-ldn's storage guest cannot stand in for the one on core-giga.
+      - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="storage"}'
+        values: "1000x30"
       # A guest with the same name on a different hypervisor cannot mask ts1p.
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="gigabuilder:8443", host="gigabuilder", name="ts1p"}'
         values: "1000x30"
@@ -1696,3 +1699,50 @@ tests:
             exp_annotations:
               summary: "IncusOS SMART readings on core-giga are over an hour old"
               description: "smartmon.prom has not been rewritten, so disk health alerts see stale data. Check incus admin os debug log core-giga: for the smart_metrics job."
+  - name: Garage reports unhealthy per site
+    interval: 1m
+    input_series:
+      - series: 'cluster_healthy{job="garage",instance="s3-tjoda:3903",host="s3-tjoda",target="core-tjoda"}'
+        values: "1x30"
+      - series: 'cluster_healthy{job="garage",instance="s3-giga:3903",host="s3-giga",target="storage-giga"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GarageUnhealthy
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: GarageUnhealthy
+        exp_alerts:
+          - exp_labels:
+              job: garage
+              instance: s3-giga:3903
+              host: s3-giga
+              target: storage-giga
+              severity: critical
+            exp_annotations:
+              summary: "Garage on s3-giga reports unhealthy"
+              description: "Garage backs S3 consumers (litestream replicas, app data); their writes fail while this is down."
+      # Present series, even unhealthy, are not absent.
+      - eval_time: 20m
+        alertname: GarageMetricsAbsent
+        exp_alerts: []
+  - name: Garage metrics vanishing from one site pages for that site
+    interval: 1m
+    input_series:
+      - series: 'cluster_healthy{job="garage",instance="s3-tjoda:3903",host="s3-tjoda",target="core-tjoda"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: GarageMetricsAbsent
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: GarageMetricsAbsent
+        exp_alerts:
+          - exp_labels:
+              job: garage
+              host: s3-giga
+              target: storage-giga
+              severity: critical
+            exp_annotations:
+              summary: "Garage s3-giga reports no cluster_healthy metric"
+              description: "The garage scrape on s3-giga returns no cluster_healthy series (target gone, or the metric was renamed). GarageUnhealthy is blind until fixed."

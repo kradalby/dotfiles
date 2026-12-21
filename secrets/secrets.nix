@@ -125,6 +125,8 @@ with builtins;
   # garage (RPC secret + admin token; token also in setec for the
   # infrastructure garage/ tofu root)
   "garage.age".publicKeys = u ++ [ hosts.core-tjoda ];
+  # giga's independent site; add the host key once the VM exists.
+  "garage-giga.age".publicKeys = u;
 
   # litestream (per-host garage keys; also in setec under
   # garage/tjoda/litestream-<host>/ for the tofu grants)
