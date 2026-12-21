@@ -97,6 +97,7 @@ assert
   (change { services.inference.acceleration = "cuda"; }).config.services.ollama.package.drvPath
   == base.pkgs.ollama-cuda.drvPath;
 assert valid mac;
+assert lib.any (cask: (cask.name or cask) == "ollama-app") mac.config.homebrew.casks;
 assert lib.all (host: lib.isString host.system.drvPath) (
   builtins.attrValues self.darwinConfigurations
 );

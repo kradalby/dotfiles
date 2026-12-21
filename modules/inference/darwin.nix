@@ -7,6 +7,7 @@
 }:
 let
   cfg = config.services.inference;
+  appExecutable = "/Applications/Ollama.app/Contents/Resources/ollama";
   localHost = "127.0.0.1:${toString cfg.port}";
   modelLoader = pkgs.writeShellScript "inference-models" ''
     set -euo pipefail
@@ -38,7 +39,7 @@ in
   options.services.inference = {
     executable = lib.mkOption {
       type = lib.types.str;
-      default = "/Applications/Ollama.app/Contents/Resources/ollama";
+      default = appExecutable;
       description = "MLX-capable Ollama app executable; nixpkgs Ollama currently disables MLX.";
     };
     tailscaleInstance = lib.mkOption {
@@ -54,6 +55,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    homebrew.casks = lib.optional (cfg.executable == appExecutable) "ollama-app";
+
     assertions = [
       {
         assertion = cfg.port != cfg.proxyPort;
