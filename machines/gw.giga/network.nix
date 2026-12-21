@@ -3,17 +3,18 @@
 # data that creates the bridges and pins the NIC MACs; edit it there, not here.
 #
 # Not an IPv6 router: the host owns each segment's /64 and sends the RAs and
-# DNS. The gateway takes an address from the internal segment like any guest,
-# and never forwards v6.
+# DNS. In staging the gateway uses DHCPv6 on internal. In production the
+# host routes a dedicated /64 via wan6. The gateway never forwards v6.
 { config, lib, ... }:
 let
   net = builtins.fromJSON (builtins.readFile ./network.json);
   inherit (net) segments;
 
   wan = "wan0";
+  publicV6 = (net.wan6 or null) != null;
   lanOf = name: "lan-${name}";
   lans = map lanOf (lib.attrNames segments);
-  # The segment the gateway takes its own IPv6 from.
+  # Only staging needs IPv6 on a LAN interface.
   v6Segment = "internal";
 in
 {
@@ -21,22 +22,31 @@ in
   my.lan = lib.mkForce (lanOf v6Segment);
 
   # Names keyed on the MACs Terraform pins, never on PCI probe order.
-  systemd.network.links = lib.mapAttrs' (
-    name: mac:
-    lib.nameValuePair "10-${name}" {
-      matchConfig = {
-        Type = "ether";
-        MACAddress = mac;
-      };
-      linkConfig.Name = name;
-    }
-  ) ({ ${wan} = net.wan.mac; } // lib.mapAttrs' (n: s: lib.nameValuePair (lanOf n) s.mac) segments);
+  systemd.network.links =
+    lib.mapAttrs'
+      (
+        name: mac:
+        lib.nameValuePair "10-${name}" {
+          matchConfig = {
+            Type = "ether";
+            MACAddress = mac;
+          };
+          linkConfig.Name = name;
+        }
+      )
+      (
+        {
+          ${wan} = net.wan.mac;
+        }
+        // lib.optionalAttrs publicV6 { wan6 = net.wan6.mac; }
+        // lib.mapAttrs' (n: s: lib.nameValuePair (lanOf n) s.mac) segments
+      );
 
   systemd.network.networks = {
     "20-${wan}" = lib.mkMerge [
       {
         matchConfig.Name = wan;
-        # v6 comes from the internal segment; keep the provider LAN v4-only.
+        # The provider sends the routed /48 to IncusOS, not via RA.
         networkConfig.IPv6AcceptRA = false;
         linkConfig.RequiredForOnline = "routable";
       }
@@ -54,11 +64,18 @@ in
           }
       )
     ];
+    "20-wan6" = lib.mkIf publicV6 {
+      matchConfig.Name = "wan6";
+      address = [ net.wan6.address6 ];
+      routes = [ { Gateway = net.wan6.gateway6; } ];
+      networkConfig.IPv6AcceptRA = false;
+      linkConfig.RequiredForOnline = "routable";
+    };
   }
   // lib.mapAttrs' (
     name: s:
     let
-      v6 = name == v6Segment;
+      v6 = !publicV6 && name == v6Segment;
     in
     lib.nameValuePair "20-${lanOf name}" {
       matchConfig.Name = lanOf name;
@@ -99,12 +116,12 @@ in
     allowedUDPPortRanges = lib.mkForce [ ];
     trustedInterfaces = [ "tailscale0" ];
 
-    interfaces = {
-      ${wan}.allowedUDPPorts = [
+    interfaces = lib.genAttrs ([ wan ] ++ lib.optional publicV6 "wan6") (_: {
+      allowedUDPPorts = [
         config.services.tailscale.port
         config.services.tailscale.relayServerPort
       ];
-    };
+    });
 
     filterForward = true;
     # mkBefore: networking.nat accepts segment -> WAN for both families, and
