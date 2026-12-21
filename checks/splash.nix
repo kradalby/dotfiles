@@ -214,6 +214,7 @@ pkgs.runCommand "splash-check" { } ''
   printf '54321' > "$target/shard.gguf"
   touch "$TMPDIR/bad-target"
   expect_sync_failure "Expected corrupt repair of a published snapshot to be rejected"
+  test "$(cat "$target/shard.gguf")" = 54321
   test "$(wc -l < "$TMPDIR/downloads")" -eq 7
   rm "$TMPDIR/bad-target"
   bash sync &

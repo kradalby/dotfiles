@@ -112,8 +112,19 @@ pkgs.writeShellApplication {
       record_verification "$record" "$stamp" "$sha256"
     }
 
+    publish_file() {
+      local candidate=$1 path=$2 bytes=$3 sha256=$4 record=$5 stamp published_stamp
+      stamp=$(file_stamp "$candidate" "$bytes") || return 1
+      check_sha256 "$candidate" "$sha256" || return 1
+      mv -T -- "$candidate" "$path" || return 1
+      # Renaming changes ctime, so compare the rest against the staged file.
+      published_stamp=$(file_stamp "$path" "$bytes") || return 1
+      [[ "''${published_stamp%|*}" == "''${stamp%|*}" ]] || return 1
+      record_verification "$record" "$published_stamp" "$sha256"
+    }
+
     import_cached_file() (
-      local path=$1 bytes=$2 sha256=$3 record=$4 candidate stage stamp published_stamp
+      local path=$1 bytes=$2 sha256=$3 record=$4 candidate stage
       candidate="$shared_cache/''${path#"$cache/"}"
       file_stamp "$candidate" "$bytes" >/dev/null || return 1
       candidate=$(realpath -e -- "$candidate") || return 1
@@ -124,16 +135,10 @@ pkgs.writeShellApplication {
 
       # Verify the private copy before publishing it, even if the source changes.
       ${copy} -- "$candidate" "$stage/file" || return 1
-      stamp=$(file_stamp "$stage/file" "$bytes") || return 1
-      check_sha256 "$stage/file" "$sha256" || return 1
-      mv -T -- "$stage/file" "$path" || return 1
-      # Renaming changes ctime, so compare the rest against the staged file.
-      published_stamp=$(file_stamp "$path" "$bytes") || return 1
-      [[ "''${published_stamp%|*}" == "''${stamp%|*}" ]] || return 1
-      record_verification "$record" "$published_stamp" "$sha256"
+      publish_file "$stage/file" "$path" "$bytes" "$sha256" "$record"
     )
 
-    sync_file() {
+    sync_file() (
       local repo=$1 revision=$2 snapshot=$3 file=$4 bytes=$5 sha256=$6
       local path="$snapshot/$file"
       local record="$verified/''${path#"$cache/"}"
@@ -144,22 +149,30 @@ pkgs.writeShellApplication {
         return
       fi
 
-      local repair=()
-      if [[ -e "$path" ]]; then
-        if [[ ! -f "$path" && ! -L "$path" ]]; then
+      if [[ -e "$path" || -L "$path" || -d "$published" ]]; then
+        if [[ -e "$path" && ! -f "$path" && ! -L "$path" ]]; then
           printf 'Expected a model file at %s\n' "$path" >&2
           return 1
         fi
-        # Hub refreshes blobs but leaves existing snapshot entries in place.
-        unlink -- "$path"
-        repair=(--force-download)
+        # A published snapshot points into the live cache. Keep rejected repairs private.
+        local candidate
+        stage=$(mktemp -d -- "$cache.repair.XXXXXXXX")
+        trap 'rm -rf -- "$stage"' EXIT
+        hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage" --force-download
+        candidate=$(realpath -e -- "$stage/''${path#"$cache/"}")
+        mkdir -p -- "$(dirname -- "$path")"
+        if ! publish_file "$candidate" "$path" "$bytes" "$sha256" "$record"; then
+          printf 'Model repair failed for %s\n' "$file" >&2
+          return 1
+        fi
+        return
       fi
-      hf download "$repo" "$file" --revision "$revision" --cache-dir "$cache" "''${repair[@]}"
+      hf download "$repo" "$file" --revision "$revision" --cache-dir "$cache"
       if ! verify_file "$path" "$bytes" "$sha256" "$record"; then
         printf 'Model file %s failed verification at %s (%s)\n' "$file" "$revision" "$repo" >&2
         return 1
       fi
-    }
+    )
 
     ${syncSource target}
     ${syncSource draft}
