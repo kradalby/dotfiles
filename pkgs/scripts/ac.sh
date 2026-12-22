@@ -274,7 +274,11 @@ ensure_trusted_codex() {
 }
 
 claude_remote_control_enabled() {
-  local host="$1"
+  local host="$1" token
+  # A setup-token login (profiles/dev/claude.nix) cannot use Remote Control.
+  for token in /var/lib/setec-secrets/claude-token-*; do
+    [[ ! -e "$token" ]] || return 1
+  done
   [[ "${AC_REMOTE_CONTROL:-1}" == "1" && "$host" != "kradalby-llm" ]]
 }
 
