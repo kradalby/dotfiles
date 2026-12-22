@@ -67,11 +67,19 @@ in
       "gpg \"ssh\"".allowedSignersFile = "~/.ssh/allowed_signers";
     };
 
-    # A host with its own `gh auth login` keeps it.
-    home.sessionVariablesExtra = ''
-      if [ ! -e "$HOME/.config/gh/hosts.yml" ] && [ -r ${token} ]; then
-        export GH_TOKEN="$(cat ${token})"
-      fi
-    '';
+    # Token for the gh command only, read per call. A shell-wide GH_TOKEN would
+    # also reach gh's git helper for every other owner. programs.gh calls its
+    # own store path for that helper, so this wrapper does not.
+    home.packages = [
+      (lib.hiPrio (
+        pkgs.writeShellScriptBin "gh" ''
+          if [ -z "''${GH_TOKEN-}" ] && [ ! -e "$HOME/.config/gh/hosts.yml" ] && [ -r ${token} ]; then
+            GH_TOKEN=$(cat ${token})
+            export GH_TOKEN
+          fi
+          exec ${lib.getExe config.home-manager.users.kradalby.programs.gh.package} "$@"
+        ''
+      ))
+    ];
   };
 }
