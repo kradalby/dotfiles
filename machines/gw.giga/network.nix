@@ -14,6 +14,7 @@ let
   publicV6 = (net.wan6 or null) != null;
   lanOf = name: "lan-${name}";
   lans = map lanOf (lib.attrNames segments);
+  lanSet = "{ ${lib.concatMapStringsSep ", " (l: ''"${l}"'') lans} }";
   # Only staging needs IPv6 on a LAN interface.
   v6Segment = "internal";
   # Rendered, not written here: it changes during the cutover.
@@ -141,11 +142,12 @@ in
     # Guests get the internet, not whatever private network sits behind the
     # WAN (in staging that is the host's own management port).
     # Nothing accepts segment -> segment, so that is dropped both ways.
+    # A guest that sends mail from gw's address would spend the reputation of
+    # every name behind it. gw's own mail is output, not forward.
     extraForwardRules = lib.mkBefore ''
       meta nfproto ipv6 drop comment "not an IPv6 router"
-      iifname { ${
-        lib.concatMapStringsSep ", " (l: ''"${l}"'') lans
-      } } ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } drop comment "no private destinations"
+      iifname ${lanSet} ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } drop comment "no private destinations"
+      iifname ${lanSet} tcp dport 25 drop comment "no guest mail from the shared address"
     '';
   };
 }
