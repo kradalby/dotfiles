@@ -21,8 +21,8 @@ let
 
   # headscale holds long-poll and upgraded (tailscale-control-protocol)
   # connections open; buffering or short timeouts drop clients.
-  headscale = port: {
-    proxyPass = "http://10.60.10.16:${toString port}";
+  headscale = name: {
+    proxyPass = "http://10.60.10.16:${toString headscalePorts.${name}}";
     denyPaths = [ "/metrics" ];
     extraConfig = ''
       keepalive_requests          100000;
@@ -33,8 +33,11 @@ let
       proxy_read_timeout          900s;
       proxy_send_timeout          600;
       send_timeout                600;
-      # The servers these names leave send HSTS; clients must not lose it.
-      add_header Strict-Transport-Security "max-age=31536000" always;
+      # The servers these names leave send HSTS; clients must not lose it,
+      # nor get a weaker policy than the one they hold.
+      add_header Strict-Transport-Security "max-age=31536000${
+        lib.optionalString (name == "headscale.sandefjordfiber.no") "; includeSubdomains; preload"
+      }" always;
     '';
   };
 in
@@ -52,7 +55,7 @@ in
   };
 
   # Attr name is the domain; modules/vhost.nix provisions the cert and vhost.
-  services.vhost = lib.genAttrs headscaleCutover (name: headscale headscalePorts.${name});
+  services.vhost = lib.genAttrs headscaleCutover headscale;
 
   # Unknown Host or SNI gets nothing, rather than the first vhost's backend
   # and certificate.
