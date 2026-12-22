@@ -48,3 +48,63 @@ in='incus exec core-giga:<guest> --env PATH=/run/current-system/sw/bin --'
    its `incus` and node scrapes up. Then merge, then deploy core.oracldn.
 
 Later deploys: `nh os switch . --target-host root@<name>-giga`.
+
+## ZFS-root guests
+
+A new guest whose state lives on ZFS starts from our own image instead of
+`images:nixos/unstable`, and its config imports
+[`common/incus-zfs.nix`](../../common/incus-zfs.nix), whose header is the
+pool and dataset contract. Existing ext4 guests stay as they are. The
+bring-up above is otherwise unchanged; only the image differs.
+
+Import, once per nixpkgs release and again after a change to the image:
+
+```sh
+nix build .#incus-zfs-image
+incus image import result/metadata.tar.xz result/disk.qcow2 core-giga: --alias nixos-zfs/26.11 --reuse
+```
+
+### Smoke test
+
+Run this on core.giga before a guest that matters, such as mail, uses a new
+image. Every step must print what its comment says. The guest is a scratch
+VM, deleted at the end.
+
+```sh
+vm=core-giga:zfs-smoke
+in="incus exec $vm --env PATH=/run/current-system/sw/bin --"
+
+incus launch core-giga:nixos-zfs/26.11 $vm --vm -s local -n internal \
+  -c security.secureboot=false -c limits.cpu=2 -c limits.memory=2GiB \
+  -d root,size=10GiB
+# Within a minute or two the agent answers: prints "nixos".
+$in hostname
+# rpool ONLINE, about 10G, autoexpand on.
+$in zpool list -o name,size,autoexpand,health rpool
+# rpool/root on /, rpool/nix on /nix, rpool/data not mounted.
+$in zfs list -o name,mountpoint,mounted
+# Prints nothing.
+$in systemctl --failed --no-legend
+
+# Grow the root disk; the pool follows after a restart.
+incus config device set $vm root size=14GiB
+incus restart $vm
+# About 14G once zpool-expand@rpool has run (retry for a minute).
+$in zpool list -o name,size rpool
+
+# Switch to a minimal guest of the same module, then reboot into it.
+sys=$(nix build --no-link --print-out-paths .#incus-zfs-image.smoke)
+nix-store --export $(nix-store -qR "$sys") | $in nix-store --import
+$in nix-env -p /nix/var/nix/profiles/system --set "$sys"
+$in "$sys/bin/switch-to-configuration" boot
+incus restart $vm
+# Prints "zfs-smoke": the switched system booted from rpool.
+$in hostname
+$in systemctl --failed --no-legend
+
+incus delete -f $vm
+```
+
+If the agent never answers, `incus console $vm` shows the boot on the serial
+port. A root pool that did not import stops in the initrd with its error
+there, and the emergency shell on that console opens without a password.
