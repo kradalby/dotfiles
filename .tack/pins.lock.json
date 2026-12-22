@@ -82,9 +82,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "aspargesgaarden-elm",
-    "rev": "38b3e38c62a66da94b880ea7a0efc58c9cb164d9",
-    "narHash": "sha256-WHDL4TcOIRkmChI6wH0Y9aalieTVvtC7GP8ta50hh1A=",
-    "lastModified": 1797452569,
+    "rev": "205e65379456751976c1c643acbd4c94298e5c2b",
+    "narHash": "sha256-KZHyTHYkpFYvJh3zeoVIwSpHbklz9bfD5RRMbXuE7Pc=",
+    "lastModified": 1797921282,
     "public": true
   },
   "claude-caveman": {
