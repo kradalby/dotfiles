@@ -89,6 +89,22 @@ in
 
   herald = prev.callPackage ./herald.nix (pin "herald");
 
+  # Mail server and its provisioning CLI, selected explicitly by
+  # machines/mail.giga/stalwart.nix. Own names, and recipes from the module's
+  # nixpkgs pin: a fleet bump moves only the toolchain under them, never the
+  # mail versions, and stock `stalwart` stays stock.
+  stalwart-mail = prev.callPackage ./stalwart.nix (
+    pin "stalwart"
+    // {
+      stalwart_1 =
+        prev.callPackage "${inputs.nixpkgs-stalwart-module}/pkgs/by-name/st/stalwart_1/package.nix"
+          { };
+    }
+  );
+  stalwart-mail-cli =
+    prev.callPackage "${inputs.nixpkgs-stalwart-module}/pkgs/by-name/st/stalwart-cli/package.nix"
+      { };
+
   # home/fish.nix plugins; home-manager modules see pkgs, not inputs.
   fish-plugin-srcs = {
     nix-env = inputs.fish-nix-env;
