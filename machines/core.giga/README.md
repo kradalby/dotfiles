@@ -12,7 +12,7 @@ This repo holds only what runs NixOS or watches the host:
 - [`gw.giga`](../gw.giga): the gateway VM, routing IPv4 (NAT44) for every
   segment, and the public nginx front door (`proxy.nix`). IncusOS routes IPv6 directly.
   Public services use `wan0` for IPv4 and `wan6` for IPv6. Scope ingress
-  rules to those interfaces. Both gateway LANs carry only IPv4 in production.
+  rules to those interfaces. The gateway LANs carry only IPv4 in production.
 - [`headscale.giga`](../headscale.giga): a base VM on the `internal` segment
   that will run headscale.
 - [`web.giga`](../web.giga): public web apps behind gw's proxy.
@@ -44,8 +44,9 @@ in='incus exec core-giga:<guest> --env PATH=/run/current-system/sw/bin --'
    fresh join key: `authkey kradalby -rotate -commit`.
 3. First closure through the Incus agent, as in
    [`hermes`](../hermes/README.md#bootstrap) step 4, with the guest's name.
-4. Check: `tailscale status` on the guest, `systemctl --failed` empty,
-   its `incus` and node scrapes up. Then merge, then deploy core.oracldn.
+4. Check: `tailscale status` on the guest, `systemctl --failed` empty, and
+   its exporters answer over the tailnet (node on `:9100`). Then merge,
+   deploy core.oracldn, and check its `incus` and node scrapes are up.
 
 Later deploys: `nh os switch . --target-host root@<name>-giga`.
 
@@ -55,7 +56,10 @@ A new guest whose state lives on ZFS starts from our own image instead of
 `images:nixos/unstable`, and its config imports
 [`common/incus-zfs.nix`](../../common/incus-zfs.nix), whose header is the
 pool and dataset contract. Existing ext4 guests stay as they are. The
-bring-up above is otherwise unchanged; only the image differs.
+bring-up above is otherwise unchanged, except that each service's
+`rpool/data/<svc>` is created before the service first starts, between
+steps 2 and 3. A dataset mounted later hides what the service already wrote
+on `rpool/root`, and sanoid never covers that.
 
 Import, once per nixpkgs release and again after a change to the image:
 
@@ -67,17 +71,21 @@ incus image import result/metadata.tar.xz result/disk.qcow2 core-giga: --alias n
 ### Smoke test
 
 Run this on core.giga before a guest that matters, such as mail, uses a new
-image. Every step must print what its comment says. The guest is a scratch
-VM, deleted at the end.
+image. Run it as a script from the repo root, `bash -e`, so a failed step
+stops it. Every step must print what its comment says. The guest is a
+scratch VM with a name of its own, deleted at the end; a failed run leaves
+it to inspect.
 
 ```sh
-vm=core-giga:zfs-smoke
+vm=core-giga:zfs-smoke-$(date +%s)
 in="incus exec $vm --env PATH=/run/current-system/sw/bin --"
+agent() { until $in true 2>/dev/null; do sleep 5; done; }
 
 incus launch core-giga:nixos-zfs/26.11 $vm --vm -s local -n internal \
   -c security.secureboot=false -c limits.cpu=2 -c limits.memory=2GiB \
   -d root,size=10GiB
-# Within a minute or two the agent answers: prints "nixos".
+agent
+# Prints "nixos".
 $in hostname
 # rpool ONLINE, about 10G, autoexpand on.
 $in zpool list -o name,size,autoexpand,health rpool
@@ -89,7 +97,9 @@ $in systemctl --failed --no-legend
 # Grow the root disk; the pool follows after a restart.
 incus config device set $vm root size=14GiB
 incus restart $vm
-# About 14G once zpool-expand@rpool has run (retry for a minute).
+agent
+# Expansion runs after boot, asynchronously: wait until the pool passes 12G.
+until [ "$($in zpool list -Hpo size rpool)" -gt $((12 << 30)) ]; do sleep 5; done
 $in zpool list -o name,size rpool
 
 # Switch to a minimal guest of the same module, then reboot into it.
@@ -98,6 +108,7 @@ nix-store --export $(nix-store -qR "$sys") | $in nix-store --import
 $in nix-env -p /nix/var/nix/profiles/system --set "$sys"
 $in "$sys/bin/switch-to-configuration" boot
 incus restart $vm
+agent
 # Prints "zfs-smoke": the switched system booted from rpool.
 $in hostname
 $in systemctl --failed --no-legend

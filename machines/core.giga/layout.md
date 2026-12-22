@@ -27,7 +27,7 @@ runs.
 | `hermes`      | `hermes`         | untrusted agent                              | `fast`                  | agent        | 16       | yes       |
 
 Host number N gives `10.60.<zone>.N` and `2a03:94e0:200d:<zone>::<N in hex>`.
-gw is the exception: `.1` on every segment and `::2` on `internal`.
+gw is the exception: `.1` on every segment, and its IPv6 is on `wan6`.
 
 - Web apps run on their own VM, not on gw. gw sees every segment, so app
   code stays off it; gw only terminates TLS and proxies.
@@ -39,8 +39,11 @@ gw is the exception: `.1` on every segment and `::2` on `internal`.
 - `garnix` stands in for gigabuilder's CI and fleet cache while gigabuilder
   is wiped: 12 vCPU, 24 GiB, 400 GiB, no snapshots. Its slot is reserved; the
   guest is added only once its plan is approved.
-- storage's data volume is 3200 GiB, about 75% of the `storage` pool,
-  grown in place later. It is XFS, formatted once by label in the guest.
+- storage's data volume is the Incus volume `storage-data`, 3200 GiB, about
+  75% of the `storage` pool, grown in place later. It is attached as device
+  `storage`. Pending the owner's approval of the storage peer's design: it
+  holds a ZFS pool `storage` mounted at `/storage` in the guest
+  (`common/incus-zfs.nix`).
 - mail has a 500 GiB root; a separate data volume may replace part of it
   later.
 - No Gradient VMs on core.giga.
@@ -76,12 +79,12 @@ own in-place apply first.
 - gw NATs every segment out of its own IPv4 and runs nginx
   (`services.vhost`, `common/nginx.nix`) as the front door on 80/443,
   proxying plain HTTP to backends on `internal` from `10.60.10.1`.
-- gw's public addresses: IPv4 `185.243.216.96` from cutover step 1, then
-  `185.243.216.95` after the swap; IPv6 `2a03:94e0:200d:10::2` throughout,
-  from the routed /48, which arrives on `internal`.
+- gw's public addresses: IPv4 `185.243.216.95` on `wan0`, IPv6
+  `2a03:94e0:200d:f000::1` on `wan6`, a /64 of the routed /48. Proxied
+  names point A and AAAA at these.
 - The host keeps only `2a03:94e0:200d:1::1` and the on-link
   `2a03:94e0:ffff:185:243:216::95`, the next hop Gigahost routes the /48 to.
-  It gives up `185.243.216.95` once v6-only management holds.
+  It holds no static IPv4.
 - mail is on `dmz`, not `internal`, and talks to the fleet over the tailnet
   only, under a strict ACL. It holds `185.243.216.96` and
   `2a03:94e0:ffff:185:243:216::96` on a NIC on the uplink, as an exact pair
@@ -110,29 +113,40 @@ The three headscale names migrate one at a time: move DNS for that name,
 add the name to `headscaleCutover` on gw, deploy gw.
 
 80/443 answer only on gw's public addresses: the public IPv4 from anywhere,
-including every segment, and IPv6 on `internal`. A Host or SNI gw does not
-serve gets no answer. Guests on `agent` and `dmz` therefore reach gw only as
-the internet does: the public IPv4 on 80/443, plus ICMP.
+including every segment, and the public IPv6 on `wan6`. A Host or SNI gw
+does not serve gets no answer. Guests on `agent` and `dmz` therefore reach
+gw only as the internet does: the public IPv4 on 80/443, plus ICMP.
 
 ### Order of events
 
-Each step is its own apply or deploy, checked live before the next. No
-address ever has two holders; a rollback runs the same steps backwards.
+Starts from the live state, `v4_step = "swapped"`. Each step is its own
+apply or deploy, checked live before the next. No address ever has two
+holders.
 
-1. Existing guests: apply delete protection in place with `pool` unchanged.
-   Stop, `incus move --storage fast`, start: hermes, then headscale. Then set
-   their `pool` to `fast`; the plan must show no change to the root device.
-   Never `-replace` either.
-2. New guests on `internal`: web and dev (the bring-up in
-   [README.md](README.md#bringing-up-a-guest)), then storage and git. They do
-   not wait for the cutover.
-3. Cutover step 1: `stage = "production"` with `host_v4 = true`. gw takes
-   `185.243.216.96`, which also shows whether Gigahost filters by MAC.
-4. Cutover step 2: `host_v4 = false` once v6-only management holds.
-5. Swap: gw moves to `185.243.216.95` (re-render `network.json`, deploy gw).
-   DNS for gw's names moves from `.96` to `.95` with it.
-6. mail takes `185.243.216.96` (`guest_v4`), once mail.giga's config is
-   deployed over the tailnet. Then its PTR.
+1. Re-render gw's `network.json` with `dmz` and deploy gw, so its new NIC
+   has a config the moment it appears. Import `nixos-zfs/26.11`
+   ([README.md](README.md#zfs-root-guests)).
+2. First apply. In place: hermes gains delete protection; headscale gains
+   it plus the snapshot keys; gw gains delete protection and a `dmz` NIC by
+   hotplug; the `guests` ACL gains dmz's host addresses. Created: the `dmz`
+   network, web, storage, mail, dev, git and the `storage-data` volume.
+   Abort on any replace, stop, root-disk or NIC change on hermes or
+   headscale, anything else on gw, or anything not listed. Then check gw's
+   `lan-dmz` has `10.60.30.1`, NAT and the forwarded tcp/25 drop.
+3. Pool moves, headscale first as the rehearsal, then hermes: stop,
+   `incus move --storage fast`, start (infrastructure `incus/giga.md`). Then
+   set their `pool` to `fast`; the plan must show no change. Never
+   `-replace` either.
+4. New guests get their configs by the
+   [bring-up](README.md#bringing-up-a-guest).
+5. mail takes pair B (`v4_step = "mail"`, infrastructure
+   `incus/giga-move.txt`), once mail.giga's config is deployed over the
+   tailnet. Then its PTR.
+
+Back from `mail` is `swapped`, which detaches mail's `wan`; check both B
+addresses are gone first. The earlier steps, `host` and `released`, are
+rollback only: they put gw on `.96`, which takes effect only with a gw
+deploy, and `host` gives `.95` back to the host.
 
 mail must be live before 2027-01-03.
 
@@ -141,25 +155,34 @@ mail must be live before 2027-01-03.
 - dotfiles: `machines/gw.giga` (front door, no names listed yet),
   `machines/headscale.giga` (base VM, no headscale yet), `machines/web.giga`,
   `machines/dev.giga`, `common/incus-vm-giga.nix`, `checks/vhost`.
-- infrastructure: per-guest pools, data volumes, the uplink NIC behind
-  `guest_v4`, the `dmz` segment and the address plan above.
+- infrastructure: per-guest pools, data volumes, mail's `wan` NIC
+  (attached at `v4_step = "mail"`), the `dmz` segment and the address plan
+  above.
 - Not yet anywhere: NixOS configs for storage, mail and git; headscale
   itself; the `garnix` guest.
 
 ## Live
 
-- core.giga runs IncusOS in `staging`: gw's WAN is `incusbr0`, the host
-  holds its provider LAN addresses by DHCP and SLAAC.
+- core.giga runs IncusOS in `production` at `v4_step = "swapped"`: gw
+  holds `185.243.216.95` on `wan0` and `2a03:94e0:200d:f000::1` on `wan6`.
 - gw.giga, headscale.giga and hermes run on `local`.
 
 ## Assumptions to verify
 
-Not decisions: facts about Gigahost the plan relies on. Check each before
-mail depends on it.
+Not decisions: facts the plan relies on and open items, each checked before
+mail or the name in question depends on it.
 
 - Port 25 is not filtered, outbound or inbound, on a dedicated server. The
   terms block 25/465 on virtual servers and may impose a waiting period.
-- The provider LAN does not bind IPs to MACs. Cutover step 1 shows this for
-  gw; mail's MAC needs its own check.
+- The provider LAN does not bind IPs to MACs. gw on `.95` works with its own
+  MAC; mail's MAC needs its own check.
 - Reverse DNS is self-service through the API for both addresses of
   mail's pair.
+- Without a static IPv4 the host's rack interface still asks DHCPv4, so in
+  theory it could lease a public v4 again. Unverified; owned by the
+  host-network work.
+- headscale's embedded DERP answers STUN on UDP 3478, which gw does not
+  carry. Decide where STUN lives before moving a headscale name.
+- mail has two default routes once `wan` is attached (dmz and pair B), and
+  its acceptance tests on that NIC are not written. The mail peer owns
+  both.
