@@ -29,8 +29,9 @@ or extra tailnets until an app brings them.
 2. If it keeps state, give it a backup with a restore check per
    `docs/conventions/services.md` (litestream for SQLite, restic for files)
    and prove a restore before moving its DNS.
-3. Point the name's A record at gw's public IPv4 (see `layout.md`) and AAAA
-   at `2a03:94e0:200d:10::2`. This comes before step 4: gw gets
+3. Point the name's A record at `185.243.216.95` and AAAA at
+   `2a03:94e0:200d:f000::1`, gw's public addresses (infrastructure
+   `dns/vars_ips.tf`, `public_giga`). This comes before step 4: gw gets
    certificates by HTTP-01, so ACME fails for a name that does not resolve
    to it yet.
 4. On gw, add a vhost in `machines/gw.giga/proxy.nix` with
