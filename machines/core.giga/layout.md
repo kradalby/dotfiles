@@ -178,11 +178,9 @@ mail or the name in question depends on it.
   MAC; mail's MAC needs its own check.
 - Reverse DNS is self-service through the API for both addresses of
   mail's pair.
-- Without a static IPv4 the host's rack interface still asks DHCPv4, so in
-  theory it could lease a public v4 again. Unverified; owned by the
-  host-network work.
 - headscale's embedded DERP answers STUN on UDP 3478, which gw does not
-  carry. Decide where STUN lives before moving a headscale name.
+  carry. The instances on headscale.giga run with it off; whether one gets
+  it back is open, raised by the headscale work at its migration.
 - mail has two default routes once `wan` is attached (dmz and pair B), and
   its acceptance tests on that NIC are not written. The mail peer owns
   both.
