@@ -33,6 +33,8 @@ let
       proxy_read_timeout          900s;
       proxy_send_timeout          600;
       send_timeout                600;
+      # The servers these names leave send HSTS; clients must not lose it.
+      add_header Strict-Transport-Security "max-age=31536000" always;
     '';
   };
 in
