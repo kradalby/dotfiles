@@ -65,6 +65,7 @@
   };
 
   my.dev.claudeLogin = true;
+  my.dev.ownSigningKey = true;
 
   # Offsite repo name on Jotta — house convention, nothing host-identifying
   # on the provider side.
