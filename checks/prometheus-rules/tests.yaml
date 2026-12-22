@@ -1,6 +1,7 @@
-# promtool unit tests over the FULL rendered rule set: the inline rules from
+# promtool unit tests over the inline rules from
 # machines/core.oracldn/monitoring.nix plus the sloth-generated burn-rate
-# rules. Substituted paths come from checks/prometheus-rules/default.nix.
+# rules; rules a service's flake ships are tested there. Substituted paths
+# come from checks/prometheus-rules/default.nix.
 rule_files:
   - "@rules@"
   - "@sloth@"
