@@ -17,6 +17,8 @@ cat >"$XDG_CONFIG_HOME/ac/standing.json" <<'JSON'
  {"repo":"infra","role":"","session":"app","tab":"infra"}]
 JSON
 socket="unix://$root/rex.sock"
+# Point ac away from any real server file: the host's would reach live tabs.
+export AC_SERVER_FILE="$root/ac-server"
 # A missing server must stay missing even when ambient settings allow autostart.
 if (
   export REX_AUTOSTART=true
@@ -26,11 +28,20 @@ if (
   exit 1
 fi
 [[ ! -S "$XDG_RUNTIME_DIR/rex/server.sock" ]]
+# An empty server file must fail closed, not fall back to discovery.
+: >"$AC_SERVER_FILE"
+if (main standing >/dev/null 2>&1); then
+  echo 'empty server file reported success' >&2
+  exit 1
+fi
+# From here ac reaches the test server through the real server-file branch.
+echo "$socket" >"$AC_SERVER_FILE"
+eval "ac_rex() $(declare -f rex | tail -n +2)"
 rex() {
   if [[ "${fail_inspect:-}" == 1 && "$*" == "--autostart=false session inspect "* ]]; then
     return 1
   fi
-  command rex -S "$socket" --autostart=false "$@"
+  ac_rex "$@"
 }
 command rex server run --listen "$socket" --restore=false --state-dir "$root/state" >"$root/server.log" 2>&1 &
 server=$!
@@ -88,26 +99,27 @@ if (fail_inspect=1 main spawn infra); then
   echo 'failed inspection reported success' >&2
   exit 1
 fi
-# A restored tab keeps its tag but runs only a shell: relaunch in place.
+# A restored tab can sit at a shell with someone's half-typed line, matched by
+# name with no tag. ac must never type into it: Rex's own resume restarts agents.
 rex window close -s app "$(jq -r '.[2][0]' <<<"$before")" >/dev/null
 shell=$(rex window new -s app infra --focus=false --shell=none --json -- bash --norc --noprofile)
 bid=$(jq -r '.block_ids[0]' <<<"$shell")
-rex block rename -s app "$bid" 'ac|infra|||claude' >/dev/null
 fg() { rex block call -s app -b "$bid" process | jq -r "$1"; }
 for _ in {1..100}; do
   [[ "$(fg .child.name)" == bash ]] && break
   sleep 0.05
 done
+rex send -s app -b "$bid" "echo >$root/typed " >/dev/null
 (main standing)
+(main standing)
+sleep 1
+[[ ! -e "$root/typed" ]] || {
+  echo 'ac submitted a half-typed line' >&2
+  exit 1
+}
 shell=$(fg .child.pid)
-for _ in {1..100}; do
-  [[ "$(fg .foreground.pid)" != "$shell" ]] && break
-  sleep 0.05
-done
-[[ "$(fg .foreground.pid)" != "$shell" ]]
-agent=$(fg .foreground.pid)
-(main standing)
-[[ "$(fg .foreground.pid)" == "$agent" ]]
+[[ "$(fg .foreground.pid)" == "$shell" ]]
+[[ -z "$(find "$XDG_STATE_HOME/ac" -name 'launch-*')" ]]
 rex session inspect app --json | jq -e '[.windows[].label] | index("infra") == 2 and length == 5' >/dev/null
 echo 'ok   standing tabs reuse IDs and keep order across opens, races and reruns'
-echo 'ok   standing tab left at a shell gets its agent back in place'
+echo 'ok   ac never types into an existing tab'
