@@ -128,12 +128,17 @@ in
 
     # The public proxy (proxy.nix) answers on the public addresses only, never
     # on gw's private segment legs. The public v4 is reachable from the WAN and
-    # from every segment, as from anywhere on the internet. Public v6 for gw's
-    # published address arrives on its v6 segment, where its only global
-    # address is that one; other segments are refused /48 v6 by the host.
+    # from every segment, as from anywhere on the internet. Public v6 arrives
+    # on wan6. In staging it arrives on the v6 segment instead, where gw's
+    # only global address is the published one.
     extraInputRules = ''
       ip daddr ${publicV4} tcp dport { 80, 443 } accept comment "public proxy"
-      iifname "${lanOf v6Segment}" ip6 daddr != fe80::/10 tcp dport { 80, 443 } accept comment "public proxy"
+      ${
+        if publicV6 then
+          ''iifname "wan6" ip6 daddr ${lib.head (lib.splitString "/" net.wan6.address6)}''
+        else
+          ''iifname "${lanOf v6Segment}" ip6 daddr != fe80::/10''
+      } tcp dport { 80, 443 } accept comment "public proxy"
     '';
 
     filterForward = true;
