@@ -42,7 +42,12 @@ in
   services.tailscales.headscale = {
     enable = true;
     authKeyFile = config.age.secrets.headscale-kradalby-preauthkey.path or null;
-    extraUpFlags = [ "--login-server=https://headscale.kradalby.no" ];
+    extraUpFlags = [
+      "--login-server=https://headscale.kradalby.no"
+      # up runs before the set unit, so without it a join or reauth is open
+      # until set applies.
+      "--shields-up=true"
+    ];
     # Logtail goes to Tailscale Inc, which does not run this tailnet.
     disableUpstreamLogging = true;
     extraSetFlags = [
