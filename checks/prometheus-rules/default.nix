@@ -20,7 +20,7 @@ let
   '';
 
   # asparges' rules, generated here for this system from the arguments
-  # core.oracldn passes; their promtool tests live in the asparges repo.
+  # core.oracldn passes; the asparges-alerts check runs their promtool tests.
   aspargesCfg = self.nixosConfigurations.core-oracldn.config.services.asparges;
   aspargesRules = inputs.asparges.lib.prometheusRules {
     inherit pkgs;
