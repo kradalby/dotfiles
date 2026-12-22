@@ -46,6 +46,9 @@ let
   hermes = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKfWEXEfU7GzLuVpwwROL3wjQCYIdPPa/08m6kSRWkHu"
   ];
+  mail = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJws0f+bSv9y4GJo6TA2cnR3aqU3iLP5sAOIVZkBC6R/"
+  ];
 in
 with builtins;
 {
@@ -118,6 +121,10 @@ with builtins;
   "hermes-env.age".publicKeys = u ++ hermes;
   # Its own tagged single-use join key (infrastructure authkey_hermes.tf).
   "hermes-tskey.age".publicKeys = u ++ hermes;
+  # mail.giga faces the internet: like hermes, out of `hosts` and `global`.
+  # Its own tagged single-use join key (infrastructure tailscale/).
+  "mail-giga-tskey.age".publicKeys = u ++ mail;
+  "stalwart-admin.age".publicKeys = u ++ mail;
   # x11vnc password; macOS Screen Sharing refuses no-auth VNC.
   "hermes-vnc.age".publicKeys = u ++ hermes;
   # Webapp OIDC client registered in tsidp.
