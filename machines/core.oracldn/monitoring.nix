@@ -72,6 +72,9 @@ let
     "storage-ldn"
     "storage-bassan"
     "gigabuilder"
+    "dev-giga"
+    "headscale-giga"
+    "web-giga"
   ];
 
   # SMART-monitored disks per host — the same source the exporters read, so the
