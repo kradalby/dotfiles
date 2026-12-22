@@ -34,7 +34,11 @@ let
     gw-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICbFD6lsrzEwoaJvZqll6aOyF3hHtTvZgtK7EuyGvFJL";
 
     # headscale VM on core.giga (IncusOS)
-    headscale-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEOQTok500x3koOaewF/2bB8NkyMv3eihGNh+aJdtqgd";
+    headscale-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKDC05kw7l2JLTB5MqkJXcx8tEGm94OR92ahQx5KL27X";
+
+    # web and dev VMs on core.giga (IncusOS)
+    web-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII3fAZmCbSt0orvpo2FW1+YCy0nXr44yHmw8eSUaLj1d";
+    dev-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFzTwNLIRjl90BqijOOBYqNugfoDXFKJgnRtDVxOgeV";
   };
 
   global = (attrValues users) ++ (attrValues hosts);
@@ -61,8 +65,7 @@ with builtins;
   "restic-core-oracldn-token.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "restic-dev-oracfurt-token.age".publicKeys = u ++ [ hosts.dev-oracfurt ];
   "restic-dev-ldn-token.age".publicKeys = u ++ [ hosts.dev-ldn ];
-  # dev.giga joins once its VM exists (machines/dev.giga/README.md).
-  "restic-dev-giga-token.age".publicKeys = u;
+  "restic-dev-giga-token.age".publicKeys = u ++ [ hosts.dev-giga ];
   "restic-core-tjoda-token.age".publicKeys = u ++ [ hosts.core-tjoda ];
   "restic-storage-ldn-token.age".publicKeys = u ++ [ hosts.storage-ldn ];
   "restic-kraairm2-token.age".publicKeys = u;
