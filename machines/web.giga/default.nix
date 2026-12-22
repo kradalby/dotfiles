@@ -17,6 +17,9 @@ in
 
   networking.hostName = "web";
 
+  # ARC cap for this guest's RAM (common/incus-zfs.nix).
+  boot.kernelParams = [ "zfs.zfs_arc_max=1073741824" ];
+
   # tag:server carries the monitoring grant.
   services.tailscale.tags = [ "tag:server" ];
 

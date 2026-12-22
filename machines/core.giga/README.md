@@ -37,7 +37,9 @@ Later deploys: `nh os switch . --target-host root@<name>-giga`.
 
 Start from our image and import
 [`common/incus-zfs.nix`](../../common/incus-zfs.nix); its header is the
-pool and dataset contract. Import after every change to the image:
+pool and dataset contract. Every guest but gw and hermes is one. The only
+imported copy of the image is in core-giga's image store; the same commands
+restore it. Import after every change to the image:
 
 ```sh
 nix build .#incus-zfs-image
