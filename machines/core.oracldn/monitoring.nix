@@ -862,7 +862,7 @@ in
               "https://kradalby.no"
               "https://umami.kradalby.no"
               "https://hvor.kradalby.no?from=discord"
-              "https://beta.aspargesgaarden.no"
+              config.services.asparges.baseURL
               "https://leidenquiz.kradalby.no"
             ];
           }
