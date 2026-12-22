@@ -33,8 +33,7 @@ let
       proxy_read_timeout          900s;
       proxy_send_timeout          600;
       send_timeout                600;
-      # The servers these names leave send HSTS; clients must not lose it,
-      # nor get a weaker policy than the one they hold.
+      # No name may get a weaker HSTS policy here than its old server sent.
       add_header Strict-Transport-Security "max-age=31536000${
         lib.optionalString (name == "headscale.sandefjordfiber.no") "; includeSubdomains; preload"
       }" always;
