@@ -36,6 +36,7 @@ in
       "--accept-routes=true"
       "--advertise-exit-node=false"
       "--advertise-connector=false"
+      "--advertise-routes="
       "--webclient=true"
       "--hostname=${hostname}"
     ];
