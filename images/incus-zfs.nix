@@ -40,8 +40,16 @@ let
                 linkConfig.RequiredForOnline = "routable";
               };
             };
-            # Key-only, so the root authorized_keys Incus pushes works.
-            services.openssh.enable = true;
+            # For the host keys agenix needs, and the root authorized_keys
+            # Incus pushes. Closed on the segment like every giga guest.
+            services.openssh = {
+              enable = true;
+              openFirewall = false;
+              settings = {
+                PasswordAuthentication = false;
+                KbdInteractiveAuthentication = false;
+              };
+            };
 
             # The build VM has no EFI variables; bootctl still installs the
             # removable-media loader, which is what boots.

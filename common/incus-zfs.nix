@@ -56,8 +56,8 @@
   # depend on how the disk is attached.
   boot.zfs.devNodes = "/dev/disk/by-partuuid";
 
-  # One hostid for the image and every guest: the first switch then imports
-  # rpool without force, and a later data pool never sees the hostid change.
+  # One hostid for the image and every guest, so a data pool never sees it
+  # change and imports without force.
   networking.hostId = "8e7a1c00";
 
   fileSystems = {
@@ -78,7 +78,9 @@
 
   assertions = [
     {
-      assertion = lib.any (lib.hasPrefix "zfs.zfs_arc_max=") config.boot.kernelParams;
+      assertion = lib.any (
+        p: builtins.match "zfs\\.zfs_arc_max=[1-9][0-9]*" p != null
+      ) config.boot.kernelParams;
       message = "incus-zfs: set boot.kernelParams zfs.zfs_arc_max=<bytes> for this guest's RAM.";
     }
   ];
