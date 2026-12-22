@@ -371,3 +371,38 @@ tag = "v{version}"
 [inputs.images.stirling-pdf]
 url = "gh:Stirling-Tools/Stirling-PDF"
 tag = "v{version}"
+
+## mail server (machines/mail.giga): bumped together through the upgrade
+## runbook, never by a fleet-wide `tack update`.
+
+[groups.mail]
+type = "fetch"
+
+# Built from source as the community edition; the module reads its config
+# schema from the same tree.
+[inputs.mail.stalwart]
+url = "gh:stalwartlabs/stalwart"
+tag = "v{version}"
+frozen = "afc56f6ed00d7cf58a03fff6d44afeff26f24ce4"
+
+# Release assets the server would otherwise fetch at runtime; served from the
+# store instead.
+[inputs.mail.stalwart-webui]
+url = "https://github.com/stalwartlabs/webui/releases/download/{tag}/webui.zip"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+tags_from = "gh:stalwartlabs/webui"
+frozen = true
+
+[inputs.mail.stalwart-spam-rules]
+url = "https://github.com/stalwartlabs/spam-filter/releases/download/{tag}/spam-filter-rules.json.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+tags_from = "gh:stalwartlabs/spam-filter"
+frozen = true
+
+# nixpkgs PR #552103 (Stalwart 1.x module), one reviewed commit.
+[inputs.mail.nixpkgs-stalwart-module]
+url = "gh:NixOS/nixpkgs?rev=08a36c119ac8efd245bcca35d6955d83b5cabf3c"
