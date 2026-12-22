@@ -74,6 +74,7 @@ in
   x86_64-linux = {
     installer-iso = installer.config.system.build.images.iso-installer;
     raw-efi = raw;
+    incus-zfs-image = import ./incus-zfs.nix { nixpkgs = nixpkgs-stable; };
   };
   aarch64-linux = {
     rpi4 = pi "bootstrap4" [
