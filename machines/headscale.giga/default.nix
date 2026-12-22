@@ -13,6 +13,9 @@ in
 
   networking.hostName = "headscale";
 
+  # ARC cap for this guest's RAM (common/incus-zfs.nix).
+  boot.kernelParams = [ "zfs.zfs_arc_max=536870912" ];
+
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
   users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
 

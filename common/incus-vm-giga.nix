@@ -1,12 +1,14 @@
 # A guest on a core.giga segment behind gw.giga: the host hands it fixed
 # DHCPv4/DHCPv6 leases, and gw is its v4 router. The host file sets
-# hostName, tags, stateVersion and any port it serves on the segment.
+# hostName, tags, stateVersion, its ARC cap and any port it serves on the
+# segment. Root is ZFS (./incus-zfs.nix), so the guest must be created from
+# that image.
 { config, lib, ... }:
 let
   hostname = builtins.replaceStrings [ ".fap.no" "." ] [ "" "-" ] config.networking.fqdn;
 in
 {
-  imports = [ ./incus.nix ];
+  imports = [ ./incus-zfs.nix ];
 
   networking = {
     domain = "giga.fap.no";
