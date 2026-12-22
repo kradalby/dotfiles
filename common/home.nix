@@ -44,7 +44,7 @@
         programs.git = {
           settings = {
             user = {
-              signingkey = lib.mkForce "/home/kradalby/.ssh/id_ed25519.pub";
+              signingkey = lib.mkDefault "/home/kradalby/.ssh/id_ed25519.pub";
             };
           };
         };
