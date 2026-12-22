@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   ...
 }:
 {
@@ -46,6 +47,23 @@
   };
 
   # Keeps Remote Control and the claude.ai connectors.
+  swapDevices = lib.mkForce [
+    {
+      device = "/swapfile";
+      size = 8192;
+    }
+  ];
+
+  nix.settings = {
+    # Above the fleet default: many concurrent agent builds can consume the
+    # gap between the two thresholds faster than the daemon collects, and a
+    # collection that fires mid-build fails it ("failed to obtain
+    # derivation"), so both must clear a full closure rebuild. Sized for this
+    # host's disk.
+    min-free = 30 * 1024 * 1024 * 1024;
+    max-free = 100 * 1024 * 1024 * 1024;
+  };
+
   my.dev.claudeLogin = true;
 
   # Offsite repo name on Jotta — house convention, nothing host-identifying
