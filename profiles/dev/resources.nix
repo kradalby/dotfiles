@@ -1,26 +1,12 @@
 # Keep a box shared by a person and a herd of agents responsive.
-{ pkgs, lib, ... }:
+{ pkgs, ... }:
 {
   zramSwap = {
     enable = true;
     memoryPercent = 25;
   };
 
-  swapDevices = lib.mkForce [
-    {
-      device = "/swapfile";
-      size = 8192;
-    }
-  ];
-
   nix.settings = {
-    # Above the fleet default: many concurrent agent builds can consume the
-    # gap between the two thresholds faster than the daemon collects, and a
-    # collection that fires mid-build fails it ("failed to obtain
-    # derivation"), so both must clear a full closure rebuild.
-    min-free = 30 * 1024 * 1024 * 1024;
-    max-free = 100 * 1024 * 1024 * 1024;
-
     # Defaults are cores = 0 and max-jobs = auto: one derivation may claim
     # every core and as many may run at once. That is memory demand nothing on
     # the dispatch side can restrain, on a box that is also an interactive
