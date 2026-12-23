@@ -19,3 +19,5 @@ Use `/rex` in the caller's worktree. Run `rex split` with `-s "$REX_SESSION" -b 
 Give each reviewer the same diff and scope. Ask for a full, read-only `/kreview` (`$kreview` in Codex) and a report back. With `N agents`, count the two pane reviewers and the sibling toward N. Divide the remaining slots among them before launch so nested `kreview` fan-out stays within budget. Give extra reviewers distinct angles on the full diff.
 
 For a timed review, give everyone the same wall-clock deadline. Until then, track angles already covered and send finished reviewers back through `kreview` with fresh questions. Collect both pane reports by block ID and the subagent results. Verify findings against the diff, merge duplicates, and report any missing coverage.
+
+Each pane holds a full agent and its memory until closed. Open the two panes once per invocation. For a later review round in the same session, reuse open panes: send `/clear` (`/new` in Codex), then the new brief. Once both reports are collected, or the review is aborted or fails, run `rex block close -s "$REX_SESSION" <id>` for each pane you opened. Never leave reviewer panes behind.
