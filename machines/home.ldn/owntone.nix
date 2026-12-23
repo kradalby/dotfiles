@@ -1,10 +1,14 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
 let
   musicDir = "/var/lib/owntone/music";
+  p3Port =
+    (import ../../lib/listen-addr.nix { inherit lib; } config.services.owntone.controller.listenAddr)
+    .port;
   radioDir = "${musicDir}/radio";
 
   nrkP3Playlist = pkgs.writeText "nrk-p3.m3u" ''
@@ -142,9 +146,9 @@ in
   # Expose p3-controller via Tailscale for Apple Shortcut integration.
   services.tailscale.services.p3 = {
     endpoints = {
-      "tcp:80" = "http://127.0.0.1:${toString config.services.owntone.controller.port}";
+      "tcp:80" = "http://127.0.0.1:${toString p3Port}";
       # tcp:443 has no TLS termination — Tailscale VIP bug (tailscale/tailscale#19724, #18381); consumers use http. TODO(kradalby): revert when fixed.
-      "tcp:443" = "http://127.0.0.1:${toString config.services.owntone.controller.port}";
+      "tcp:443" = "http://127.0.0.1:${toString p3Port}";
     };
   };
 }

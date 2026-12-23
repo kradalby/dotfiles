@@ -35,7 +35,7 @@ var stopP3Shortcut []byte
 // Config is read from a JSON file passed via -config flag.
 type Config struct {
 	OwnToneURL   string    `json:"owntone_url"`
-	Listen       string    `json:"listen"`
+	ListenAddr   string    `json:"listen_addr"`
 	PlaylistName string    `json:"playlist_name"`
 	Weekday      []Speaker `json:"weekday"`
 	Weekend      []Speaker `json:"weekend"`
@@ -116,7 +116,7 @@ func run(configPath string) error {
 	g, gctx := errgroup.WithContext(ctx)
 
 	srv := &http.Server{
-		Addr:    cfg.Listen,
+		Addr:    cfg.ListenAddr,
 		Handler: routes(client, &cfg),
 		BaseContext: func(net.Listener) context.Context {
 			return gctx
@@ -130,7 +130,7 @@ func run(configPath string) error {
 	}
 
 	g.Go(func() error {
-		slog.Info("p3-controller listening", "addr", cfg.Listen, "owntone", cfg.OwnToneURL)
+		slog.Info("p3-controller listening", "addr", cfg.ListenAddr, "owntone", cfg.OwnToneURL)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("http server: %w", err)
 		}
