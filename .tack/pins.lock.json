@@ -634,9 +634,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "nefit-homekit",
-    "rev": "4e04d4cf0d219ef8ced12c85b7cbe3ebe6a2d1db",
-    "narHash": "sha256-E0T4L+zJlvbGE4QYiJ/vqBLrikIV6iDmTdcQcjpF3lA=",
-    "lastModified": 1796723438,
+    "rev": "cad30c3ddb7c94556496fed61189d5fc28eeddda",
+    "narHash": "sha256-DL6nuLf/afGpoU8zadnRzg9+Dp/D9wKoZLfXbQDXOtA=",
+    "lastModified": 1798053875,
     "public": true
   },
   "nix-index-database": {
@@ -899,9 +899,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tasmota-homekit",
-    "rev": "e833d4664350f23fa9b86113d3d5871cc17a4e17",
-    "narHash": "sha256-Wh0EIGMD8oeq5LGFIsKqSzdGf5U3NnhJfvHjx0v0gC0=",
-    "lastModified": 1796723477,
+    "rev": "7cb480f2fc8ecef43c98250a90bbac27f9df0b8f",
+    "narHash": "sha256-pQB7TQ4xfJXumlCBPOIYLBp49fHbSmFEf3m+F2xW/xU=",
+    "lastModified": 1798053768,
     "public": true
   },
   "treefmt-nix": {
@@ -972,9 +972,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "z2m-homekit",
-    "rev": "3c79db845f793eeb74d8283f74d203bc690c3a3d",
-    "narHash": "sha256-JNZ+Q3JMCNQYmVKNcvdMZD1XE5G4bhoc+Hcn5cyyfWc=",
-    "lastModified": 1796723523,
+    "rev": "7f36c301ae2bda0289bbf00b8bbc3df0dbaf689d",
+    "narHash": "sha256-IWOMZOAnSQFRwx54/dphWmrHd69/tnA4Sdgzv3OVCpY=",
+    "lastModified": 1798056895,
     "public": true
   }
 }
