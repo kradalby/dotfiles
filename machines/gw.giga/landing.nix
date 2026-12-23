@@ -9,7 +9,10 @@ let
 
   # Name to page and further names. A name gets its own page here.
   sites = {
-    "fap.no".root = ./landing;
+    "fap.no" = {
+      root = ./landing;
+      aliases = [ "www.fap.no" ];
+    };
     "dalby.cc" = {
       root = ./landing;
       aliases = [ "www.dalby.cc" ];
