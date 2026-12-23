@@ -145,6 +145,19 @@ with builtins;
   "litestream-oracldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "litestream-oracfurt.age".publicKeys = u ++ [ hosts.dev-oracfurt ];
   "litestream-web-giga.age".publicKeys = u ++ [ hosts.web-giga ];
+  "litestream-giga.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # Its own restic repo password (machines/headscale.giga/restic.nix).
+  "restic-headscale-giga-token.age".publicKeys = u ++ [ hosts.headscale-giga ];
+
+  # headscale.giga instances (machines/headscale.giga/*.nix). The Gigahost
+  # keys are each scoped to that instance's zone only.
+  "headscale-sfiber-oidc-secret.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "headscale-sfiber-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "headscale-kradalby-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "headscale-hsnet-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  # The live servers' identities.
+  "headscale-kradalby-noise-private-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "headscale-sfiber-noise-private-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
 
   # golink
   "golink-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
