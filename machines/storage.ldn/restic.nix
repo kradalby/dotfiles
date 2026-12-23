@@ -10,6 +10,8 @@ let
   excluded = [
     "storage/dropbox" # mirrored by its cloud origin
     "storage/timemachine" # laptop backups; not worth a second offsite copy
+    # Has its own Jotta copy, and must not outlive its 90 days here.
+    "storage/restic/mail.giga.fap.no"
   ];
 
   datasetPaths = map (name: "/${name}") (
