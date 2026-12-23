@@ -42,11 +42,11 @@ func init() {
 
 // HAPConfig is the optional "hap" block in the JSON config file.
 type HAPConfig struct {
-	Enabled  bool   `json:"enabled"`
-	Pin      string `json:"pin"`
-	Name     string `json:"name"`
-	Port     int    `json:"port"`
-	StateDir string `json:"state_dir"`
+	Enabled    bool   `json:"enabled"`
+	Pin        string `json:"pin"`
+	Name       string `json:"name"`
+	ListenAddr string `json:"listen_addr"`
+	StateDir   string `json:"state_dir"`
 }
 
 // runHAP starts the HomeKit accessory and blocks until ctx is
@@ -80,9 +80,7 @@ func runHAP(ctx context.Context, client *owntone.Client, cfg *Config) error {
 	}
 	// Pin the TCP port so it doesn't collide with other hap servers
 	// on the same host. Empty Addr lets hap pick an ephemeral port.
-	if hcfg.Port != 0 {
-		server.Addr = fmt.Sprintf(":%d", hcfg.Port)
-	}
+	server.Addr = hcfg.ListenAddr
 
 	// Mutex serialises writes to the On characteristic. Both the WS
 	// reader (state→characteristic) and the user toggle handler can

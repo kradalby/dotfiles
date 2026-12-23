@@ -27,9 +27,9 @@ func TestRunHAPReturnsStartupError(t *testing.T) {
 	defer cancel()
 
 	err = runHAP(ctx, owntone.NewClient(upstream.URL), &Config{HAP: HAPConfig{
-		Pin:      "31415926",
-		Port:     occupied.Addr().(*net.TCPAddr).Port,
-		StateDir: t.TempDir(),
+		Pin:        "31415926",
+		ListenAddr: occupied.Addr().String(),
+		StateDir:   t.TempDir(),
 	}})
 	var bindErr *net.OpError
 	require.ErrorAs(t, err, &bindErr)

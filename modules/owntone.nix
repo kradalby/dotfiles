@@ -25,6 +25,7 @@ let
 
   cfg = config.services.owntone;
   ccfg = cfg.controller;
+  splitAddr = import ../lib/listen-addr.nix { inherit lib; };
 
   controllerFormat = pkgs.formats.json { };
 
@@ -134,10 +135,10 @@ in
 
       package = mkPackageOption pkgs "p3-controller" { };
 
-      port = mkOption {
-        type = types.port;
-        default = 8085;
-        description = "Port for the p3-controller HTTP server.";
+      listenAddr = mkOption {
+        type = types.str;
+        default = ":8085";
+        description = "Address of the p3-controller HTTP server, as host:port.";
       };
 
       openFirewall = mkOption {
@@ -168,15 +169,13 @@ in
           '';
         };
 
-        port = mkOption {
-          type = types.port;
-          default = 51834;
+        listenAddr = mkOption {
+          type = types.str;
+          default = ":51834";
           description = ''
-            TCP port the hap server listens on. Must not collide with
-            other hap servers on the same host. Existing assignments
-            on home.ldn at the time of writing: 51826 (nefit-homekit),
-            51828 (tasmota-homekit), 51831 (z2m-homekit). Default
-            51834 is the next free slot.
+            Address the hap server listens on, as host:port. The port must
+            not collide with other hap servers on the same host. Paired
+            devices depend on it, so keep it stable.
           '';
         };
       };
@@ -274,16 +273,16 @@ in
     })
 
     (mkIf (cfg.enable && ccfg.enable) {
-      # Controller defaults — owntone_url and listen derived from module config.
+      # Controller defaults — owntone_url and listen_addr derived from module config.
       services.owntone.controller.settings = {
         owntone_url = mkDefault "http://localhost:${toString cfg.settings.library.port}";
-        listen = mkDefault ":${toString ccfg.port}";
+        listen_addr = mkDefault ccfg.listenAddr;
         playlist_name = mkDefault "NRK P3";
 
         hap = mkIf ccfg.hap.enable {
           enabled = true;
           pin = ccfg.hap.pin;
-          port = ccfg.hap.port;
+          listen_addr = ccfg.hap.listenAddr;
           name = mkDefault "P3 Radio";
           # Resolved against StateDirectory below — hap subdir is
           # created by the binary on first run.
@@ -334,10 +333,10 @@ in
 
       networking.firewall = mkMerge [
         (mkIf ccfg.openFirewall {
-          allowedTCPPorts = [ ccfg.port ];
+          allowedTCPPorts = [ (splitAddr ccfg.listenAddr).port ];
         })
         (mkIf (ccfg.openFirewall && ccfg.hap.enable) {
-          allowedTCPPorts = [ ccfg.hap.port ];
+          allowedTCPPorts = [ (splitAddr ccfg.hap.listenAddr).port ];
           allowedUDPPorts = [ 5353 ];
         })
       ];
