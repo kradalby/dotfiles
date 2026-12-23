@@ -56,8 +56,15 @@ pkgs.testers.runNixOSTest {
         # Test VMs replace fileSystems; keep the host's mount.
         virtualisation.fileSystems."/var/lib/stalwart" =
           (import ../../machines/mail.giga/storage.nix { }).fileSystems."/var/lib/stalwart";
-        # No tailnet here; the script writes a throwaway pair instead.
-        systemd.services.stalwart-tailscale-cert.enable = false;
+        # No tailnet here: one service address and a throwaway pair.
+        services.tailscale.package = pkgs.writeShellScriptBin "tailscale" ''
+          case "$1" in
+            status) echo '{"Self":{"CapMap":{"service-host":[{"svc:stalwart":["100.64.0.3"]}]}}}' ;;
+            # cert --cert-file C --key-file K NAME
+            cert) [ -e "$3" ] || ${lib.getExe pkgs.openssl} req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 \
+              -nodes -days 30 -subj "/CN=$6" -addext "subjectAltName=DNS:$6" -keyout "$5" -out "$3" ;;
+          esac
+        '';
         # The runtime admin the README describes, limited to the tailnet.
         services.stalwart.provision.objects.Account = {
           match = [ "name" ];
@@ -85,7 +92,6 @@ pkgs.testers.runNixOSTest {
           inboundSmtp = true;
         };
         environment.systemPackages = [
-          pkgs.openssl
           pkgs.socat
         ];
       };
@@ -177,7 +183,7 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     import ipaddress
 
-    WAN4, DMZ4, TS4 = "185.243.216.96", "10.60.30.19", "100.64.0.2"
+    WAN4, DMZ4, SVC4 = "185.243.216.96", "10.60.30.19", "100.64.0.3"
     WAN6, DMZ6 = "2a03:94e0:ffff:185:243:216:0:96", "2a03:94e0:200d:30::13"
 
     def seen(target, port, opts=""):
@@ -235,10 +241,6 @@ pkgs.testers.runNixOSTest {
             "zpool create -O mountpoint=none rpool /dev/vdb",
             "zfs create -o canmount=off -o mountpoint=none rpool/data",
             "zfs create -o mountpoint=/var/lib/stalwart rpool/data/stalwart",
-            "install -d -m 0750 -g stalwart /var/lib/stalwart-tls",
-            "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30"
-            " -subj /CN=mail-giga.test -keyout /var/lib/stalwart-tls/key.pem -out /var/lib/stalwart-tls/cert.pem",
-            "chgrp stalwart /var/lib/stalwart-tls/*.pem && chmod 0640 /var/lib/stalwart-tls/*.pem",
         )
         mail.succeed("systemctl start stalwart-provision.service")
         mail.succeed("findmnt -no SOURCE /var/lib/stalwart | grep -qx rpool/data/stalwart")
@@ -257,10 +259,17 @@ pkgs.testers.runNixOSTest {
         ports((25, 443, 465, 993))
 
     with subtest("admin: login works from the tailnet, fails from the public side"):
-        assert login(TS4, "boss@headscale.no", "${boss}") == "200"
+        assert login(SVC4, "boss@headscale.no", "${boss}") == "200"
         assert login(WAN4, "boss@headscale.no", "${boss}") != "200"
         # Control: a wrong password fails from the tailnet too.
-        assert login(TS4, "boss@headscale.no", "wrong") != "200"
+        assert login(SVC4, "boss@headscale.no", "wrong") != "200"
+
+    with subtest("web login: the service name has its certificate and stays on itself"):
+        name = "stalwart.dalby.ts.net"
+        out = net.succeed(
+            f"curl -skv --resolve {name}:443:{SVC4} https://{name}/.well-known/oauth-authorization-server 2>&1"
+        )
+        assert f"CN={name}" in out and f'"authorization_endpoint":"https://{name}/' in out, out
 
     with subtest("switches: back off"):
         switch(None)

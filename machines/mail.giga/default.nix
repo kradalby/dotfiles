@@ -37,6 +37,8 @@ in
       "--webclient=false"
       "--hostname=mail-giga"
     ];
+    # TUN hands Stalwart the client's own address, which allowedIps needs; a proxy hides it.
+    services.stalwart.endpoints."*" = "TUN";
   };
 
   # Fleet mail goes through smtp.fap.no, which must never trust this host.
