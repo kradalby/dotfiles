@@ -14,7 +14,7 @@ in
 
   services.cook-server = {
     enable = true;
-    inherit port;
+    listenAddr = "[::]:${toString port}";
   };
 
   # The VIP proxy keeps the tailnet Host; cook answers 403 to any host it was not told about.

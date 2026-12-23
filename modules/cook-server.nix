@@ -7,6 +7,7 @@
 with lib;
 let
   cfg = config.services.cook-server;
+  listen = import ../lib/listen-addr.nix { inherit lib; } cfg.listenAddr;
 in
 {
   options.services.cook-server = {
@@ -18,10 +19,10 @@ in
       description = "Package to use for the cook CLI";
     };
 
-    port = mkOption {
-      type = types.port;
-      default = 9080;
-      description = "Port to listen on";
+    listenAddr = mkOption {
+      type = types.str;
+      default = "[::]:9080";
+      description = "Address to listen on, as host:port. cook takes an IP, not a host name.";
     };
 
     dataDir = mkOption {
@@ -63,7 +64,7 @@ in
       wants = [ "network-online.target" ];
 
       script = ''
-        exec ${cfg.package}/bin/cook server --port ${toString cfg.port} --host
+        exec ${cfg.package}/bin/cook server --port ${toString listen.port} --host ${listen.host}
       '';
 
       serviceConfig = {

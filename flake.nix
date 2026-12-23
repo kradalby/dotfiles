@@ -449,6 +449,10 @@
           monitoring-pipeline = import ./checks/monitoring-pipeline.nix { inherit pkgs self; };
           umami = import ./checks/umami.nix { inherit pkgs self; };
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
+          listen-addr = import ./checks/listen-addr.nix {
+            inherit pkgs;
+            inherit (pkgs) lib;
+          };
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };
           inference = import ./checks/inference.nix { inherit pkgs self inputs; };
