@@ -15,6 +15,11 @@
 # (.github/workflows/cache-hosts.yml). Buy the hardware and the exclude comes
 # straight back out. Matchers split on ".", so the nixos entries name the
 # dot-free duplicate keys, not `core.oracldn`.
+
+# Also on main, where garnix leaves it off unless told: only HEAD deploys, and
+# the builds of replaced commits queue ahead of HEAD's.
+cancelSuperseded: true
+
 builds:
   exclude:
     - "darwinConfigurations.*"
