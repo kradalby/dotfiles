@@ -4,13 +4,11 @@
 # gw as 10.60.10.1 and admit only that source. network.nix decides which
 # addresses reach 80/443.
 #
-# Every certificate is HTTP-01: the DNS-edit token stays off the router, so a
-# name gets its cert only once it resolves here.
+# Every certificate is HTTP-01: the DNS-edit token stays off the router. How to
+# move a name here: README.md.
 { lib, ... }:
 let
-  # headscale names whose DNS already points at gw. They migrate one at a
-  # time: move DNS for the name, add it here, deploy gw. A name listed early
-  # fails ACME on every deploy.
+  # headscale names served from here. They migrate one at a time.
   headscaleCutover = [ ];
 
   headscalePorts = {
@@ -55,12 +53,4 @@ in
 
   # Attr name is the domain; modules/vhost.nix provisions the cert and vhost.
   services.vhost = lib.genAttrs headscaleCutover headscale;
-
-  # Unknown Host or SNI gets nothing, rather than the first vhost's backend
-  # and certificate.
-  services.nginx.virtualHosts."_" = {
-    default = true;
-    rejectSSL = true;
-    locations."/".return = "444";
-  };
 }
