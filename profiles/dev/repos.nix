@@ -1,5 +1,6 @@
-# The checkouts every dev box starts with. Only clones what is missing: an
-# existing ~/git/<name> is never touched.
+# The checkouts every dev box starts with: the ones in regular use, clone the
+# rest by hand. Only clones what is missing: an existing ~/git/<name> is never
+# touched.
 {
   config,
   pkgs,
@@ -9,11 +10,6 @@
 let
   github = path: "https://github.com/${path}";
   own = name: { origin = github "kradalby/${name}"; };
-  # Someone else's repo, with our fork as a second remote.
-  forked = path: {
-    origin = github path;
-    fork = github "kradalby/${baseNameOf path}";
-  };
   # Our copy, with the project it comes from as a second remote.
   copyOf =
     name: path:
@@ -27,16 +23,12 @@ let
       "SwiftExif"
       "TubeLogger2000"
       "aspargesgaarden-elm"
-      "betteroako"
-      "cloud-native-days-norway-2026"
       "dotfiles"
-      "fiken-go"
       "garnixlogs"
       "ghdl"
       "gigahost-go"
       "golinkdiff"
       "gonix"
-      "gopkcs11"
       "gososi"
       "headscale-bench"
       "homewizard-p1-exporter"
@@ -49,11 +41,9 @@ let
       "munin"
       "nefit-go"
       "nefit-homekit"
-      "neovim"
       "qlimaster"
       "resume"
       "sfiber"
-      "ssh-agent-mux"
       "tasmota-exporter"
       "tasmota-go"
       "tasmota-homekit"
@@ -70,28 +60,12 @@ let
       quizmaster-page = own "leidenquiz";
       garnix = copyOf "garnix" "garnix-io/garnix-ci";
       headscale = copyOf "headscale" "juanfont/headscale";
-      incus = copyOf "incus" "lxc/incus";
-      incus-os = copyOf "incus-os" "lxc/incus-os";
-      koanf.origin = github "knadh/koanf";
-      netbird.origin = github "netbirdio/netbird";
+      nixpkgs = {
+        origin = github "NixOS/nixpkgs";
+        fork = github "kradalby/nixpkgs";
+      };
       tailscale.origin = github "tailscale/tailscale";
-    }
-    // lib.listToAttrs (
-      map (path: lib.nameValuePair (baseNameOf path) (forked path)) [
-        "AndrewBoessen/dust"
-        "NixOS/nixpkgs"
-        "RoversX/ThinkTerm"
-        "ananthb/xmorph"
-        "anthropics/oss-scanner"
-        "boinkor-net/hoopsnake"
-        "boinkor-net/tsnsrv"
-        "scottjab/folio"
-        "shayne/tsnet-serve"
-        "tailscale-dev/tclip"
-        "tailscale/golink"
-        "tailscale/tsidp"
-      ]
-    );
+    };
 
   cloneAll = pkgs.writeShellApplication {
     name = "clone-repos";
