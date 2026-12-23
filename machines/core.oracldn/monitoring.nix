@@ -301,7 +301,6 @@ let
     "hvor" = "core-oracldn";
     "krapage" = "core-oracldn";
     ${aspargesJob} = "core-oracldn";
-    ${webAsparges.hostname} = "web-giga";
     "leidenquiz-beta" = "core-oracldn";
     "localhost" = "core-oracldn"; # prometheus/alertmanager/grafana/oci-usage on this box
     # github-star-feed binds the freshrss container link's host side
@@ -311,7 +310,8 @@ let
     "z2m-homekit" = "home-ldn";
   }
   # profiles/dev gives each dev host its own syncthing VIP.
-  // lib.listToAttrs (map (host: lib.nameValuePair "syncthing-${host}" host) syncthingDevHosts);
+  // lib.listToAttrs (map (host: lib.nameValuePair "syncthing-${host}" host) syncthingDevHosts)
+  // lib.optionalAttrs webAsparges.enable { ${webAsparges.hostname} = "web-giga"; };
   vipTargetRelabels = lib.mapAttrsToList (vip: host: {
     source_labels = [ "host" ];
     regex = builtins.replaceStrings [ "." ] [ ''\.'' ] vip;
@@ -351,8 +351,7 @@ let
   # from the asparges flake, parameterised by it.
   aspargesJob = config.services.asparges.hostname;
 
-  # The production node. web.giga turns it on once its join key exists, and
-  # its scrape and alerts follow.
+  # The production node: scrape and alerts follow web.giga's own config.
   webGiga = inputs.self.nixosConfigurations.web-giga.config;
   webAsparges = webGiga.services.asparges;
 
@@ -645,7 +644,6 @@ in
 
       # asparges (aspargesgaarden.no): tsnet node, /metrics on :80.
       (scrapeJob aspargesJob [ "${aspargesJob}:80" ])
-      (scrapeJob webAsparges.hostname (lib.optional webAsparges.enable "${webAsparges.hostname}:80"))
       (scrapeJob "leidenquiz-beta" [ "leidenquiz-beta:80" ])
 
       # Application-specific exporters
@@ -1060,7 +1058,10 @@ in
           }
         ];
       }
-    ];
+    ]
+    ++ lib.optional webAsparges.enable (
+      scrapeJob webAsparges.hostname [ "${webAsparges.hostname}:80" ]
+    );
 
     # Tested in the asparges repo (flake check `alerts`), beside the metrics.
     ruleFiles = [
@@ -1833,6 +1834,17 @@ in
                 };
               }
               {
+                alert = "LitestreamRestoreNeverTested";
+                # LitestreamRestoreStale needs a first success to age.
+                expr = ''up{job="litestream"} unless on (host) litestream_restore_test_last_success_seconds'';
+                for = "1d";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Litestream on {{ $labels.host }} has no passed restore test on record";
+                  description = "No restore of its replicas has been proven. Run litestream-restore-test.service on the host and check its log.";
+                };
+              }
+              {
                 alert = "GhdlScrapeStale";
                 # Per-source freshness: a source (github_release/dockerhub/ghcr)
                 # that stops updating while the exporter is still up — e.g. the
@@ -2149,6 +2161,24 @@ in
                 annotations = {
                   summary = "Restic jotta on {{ $labels.instance }}: no successful offsite backup for 8h";
                   description = "The Jottacloud job is the only offsite copy of /storage; slow rclone uploads get 8h of slack, silence beyond that is real.";
+                };
+              }
+              {
+                alert = "ResticBackupNeverSucceeded";
+                # The age rules above need a first success. A new host's job that
+                # never had one, or never got it to the pushgateway, is silent.
+                expr = ''
+                  label_replace(
+                    label_replace(systemd_unit_state{name=~"restic-backups-.+\\.timer",state="active"} == 1, "repo", "$1", "name", "restic-backups-(.+)\\.timer"),
+                    "instance", "$1", "instance", "([^:]+):.*"
+                  )
+                  unless on (instance, repo) restic_backup_last_success_timestamp_seconds
+                '';
+                for = "6h";
+                labels.severity = "critical";
+                annotations = {
+                  summary = "Restic {{ $labels.repo }} on {{ $labels.instance }}: no successful backup on record";
+                  description = "The backup timer is active, but no success ever reached the pushgateway. Check that the repository exists (restic-{{ $labels.repo }} init) and the unit log.";
                 };
               }
               {
