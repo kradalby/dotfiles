@@ -7,7 +7,7 @@
 with lib;
 let
   port = 54909;
-  location = lib.elemAt (lib.splitString "." config.networking.domain) 0;
+  inherit (config.my.litestream) location;
   # Off-site replica to tjoda's garage over its tailnet VIP; restic covers
   # files. Per-host bucket + key (granted only that bucket, via the garage/
   # tofu root in ~/git/infrastructure) so one host's credential can't touch
@@ -25,10 +25,17 @@ let
   };
 in
 {
-  options = {
-    my.litestream.databases = lib.mkOption {
+  options.my.litestream = {
+    databases = lib.mkOption {
       type = types.listOf (types.attrsOf types.str);
       default = [ ];
+    };
+
+    location = lib.mkOption {
+      type = types.str;
+      default = lib.elemAt (lib.splitString "." config.networking.domain) 0;
+      defaultText = "first label of networking.domain";
+      description = "Suffix of the bucket and the agenix secret. Set it where several hosts share a domain.";
     };
   };
 
