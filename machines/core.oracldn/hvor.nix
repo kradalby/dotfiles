@@ -30,11 +30,12 @@ in
 
   services.hvor = {
     enable = true;
+    listenAddr = "127.0.0.1:56664";
     tailscaleKeyPath = config.age.secrets.hvor-tskey.path;
     environmentFile = config.age.secrets.hvor-env.path;
   };
 
   services.vhost."${domain}" = {
-    proxyPass = "http://127.0.0.1:${toString config.services.hvor.localhostPort}";
+    proxyPass = "http://${config.services.hvor.listenAddr}";
   };
 }

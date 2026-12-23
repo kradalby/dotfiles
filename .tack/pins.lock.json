@@ -499,9 +499,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "hvor",
-    "rev": "47ba3890270f3844c26d648ff529dba03b55af50",
-    "narHash": "sha256-3R2jdUQVcqHgIyPBcnya5xy8Dwnpa/3LvLVRPlMLEEk=",
-    "lastModified": 1796723376,
+    "rev": "816a955eaee4ff8152911b7400792827d3e5a5f7",
+    "narHash": "sha256-t9WnhjAC5zbLuJKP4BIxuKWUCeYESCOdVvuBAqV+kIQ=",
+    "lastModified": 1798049216,
     "public": true
   },
   "isponsorblocktv": {
@@ -532,9 +532,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "kra",
-    "rev": "fefb02e5d63693108dccb3debdf1567c8a991369",
-    "narHash": "sha256-mG56FoAXXyj9lj63pjrmWzUC8DZs0kuU9ekLZwQ1Msg=",
-    "lastModified": 1797451734,
+    "rev": "c80e0c41d774c66c972bbfba48bbbdb98e0dec03",
+    "narHash": "sha256-4nJEhnYTC2W/bNriF6g3KOi24K+MVFTp238abptiFVQ=",
+    "lastModified": 1798048948,
     "public": true
   },
   "leidenquiz": {

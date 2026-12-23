@@ -29,12 +29,13 @@ in
 
   services.krapage = {
     enable = true;
+    listenAddr = "127.0.0.1:56661";
     verbose = false;
     tailscaleKeyPath = config.age.secrets.krapage-tskey.path;
     environmentFile = config.age.secrets.krapage-env.path;
   };
 
   services.vhost."${domain}" = {
-    proxyPass = "http://127.0.0.1:${toString config.services.krapage.localhostPort}";
+    proxyPass = "http://${config.services.krapage.listenAddr}";
   };
 }
