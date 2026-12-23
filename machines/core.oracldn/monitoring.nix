@@ -2546,6 +2546,57 @@ in
                 };
               }
 
+              # Pool usage. VM disks are sparse and snapshots pin blocks, so a
+              # pool can fill while every guest still sees free space; a full
+              # pool fails writes for all guests on it.
+              {
+                alert = "IncusStoragePoolSpaceWarning";
+                expr = ''(incus_storage_pool_used_bytes{job="incus"} / incus_storage_pool_size_bytes{job="incus"}) * 100 > 80'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Incus pool {{ $labels.pool }} on {{ $labels.host }} is {{ $value | printf \"%.0f\" }}% full";
+                  description = "Incus storage pool {{ $labels.pool }} is above 80% capacity. Prune snapshots or grow the pool before it fills.";
+                };
+              }
+              {
+                alert = "IncusStoragePoolSpaceCritical";
+                expr = ''(incus_storage_pool_used_bytes{job="incus"} / incus_storage_pool_size_bytes{job="incus"}) * 100 > 90'';
+                for = "5m";
+                labels.severity = "critical";
+                annotations = {
+                  summary = "Incus pool {{ $labels.pool }} on {{ $labels.host }} is {{ $value | printf \"%.0f\" }}% full";
+                  description = "Incus storage pool {{ $labels.pool }} is above 90% capacity. A full pool fails writes for every guest on it.";
+                };
+              }
+              {
+                alert = "IncusStoragePoolMetricsMissing";
+                # Canary against a pool dropping out (Incus skips a pool it
+                # cannot read) or a metric rename: the space alerts match
+                # nothing for a pool that stops reporting. Pools seen in the
+                # lookback on either metric replace a hand-kept pool list; a
+                # pool removed on purpose clears once both have aged out.
+                expr = ''((last_over_time(incus_storage_pool_size_bytes{job="incus"}[1d]) or last_over_time(incus_storage_pool_used_bytes{job="incus"}[1d])) unless on (instance, pool) (incus_storage_pool_used_bytes{job="incus"} / incus_storage_pool_size_bytes{job="incus"})) and on (instance) up{job="incus"} == 1'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Incus pool {{ $labels.pool }} on {{ $labels.host }} stopped reporting usage";
+                  description = "incus_storage_pool_used_bytes or incus_storage_pool_size_bytes is missing for this pool while the daemon is up, so its space alerts are blind.";
+                };
+              }
+              {
+                alert = "IncusStoragePoolsMissing";
+                # The lookback above cannot see a daemon that never reported
+                # pools, so check the daemon on its own too.
+                expr = ''up{job="incus"} == 1 unless on (instance) (incus_storage_pool_used_bytes{job="incus"} / incus_storage_pool_size_bytes{job="incus"})'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Incus daemon on {{ $labels.host }} is up but reports no pool usage";
+                  description = "No pool has both incus_storage_pool_used_bytes and incus_storage_pool_size_bytes, so the pool space alerts are blind.";
+                };
+              }
+
               # Hypervisor host alerts. IncusOS passes node_* series through
               # its /1.0/metrics endpoint (live-verified 2026-07: 4483 node_*
               # series incl. fstype="ext4",mountpoint="/"). Only the default
@@ -2741,6 +2792,16 @@ in
               "alertname"
               "host"
               "integration"
+            ];
+          }
+          {
+            # The generic rule above needs equal alertnames, which the Incus
+            # pool warning and critical never share.
+            source_matchers = [ "alertname=\"IncusStoragePoolSpaceCritical\"" ];
+            target_matchers = [ "alertname=\"IncusStoragePoolSpaceWarning\"" ];
+            equal = [
+              "instance"
+              "pool"
             ];
           }
           {
