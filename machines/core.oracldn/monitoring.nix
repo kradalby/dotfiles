@@ -890,6 +890,7 @@ in
             labels.target = "gw-giga";
             targets = [
               "https://fap.no"
+              "https://www.fap.no"
               "https://dalby.cc"
               "https://www.dalby.cc"
               "https://klatrerosen.no"
