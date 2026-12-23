@@ -9,6 +9,7 @@ let
   module = "${inputs.nixpkgs-stalwart-module}/nixos/modules/services/mail/stalwart";
   tls = "/var/lib/stalwart-tls";
   tailnetName = "stalwart.dalby.ts.net";
+  publicName = "mail.kradalby.no";
 in
 {
   # The Stalwart 1.x module from nixpkgs PR #552103, until it is merged.
@@ -27,8 +28,8 @@ in
     enable = true;
     package = pkgs.stalwart-mail;
     stateVersion = "26.11";
-    # The web login redirects here; mail.kradalby.no is closed until go-public.
-    url = "https://${tailnetName}";
+    # The web login works on this one name only.
+    url = "https://${publicName}";
     # TODO: off once provisioning works without it; the recovery admin skips allowedIps and 2FA.
     # https://github.com/NixOS/nixpkgs/pull/552103#issuecomment-7680937826
     admin = {
@@ -43,7 +44,7 @@ in
       urls = [ "http://[::1]:8080" ];
       singletons = {
         SystemSettings = {
-          defaultHostname = "mail.kradalby.no";
+          defaultHostname = publicName;
           defaultDomainId = "#pilot";
         };
         DnsResolver = {
@@ -103,14 +104,28 @@ in
             };
           };
         };
+        AcmeProvider = {
+          match = [ "directory" ];
+          objects.letsencrypt = {
+            description = "Let's Encrypt";
+            directory = "https://acme-v02.api.letsencrypt.org/directory";
+            challengeType = "TlsAlpn01";
+            contact = [ "postmaster@headscale.no" ];
+          };
+        };
         Domain = {
           reconcile = true;
           match = [ "name" ];
           objects.pilot = {
             name = "headscale.no";
-            certificateManagement."@type" = "Manual";
+            certificateManagement = {
+              "@type" = "Automatic";
+              acmeProviderId = "#letsencrypt";
+              subjectAlternativeNames = [ publicName ];
+            };
             dnsManagement."@type" = "Manual";
-            dkimManagement."@type" = "Manual";
+            # One RSA-2048 and one Ed25519 key; manual DNS keeps them from rotating.
+            dkimManagement."@type" = "Automatic";
           };
         };
         Certificate = {
