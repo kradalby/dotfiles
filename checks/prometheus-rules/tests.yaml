@@ -36,6 +36,43 @@ tests:
             exp_annotations:
               summary: "Sustained SD card writes on rpisc"
               description: "Writes exceeded 1 MiB per 15 minutes for two hours. Check active writers with sudo iotop -oPa."
+  - name: a gw cert pages below 48 hours, not before
+    interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{job="gw-probes-v6",instance="https://[2001:db8::1]",target="gw-giga"}'
+        values: "174600x60" # 48h30m
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: TlsShortCertExpiring
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: TlsShortCertExpiring
+        exp_alerts:
+          - exp_labels:
+              job: gw-probes-v6
+              instance: "https://[2001:db8::1]"
+              target: gw-giga
+              severity: critical
+            exp_annotations:
+              summary: "Short-lived TLS cert for https://[2001:db8::1] expires in less than 48 hours"
+              description: "Check acme-order-renew-gw-ip.service on gw.giga, then whether nginx reloaded."
+  - name: a dead gw address page pages
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="gw-probes-v6",instance="https://[2001:db8::1]",target="gw-giga"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: HttpsProbeDown
+        exp_alerts:
+          - exp_labels:
+              job: gw-probes-v6
+              instance: "https://[2001:db8::1]"
+              target: gw-giga
+              severity: critical
+            exp_annotations:
+              summary: "HTTPS probe failed for https://[2001:db8::1]"
+              description: "The public HTTPS endpoint https://[2001:db8::1] has been unreachable or returning errors for more than 5 minutes."
   - name: MCPHub alerts only on upstreams that stay unconnected, whatever the status
     interval: 1m
     input_series:
