@@ -151,17 +151,18 @@ pkgs.runCommand "backup-regressions"
     python3 ${./permissions.py} ${kuma.StateDirectoryMode} ${kuma.UMask} ${litestream.serviceConfig.UMask} ${kumaBootstrap} --sandbox
 
     # Mounted children are traversed through the pool root even when absent
-    # from the explicit source list. Both excluded trees must stay out.
-    mkdir -p jotta-source/storage/{dropbox,timemachine,sync}/nested
+    # from the explicit source list. Every excluded tree must stay out.
+    mkdir -p jotta-source/storage/{dropbox,timemachine,sync,restic/mail.giga.fap.no}/nested
     echo pool-state > jotta-source/storage/pool-state
     echo cloud-origin > jotta-source/storage/dropbox/nested/data
     echo laptop-backup > jotta-source/storage/timemachine/nested/data
+    echo mail > jotta-source/storage/restic/mail.giga.fap.no/nested/data
     echo required > jotta-source/storage/sync/nested/data
     restic -r "$TMPDIR/jotta-repository" init
     restic -r "$TMPDIR/jotta-repository" backup jotta-source/storage jotta-source/storage/sync ${storageArgs}
     restic -r "$TMPDIR/jotta-repository" ls latest --json > jotta-files.json
     jq -se 'any(.[]; .path == "/jotta-source/storage/pool-state")
       and any(.[]; .path == "/jotta-source/storage/sync/nested/data")
-      and all(.[]; ((.path // "") | test("/storage/(dropbox|timemachine)(/|$)")) | not)' jotta-files.json
+      and all(.[]; ((.path // "") | test("/storage/(dropbox|timemachine|restic/mail.giga.fap.no)(/|$)")) | not)' jotta-files.json
     touch "$out"
   ''
