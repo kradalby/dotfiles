@@ -27,6 +27,9 @@
   # Its own key: the profile's file is shared with gigabuilder and core.tjoda.
   age.secrets.headscale-sfiber-client-preauthkey.file = lib.mkForce ../../secrets/headscale-sfiber-dev-giga-preauthkey.age;
 
+  # The fleet runs what the cache signs, so only dev.ldn and CI may push.
+  services.tsnixcache-client.watch.enable = lib.mkForce false;
+
   # Code only: no personal files on a rented box.
   services.syncthings.personal.enable = lib.mkForce false;
 
