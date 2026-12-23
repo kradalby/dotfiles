@@ -17,6 +17,14 @@ in
       additionalDirectories = [ goCache ];
     };
 
+    # Managed policy, so subagents and handed-over workers that skip
+    # /commit and /draft-pr still get the house byline, not the default one.
+    attribution = {
+      commit = "";
+      pr = "> Generated with the help of an AI assistant";
+      sessionUrl = false;
+    };
+
     # PATH covers NixOS, nix-darwin, and Homebrew locations.
     # Standalone Home Manager hosts inherit their session PATH.
     env = {
