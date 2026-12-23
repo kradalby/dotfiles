@@ -12,7 +12,7 @@ PR. Bump the `mail` tack group on its own, never in a fleet-wide update.
 
 - Tailnet: `mail-giga` (`tag:mail`). `ssh root@mail-giga`.
 - Admin, IMAP and submission: Tailscale Service `svc:stalwart`,
-  `https://stalwart.<tailnet>.ts.net/admin`. TUN mode, so Stalwart sees the
+  `stalwart.<tailnet>.ts.net`. TUN mode, so Stalwart sees the
   client's address; `stalwart-tailscale` puts the service addresses on `lo`
   and renews the certificate daily. Recovery admin `admin`, password in
   `secrets/stalwart-admin.age`.
@@ -21,12 +21,10 @@ PR. Bump the `mail` tack group on its own, never in a fleet-wide update.
 
 ## Switches
 
-In `network.nix`, both off:
+Set in `default.nix`, declared in `network.nix`:
 
-- `mail.publicListeners`: 443, 465 and 993 on `wan`.
+- `mail.publicListeners`: 443, 465 and 993 on `wan`. The certificate needs 443.
 - `mail.inboundSmtp`: 25 on `wan`, only with `publicListeners`.
-
-Keep 443 closed while other names still point at `185.243.216.96`.
 
 ## First deploy
 
@@ -45,18 +43,27 @@ Keep 443 closed while other names still point at `185.243.216.96`.
 Accounts, aliases and lists are runtime data: they live in Stalwart and its
 backups, never in Nix.
 
-## Going public
+## Public side
 
-1. Move the other names off `185.243.216.96`; publish PTR and SPF.
-2. Add an `AcmeProvider` (Let's Encrypt, TLS-ALPN-01) and set the domain's
-   `certificateManagement` to `Automatic` in `stalwart.nix`.
-3. Set `services.stalwart.url` to `https://mail.kradalby.no`.
-4. Set `mail.publicListeners`, then `mail.inboundSmtp` when the MX moves.
+- Certificate: Stalwart orders and renews it from Let's Encrypt (TLS-ALPN-01).
+  `journalctl -u stalwart | grep ACME` shows the orders.
+- Web login, `/admin` too: only on `https://mail.kradalby.no`. An account
+  limited to the tailnet logs in there from a machine that resolves the name
+  to the address of `svc:stalwart`.
+- The recovery admin also answers here, from any address, behind a random
+  password. See the TODO at `admin` in `stalwart.nix`.
+- DNS is kept by hand in the infrastructure repo. Stalwart makes the DKIM keys
+  once and does not rotate them. All records it wants, public keys included:
 
-The web login uses `services.stalwart.url`, one name at a time.
+```sh
+STALWART_URL=http://[::1]:8080 STALWART_USER=admin \
+  STALWART_PASSWORD=$(cat /run/agenix/stalwart-admin) \
+  stalwart-cli query Domain --where name=headscale.no --fields dnsZoneFile --json |
+  jq -r .dnsZoneFile
+```
 
-Before step 4: the recovery admin logs in on every listener, from any
-address. Close that first; see the TODO at `admin` in `stalwart.nix`.
+Do not publish it whole: the CAA records stop every other certificate for the
+domain, and the `mta-sts` and `autoconfig` names are not on our certificate.
 
 ## Storage
 
@@ -98,5 +105,6 @@ Prove a restore from each site before any real domain moves.
 `nix build .#checks.x86_64-linux.mail-giga` boots this host's network,
 storage and Stalwart modules: the store needs the dataset, the public ports
 follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
-cannot log in from `wan`, and a deleted store comes back from restic with its
-mail.
+cannot log in from `wan`, a test CA issues the public certificate, port 25
+relays nothing, outbound mail is DKIM-signed, and a deleted store comes back
+from restic with its mail.

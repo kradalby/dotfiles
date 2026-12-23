@@ -42,6 +42,11 @@ in
     services.stalwart.endpoints."*" = "TUN";
   };
 
+  mail = {
+    publicListeners = true;
+    inboundSmtp = true;
+  };
+
   # Fleet mail goes through smtp.fap.no, which must never trust this host.
   services.nullmailer.enable = lib.mkForce false;
   services.rex.loginServer.enable = false;
