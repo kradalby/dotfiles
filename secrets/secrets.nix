@@ -199,6 +199,7 @@ with builtins;
   "tailscale-preauthkey.age".publicKeys = global;
   # headscale.kradalby.no join key, one single-use key per dev host.
   "headscale-kradalby-dev-ldn-preauthkey.age".publicKeys = u ++ [ hosts.dev-ldn ];
+  "headscale-kradalby-dev-giga-preauthkey.age".publicKeys = u ++ [ hosts.dev-giga ];
   # sfiber tailnet join key, scoped to its consumers (gigabuilder tailscaled,
   # dev.ldn plural instance, core.tjoda s3 proxy; garnix has its own CI key).
   "headscale-sfiber-client-preauthkey.age".publicKeys = u ++ [
@@ -206,6 +207,9 @@ with builtins;
     hosts.dev-ldn
     hosts.core-tjoda
   ];
+
+  # dev.giga's own, so its joins never touch the key the hosts above share.
+  "headscale-sfiber-dev-giga-preauthkey.age".publicKeys = u ++ [ hosts.dev-giga ];
 
   # tsnixcache (gigabuilder serves the binary cache); both its tsnet nodes have
   # their own keys (tsnixcache-tskey, tsnixcache-sfiber-tskey above).
