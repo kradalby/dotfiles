@@ -1,31 +1,39 @@
 # dev.giga
 
-Second dev box beside dev.ldn, on core.giga, from `profiles/dev`. dev.ldn
-keeps the deploy and triage agents, the subnet routes and the LAN duties.
+Second dev box beside dev.ldn, on core.giga, from `profiles/dev`: same tools,
+tokens and repositories. dev.ldn keeps the standing agents, the subnet routes
+and the LAN duties, and is the only host that deploys. No Syncthing here, by
+choice.
 
 Its disk is on `scratch`, one disk, no snapshots: work is safe only once
 pushed or backed up by restic.
 
+## Rebuild
+
 First boot: [Bringing up a guest](../core.giga/README.md#bringing-up-a-guest).
-Recipients for `hosts.dev-giga`, besides `global`:
-`restic-dev-giga-token.age`.
+Recipients for `hosts.dev-giga`, besides `global`: `restic-dev-giga-token.age`,
+`headscale-kradalby-dev-giga-preauthkey.age` and
+`headscale-sfiber-dev-giga-preauthkey.age`.
 
-## Off until provisioned
+1. Before the first closure, a fresh single-use key for each headscale network.
+   From the repo root on dev.ldn, then commit. ragenix accepts empty input, so
+   `put` refuses an empty key:
 
-`default.nix` forces these off; drop the override once provisioned.
+   ```sh
+   put() { [ -n "$2" ] && printf %s "$2" | ragenix --rules secrets/secrets.nix --editor - --edit "secrets/headscale-$1-dev-giga-preauthkey.age"; }
+   put kradalby "$(ssh root@core-oracldn headscale auth keys create kristoffer --expiry 48h)"
+   put sfiber "$(cd ~/git/sfiber && nix develop --command sf-ssh -l root headscale 'headscale auth keys create kd@sandefjordfiber.no --expiry 48h')"
+   ```
 
-- `services.tailscales.sfiber`: add `hosts.dev-giga` to
-  `headscale-sfiber-client-preauthkey.age`, with a fresh single-use key.
-- `services.tailscales.headscale`: a key in a new
-  `secrets/headscale-kradalby-dev-giga-preauthkey.age`.
-- `services.syncthings.personal`: run once for the device ID, add
-  `"dev.giga"` to `metadata/syncthing.nix`, add `svc:syncthing-dev-giga` in
-  infrastructure `tailscale/` (`services.tf`, `policy.hujson`), deploy
-  dev.giga, then core.oracldn.
+2. After the first closure, the tailnet: the shared join key carries only
+   `tag:server`, and a key must carry every tag the node asks for. From dev.ldn:
 
-## After first boot
+   ```sh
+   authkey kradalby -tags tag:server,tag:backup-client,tag:dev | incus exec core-giga:dev --env PATH=/run/current-system/sw/bin -- sh -c 'umask 077; cat > /run/agenix/tailscale-preauthkey; systemctl restart tailscaled-autoconnect'
+   ```
 
-1. `restic-tjoda init`, `restic-ldn init`, `restic-jotta init` as root; the
-   jobs do not create the repositories. Run each
+3. Only if the restic repositories are gone: `restic-tjoda init`,
+   `restic-ldn init`, `restic-jotta init` as root. Run each
    `restic-backups-<site>` once and restore one file from each.
-2. `codex login` as kradalby: its probe pages until then.
+4. As kradalby: `codex login --device-auth`, and `opencode auth login`. Both
+   renew themselves, so one login per box, never a copy of another box's file.

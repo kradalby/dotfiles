@@ -1,6 +1,6 @@
 # Second dev box beside dev.ldn, on core.giga (IncusOS). Same role, none of
 # dev.ldn's site duties: the standing agents, subnet routes and LAN-only
-# bits stay there. ./README.md lists what is off until provisioned.
+# bits stay there. ./README.md has the steps a rebuild needs.
 { lib, ... }:
 {
   imports = [
@@ -24,10 +24,10 @@
     "tag:dev"
   ];
 
-  # Off until enrolled: each needs a key or peer entry only that tailnet or
-  # its peers can grant.
-  services.tailscales.sfiber.enable = lib.mkForce false;
-  services.tailscales.headscale.enable = lib.mkForce false;
+  # Its own key: the profile's file is shared with gigabuilder and core.tjoda.
+  age.secrets.headscale-sfiber-client-preauthkey.file = lib.mkForce ../../secrets/headscale-sfiber-dev-giga-preauthkey.age;
+
+  # Code only: no personal files on a rented box.
   services.syncthings.personal.enable = lib.mkForce false;
 
   # The disk is on a pool with no redundancy, so restic is the only copy of
