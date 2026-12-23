@@ -442,6 +442,7 @@
           asparges-alerts = inputs.asparges.checks.${system}.alerts;
           monitoring-pipeline = import ./checks/monitoring-pipeline.nix { inherit pkgs self; };
           umami = import ./checks/umami.nix { inherit pkgs self; };
+          web-giga-state = import ./checks/web-giga-state.nix { inherit pkgs; };
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };

@@ -11,8 +11,17 @@ Needs only `hosts.web-giga` in `secrets/secrets.nix`.
 
 1. Run it here and add its port to `appPorts` in `default.nix`; the
    firewall admits that port from gw only.
-2. State gets a backup with a proven restore
+2. State? Create its dataset before the first deploy, then add the name to
+   `my.web.stateful` (`state.nix`: snapshots and backups):
+
+   ```sh
+   zfs create -o mountpoint=/var/lib/<app> rpool/data/<app>
+   ```
+
+   The app needs `AssertPathIsMountPoint = "/var/lib/<app>"`, or it starts
+   with no data when the dataset is missing. Prove a restore
    (`docs/conventions/services.md`).
+
 3. Point the name's DNS at gw (infrastructure `dns/vars_ips.tf`,
    `public_giga`). Before step 4: gw's certificates are HTTP-01.
 4. Add a vhost in `machines/gw.giga/proxy.nix` with
