@@ -133,6 +133,9 @@ let
     # "restic-terra"
   ];
 
+  gwNet = lib.importJSON ../gw.giga/network.json;
+  gwAddress = cidr: lib.head (lib.splitString "/" cidr);
+
   blackboxConfigFile = pkgs.writeText "blackbox.conf" ''
     modules:
       http_prometheus:
@@ -149,6 +152,13 @@ let
           fail_if_not_ssl: true
           tls_config:
             insecure_skip_verify: false
+      http_prometheus_v6:
+        prober: http
+        timeout: 5s
+        http:
+          preferred_ip_protocol: "ip6"
+          ip_protocol_fallback: false
+          fail_if_not_ssl: true
       icmp:
         prober: icmp
         timeout: 10s
@@ -875,6 +885,20 @@ in
             labels.target = "garnix";
             targets = [ "https://garnix.kradalby.no" ];
           }
+          {
+            labels.target = "gw-giga";
+            targets = [
+              "https://fap.no"
+              "https://dalby.cc"
+              "https://www.dalby.cc"
+              "https://klatrerosen.no"
+              "https://www.klatrerosen.no"
+              "https://kavik.no"
+              "https://www.kavik.no"
+              "https://gw.giga.fap.no"
+              "https://giga.fap.no"
+            ];
+          }
         ];
         relabel_configs = [
           {
@@ -891,6 +915,21 @@ in
           }
         ];
       }
+
+      # The certificate for gw.giga's bare addresses lives under a week, so
+      # the https-probes expiry rules would always fire on it.
+      (probeJobT "gw-probes" "http_prometheus" [
+        {
+          target = "gw-giga";
+          targets = [ "https://${gwAddress gwNet.wan.address4}" ];
+        }
+      ])
+      (probeJobT "gw-probes-v6" "http_prometheus_v6" [
+        {
+          target = "gw-giga";
+          targets = [ "https://[${gwAddress gwNet.wan6.address6}]" ];
+        }
+      ])
 
       # Blackbox ICMP probing for Tjoda devices
       {
@@ -1500,7 +1539,7 @@ in
               }
               {
                 alert = "HttpsProbeDown";
-                expr = ''probe_success{job="https-probes"} == 0'';
+                expr = ''probe_success{job=~"https-probes|gw-probes.*"} == 0'';
                 for = "5m";
                 labels.severity = "critical";
                 annotations = {
@@ -1632,6 +1671,17 @@ in
                 annotations = {
                   summary = "TLS cert for {{ $labels.instance }} expires in less than 3 days";
                   description = "The TLS certificate for {{ $labels.instance }} is about to expire. ACME renewal may be broken.";
+                };
+              }
+              {
+                alert = "TlsShortCertExpiring";
+                # Renewal starts at half of the 160 h lifetime.
+                expr = ''probe_ssl_earliest_cert_expiry{job=~"gw-probes.*"} - time() < 48 * 3600'';
+                for = "10m";
+                labels.severity = "critical";
+                annotations = {
+                  summary = "Short-lived TLS cert for {{ $labels.instance }} expires in less than 48 hours";
+                  description = "Check acme-order-renew-gw-ip.service on gw.giga, then whether nginx reloaded.";
                 };
               }
               {

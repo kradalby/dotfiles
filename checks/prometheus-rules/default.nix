@@ -44,7 +44,6 @@ let
       "HeadscaleQueueBacklog"
       "HeadscaleResourceExhaustion"
       "HighCPULoad"
-      "HttpsProbeDown"
       "HttpsProbeSlow"
       "HypervisorHighCPU"
       "HypervisorLowDisk"
