@@ -706,10 +706,8 @@ in
         relabel_configs = hostTargetRelabels;
       }
 
-      # Postfix queue depth on the fleet relay. gigabuilder is the only host
-      # running postfix now — every other machine uses send-only nullmailer
-      # (no queue exporter), so a stuck-mail signal only exists here.
-      (exporterJob "postfix" [ "gigabuilder" ] 9154)
+      # Postfix queue depth on the fleet's SMTP relays.
+      (exporterJob "postfix" [ "gigabuilder" "gw-giga" ] 9154)
 
       # tailscaled usermetrics via the web client listener, fleet-wide.
       # Requires a tailnet ACL grant for tcp:5252 from this host (out-of-band).
@@ -852,6 +850,12 @@ in
         {
           target = "storage-ldn";
           targets = [ "storage-ldn:445" ];
+        }
+        {
+          # Senders queue when they cannot reach the relay, so its own queue
+          # metric stays healthy.
+          target = "gw-giga";
+          targets = [ "gw-giga:25" ];
         }
       ])
 

@@ -1,8 +1,9 @@
 # gw.giga
 
-VM on [`core.giga`](../core.giga): IPv4 router, public nginx, tailnet peer
-relay. While it is down, guests have no IPv4 and proxied names do not answer.
-Rescue: `incus console core-giga:gw`.
+VM on [`core.giga`](../core.giga): IPv4 router, public nginx, tailnet peer relay
+and SMTP relay. While it is down, guests have no IPv4, proxied names do not
+answer and mail waits in each host's nullmailer; Grafana and Alertmanager mail
+can be lost. Rescue: `incus console core-giga:gw`.
 
 ## Moving a name here
 

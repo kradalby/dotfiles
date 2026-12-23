@@ -11,6 +11,7 @@ in
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
     ./landing.nix
+    ./mail.nix
     ./network.nix
     ./proxy.nix
   ];
@@ -25,6 +26,7 @@ in
     tags = [
       "tag:relay"
       "tag:server"
+      "tag:smtp"
     ];
     # mkForce, not an append: tailscale set rejects a repeated flag, so the
     # common defaults cannot be overridden one by one. A gateway whose segments
