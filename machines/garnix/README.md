@@ -84,9 +84,14 @@ does **not** resume orphaned pending builds after a crash — but the fork now r
 webhooks are served) that, for every still-`NULL` build, first **closes its GitHub
 check run** (best-effort — bounded one-shot, so not the crash-loop that trips the 403
 secondary limit) so a PR no longer hangs on a forever-spinning required check, then
-marks it `cancelled` in the DB. A restart thus self-heals without a repush. garnix
-still never rebuilds _superseded_ commits; their checks sit `in_progress` forever
-(harmless; the PR uses the latest commit). Manual reset is still SQL on `builds`:
+marks it `cancelled` in the DB. A restart thus self-heals without a repush.
+
+A newer commit on a branch cancels what is left of the older ones: their eval and
+every build that has not started. A running build finishes if a live commit needs
+it. The cancelled checks close on GitHub and name the newer commit. `cancelSuperseded`
+in a repo's `garnix.yaml` decides; unset means every branch except the default one.
+dotfiles sets it to `true`, so main cancels too. The policy is read from the older
+commit's own `garnix.yaml`. Manual reset is still SQL on `builds`:
 
 ```bash
 incus exec gigabuilder:garnix -- bash -lc "sudo -u postgres psql -d garnix"
@@ -105,6 +110,12 @@ upstream backoff, worth reporting).
 ### Deploy
 
 - `nh os switch . --target-host root@garnix` — the VM is on the tailnet, so nh reaches it by name.
+- garnixServer migrates its database on start (`sqitch deploy`), and a NixOS rollback
+  does not undo that. Before a fork bump that adds files under `sql/deploy`, stop the
+  server and dump (the dump holds tokens, hence the umask):
+  `systemctl stop garnixServer; (umask 077; sudo -u postgres pg_dump -Fc garnix > /root/garnix-pre-<rev>.dump)`.
+  To go back: stop the server, restore the dump into an empty `garnix` database, then
+  roll back the generation.
 - Incus/VM config (CPU pinning, sizing, nested virt) is OpenTofu in
   `~/git/infrastructure`, never ad-hoc `incus config set`.
 - A gigabuilder deploy restarts `incus`, bouncing the VM + the `:8443` API; it
@@ -126,9 +137,8 @@ upstream backoff, worth reporting).
 
 The `garnix-ci` tack pin tracks the fork **`github:kradalby/garnix`**. Our
 deploy tweaks (env-configurable eval/FOD pools, `GARNIX_DEFAULT_CONFIG`, the
-owner allowlist below) live on `integration`; the pin may sit on a side branch
-that carries fixes `integration` still lacks (see the comment in
-`.tack/pins.toml`). `znaniye/garnix-ci` is the upstream-of-record to rebase
+owner allowlist below) and the NixOS fixes live on `integration`, which the pin
+follows. `znaniye/garnix-ci` is the upstream-of-record to rebase
 onto and report bugs to. A rev bump forces a backend recompile.
 
 ### Access control (allowlist)

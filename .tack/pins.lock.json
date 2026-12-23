@@ -18,7 +18,7 @@
     "fish-nix-env": "github:lilyball/nix-env.fish",
     "flake-utils": "github:numtide/flake-utils",
     "freshrss-mcp": "github:ni-c/freshrss-mcp",
-    "garnix-ci": "github:kradalby/garnix/nixos-2611",
+    "garnix-ci": "github:kradalby/garnix/integration",
     "garnixlogs": "github:kradalby/garnixlogs",
     "ghdl": "github:kradalby/ghdl",
     "github-coauthors.nvim": "github:cwebster2/github-coauthors.nvim",
@@ -319,9 +319,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "garnix",
-    "rev": "dc8c3e30e397c5ee7abd94d504a709daa71fb4df",
-    "narHash": "sha256-S7/Z83fZQVXz13Z6DQ827e+5q/rx8zketYs7vt0ZBrY=",
-    "lastModified": 1797506544,
+    "rev": "c689aa560899f4b526514384ac7787afa9dc3f36",
+    "narHash": "sha256-SL7OZBx+ZCERqYtKwFv6Mxgr6YBAcGavLNFw1jMFw3c=",
+    "lastModified": 1798063740,
     "public": true
   },
   "garnixlogs": {
