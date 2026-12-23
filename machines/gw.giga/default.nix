@@ -10,6 +10,7 @@ in
     ../../common/incus.nix
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
+    ./landing.nix
     ./network.nix
     ./proxy.nix
   ];

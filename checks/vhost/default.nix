@@ -48,7 +48,8 @@ pkgs.runCommand "vhost-check" { } ''
   done
   block ${conf gw} http.example | grep -q 'location ^~ /.well-known/acme-challenge/'
   if block ${conf builder} dns.example | grep -q acme-challenge; then exit 1; fi
-  grep -q 'ssl_reject_handshake on;' ${conf gw}
-  grep -q 'return 444;' ${conf gw}
+  # A bare address has no SNI: the default server needs its certificate.
+  block ${conf gw} _ | grep -q 'ssl_certificate /var/lib/acme/gw-ip/'
+  block ${conf gw} _ | grep -q 'return 444;'
   touch $out
 ''
