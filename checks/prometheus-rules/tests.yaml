@@ -1789,3 +1789,55 @@ tests:
             exp_annotations:
               summary: "Daily scratch cleanup is stale on dev-ldn"
               description: "Check dev-scratch.service and its timer for a failed or missing run."
+
+  # h1's jotta job never succeeded, while its tjoda job and h2's jotta job did:
+  # neither healthy series may hide it.
+  - name: a backup or restore test with no first success alerts
+    interval: 1m
+    input_series:
+      - series: 'systemd_unit_state{state="active", name="restic-backups-jotta.timer", instance="h1:9558", host="h1", target="h1"}'
+        values: "1x1600"
+      - series: 'systemd_unit_state{state="active", name="restic-backups-tjoda.timer", instance="h1:9558", host="h1", target="h1"}'
+        values: "1x1600"
+      - series: 'systemd_unit_state{state="active", name="restic-backups-jotta.timer", instance="h2:9558", host="h2", target="h2"}'
+        values: "1x1600"
+      - series: 'restic_backup_last_success_timestamp_seconds{instance="h1", repo="tjoda"}'
+        values: "0+60x1600"
+      - series: 'restic_backup_last_success_timestamp_seconds{instance="h2", repo="jotta"}'
+        values: "0+60x1600"
+      - series: 'up{job="litestream", instance="h1:54909", host="h1", target="h1"}'
+        values: "1x1600"
+      - series: 'up{job="litestream", instance="h2:54909", host="h2", target="h2"}'
+        values: "1x1600"
+      - series: 'litestream_restore_test_last_success_seconds{job="nodes", instance="h2:9100", host="h2"}'
+        values: "0x1600"
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: ResticBackupNeverSucceeded
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: ResticBackupNeverSucceeded
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              state: active
+              name: restic-backups-jotta.timer
+              repo: jotta
+              instance: h1
+              host: h1
+              target: h1
+            exp_annotations:
+              summary: "Restic jotta on h1: no successful backup on record"
+              description: "The backup timer is active, but no success ever reached the pushgateway. Check that the repository exists (restic-jotta init) and the unit log."
+      - eval_time: 25h
+        alertname: LitestreamRestoreNeverTested
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: litestream
+              instance: h1:54909
+              host: h1
+              target: h1
+            exp_annotations:
+              summary: "Litestream on h1 has no passed restore test on record"
+              description: "No restore of its replicas has been proven. Run litestream-restore-test.service on the host and check its log."
