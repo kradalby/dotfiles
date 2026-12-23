@@ -75,6 +75,7 @@ let
     "dev-giga"
     "headscale-giga"
     "web-giga"
+    "mail-giga"
   ];
 
   # SMART-monitored disks per host — the same source the exporters read, so the

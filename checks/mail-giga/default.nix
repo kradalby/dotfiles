@@ -1,0 +1,273 @@
+# mail.giga with its own network, storage and Stalwart modules. `net` plays
+# gw.giga on dmz, the provider router on wan, a tailnet peer on a NIC named
+# tailscale0, and the internet behind them.
+{ pkgs, inputs }:
+let
+  inherit (pkgs) lib;
+  admin = "Adm-7hQz!pLw2nXv";
+  boss = "Bss-4kTr#mZq8yWe";
+in
+pkgs.testers.runNixOSTest {
+  name = "mail-giga";
+  node.specialArgs = { inherit inputs; };
+
+  nodes.mail =
+    { pkgs, ... }:
+    {
+      imports = [
+        ../../common/firewall.nix
+        ../../common/network.nix
+        ../../machines/mail.giga/network.nix
+        ../../machines/mail.giga/storage.nix
+        ../../machines/mail.giga/stalwart.nix
+      ];
+      # agenix stand-in.
+      options.age.secrets = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+
+      config = {
+        age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
+
+        # Real MACs, so the host's own .link files name the NICs.
+        virtualisation.vlans = lib.mkForce [ ];
+        virtualisation.qemu.networkingOptions = lib.mkForce [ ];
+        virtualisation.qemu.options = [
+          "-device virtio-net-pci,netdev=dmz,mac=10:66:6a:69:30:13"
+          ''-netdev vde,id=dmz,sock="$QEMU_VDE_SOCKET_1"''
+          "-device virtio-net-pci,netdev=wan,mac=10:66:6a:69:00:13"
+          ''-netdev vde,id=wan,sock="$QEMU_VDE_SOCKET_2"''
+          "-device virtio-net-pci,netdev=ts,mac=52:54:00:00:03:02"
+          ''-netdev vde,id=ts,sock="$QEMU_VDE_SOCKET_3"''
+        ];
+        systemd.network.links."10-ts" = {
+          matchConfig.MACAddress = "52:54:00:00:03:02";
+          linkConfig.Name = "tailscale0";
+        };
+        systemd.network.networks."40-ts" = {
+          matchConfig.Name = "tailscale0";
+          address = [ "100.64.0.2/10" ];
+          linkConfig.RequiredForOnline = "no";
+        };
+
+        virtualisation.memorySize = 2048;
+        virtualisation.emptyDiskImages = [ 1024 ];
+        boot.supportedFilesystems = [ "zfs" ];
+        networking.hostId = "8e7a1c00";
+
+        # Test VMs replace fileSystems; keep the host's mount.
+        virtualisation.fileSystems."/var/lib/stalwart" =
+          (import ../../machines/mail.giga/storage.nix { }).fileSystems."/var/lib/stalwart";
+        # No tailnet here; the script writes a throwaway pair instead.
+        systemd.services.stalwart-tailscale-cert.enable = false;
+        # The runtime admin the README describes, limited to the tailnet.
+        services.stalwart.provision.objects.Account = {
+          match = [ "name" ];
+          objects.boss = {
+            "@type" = "User";
+            name = "boss";
+            domainId = "#pilot";
+            roles."@type" = "Admin";
+            credentials = [
+              {
+                "@type" = "Password";
+                secret = boss;
+                allowedIps = [
+                  "100.64.0.0/10"
+                  "fd7a:115c:a1e0::/48"
+                ];
+              }
+            ];
+          };
+        };
+
+        specialisation.public.configuration.mail.publicListeners = true;
+        specialisation.direct.configuration.mail = {
+          publicListeners = true;
+          inboundSmtp = true;
+        };
+        environment.systemPackages = [
+          pkgs.openssl
+          pkgs.socat
+        ];
+      };
+    };
+
+  nodes.net =
+    { pkgs, ... }:
+    {
+      virtualisation.vlans = [
+        1
+        2
+        3
+      ];
+      networking = {
+        useNetworkd = true;
+        firewall.enable = false;
+        interfaces.eth1.ipv4.addresses = [
+          {
+            address = "10.60.30.1";
+            prefixLength = 24;
+          }
+        ];
+        interfaces.eth1.ipv6.addresses = [
+          {
+            address = "2a03:94e0:200d:30::1";
+            prefixLength = 64;
+          }
+        ];
+        interfaces.eth2.ipv4.addresses = [
+          {
+            address = "185.243.216.1";
+            prefixLength = 24;
+          }
+        ];
+        interfaces.eth2.ipv6.addresses = [
+          {
+            address = "2a03:94e0:ffff:185:243:216:0:1";
+            prefixLength = 118;
+          }
+        ];
+        interfaces.eth3.ipv4.addresses = [
+          {
+            address = "100.64.0.1";
+            prefixLength = 10;
+          }
+        ];
+      };
+      boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
+      # The internet.
+      systemd.network.netdevs.inet.netdevConfig = {
+        Kind = "dummy";
+        Name = "inet";
+      };
+      systemd.network.networks.inet = {
+        matchConfig.Name = "inet";
+        address = [
+          "203.0.113.10/32"
+          "2001:db8::10/128"
+        ];
+      };
+      # Incus serves dmz leases and the IPv6 default route.
+      services.dnsmasq = {
+        enable = true;
+        resolveLocalQueries = false;
+        settings = {
+          port = 0;
+          interface = "eth1";
+          bind-interfaces = true;
+          dhcp-range = [
+            "10.60.30.100,10.60.30.200,1h"
+            "2a03:94e0:200d:30::100,2a03:94e0:200d:30::1ff,64,1h"
+          ];
+          dhcp-host = "10:66:6a:69:30:13,10.60.30.19,[2a03:94e0:200d:30::13]";
+          dhcp-option = "option:router,10.60.30.1";
+          enable-ra = true;
+        };
+      };
+      # Answers with the caller's address.
+      systemd.services = lib.genAttrs [ "echo-25" "echo-80" ] (name: {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP6-LISTEN:${lib.removePrefix "echo-" name},ipv6only=0,fork,reuseaddr EXEC:${pkgs.writeShellScript "peer" "echo $SOCAT_PEERADDR"}";
+      });
+      environment.systemPackages = [
+        pkgs.curl
+        pkgs.netcat
+      ];
+    };
+
+  testScript = ''
+    import ipaddress
+
+    WAN4, DMZ4, TS4 = "185.243.216.96", "10.60.30.19", "100.64.0.2"
+    WAN6, DMZ6 = "2a03:94e0:ffff:185:243:216:0:96", "2a03:94e0:200d:30::13"
+
+    def seen(target, port, opts=""):
+        """Our address as net saw it."""
+        out = mail.succeed(f"echo | socat -T2 -t2 - TCP:{target}:{port},connect-timeout=2{opts}")
+        ip = ipaddress.IPv6Address(out.strip().strip("[]"))
+        return str(ip.ipv4_mapped or ip)
+
+    def ports(open_on_wan):
+        for port in (25, 443, 465, 993):
+            for ip in (WAN4, WAN6, DMZ4, DMZ6):
+                probe = f"nc -z -w2 {ip} {port}"
+                if ip in (WAN4, WAN6) and port in open_on_wan:
+                    net.succeed(probe)
+                else:
+                    net.fail(probe)
+
+    def switch(name):
+        top = "/run/booted-system" + (f"/specialisation/{name}" if name else "")
+        mail.succeed(f"{top}/bin/switch-to-configuration test")
+
+    def login(ip, user, pw):
+        return net.succeed(
+            f"curl -sk -o /dev/null -w '%{{http_code}}' -u '{user}:{pw}' https://{ip}/jmap/session"
+        ).strip()
+
+    start_all()
+    for unit in ("dnsmasq", "echo-25", "echo-80"):
+        net.wait_for_unit(f"{unit}.service")
+    mail.wait_for_unit("multi-user.target")
+
+    with subtest("network: NICs named by MAC, both families out through wan"):
+        mail.wait_until_succeeds(f"ip -4 addr show dev dmz | grep -q {DMZ4}/24")
+        mail.wait_until_succeeds(f"ip -6 addr show dev dmz | grep -q {DMZ6}/128")
+        mail.succeed(f"ip -4 addr show dev wan | grep -q {WAN4}/24")
+        assert seen("203.0.113.10", 80) == WAN4
+        assert seen("[2001:db8::10]", 80) == WAN6
+        # dmz still works for anything but mail.
+        assert seen("203.0.113.10", 80, ",so-bindtodevice=dmz") == DMZ4
+        assert seen("[2001:db8::10]", 80, ",so-bindtodevice=dmz") == DMZ6
+
+    with subtest("network: TCP 25 leaves through wan only, on both families"):
+        assert seen("203.0.113.10", 25) == WAN4
+        assert seen("[2001:db8::10]", 25) == WAN6
+        for target in ("203.0.113.10", "[2001:db8::10]"):
+            mail.fail(f"echo | socat -T2 - TCP:{target}:25,connect-timeout=2,so-bindtodevice=dmz")
+
+    with subtest("storage: Stalwart does not start without the dataset"):
+        mail.fail("systemctl is-active stalwart.service")
+        mail.succeed("systemctl show -P Requires stalwart.service | grep -q var-lib-stalwart.mount")
+        mail.succeed('test -z "$(find /var/lib/stalwart -type f)"')
+
+    with subtest("storage: on the dataset, Stalwart starts and provisions"):
+        mail.succeed(
+            "zpool create -O mountpoint=none rpool /dev/vdb",
+            "zfs create -o canmount=off -o mountpoint=none rpool/data",
+            "zfs create -o mountpoint=/var/lib/stalwart rpool/data/stalwart",
+            "install -d -m 0750 -g stalwart /var/lib/stalwart-tls",
+            "openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30"
+            " -subj /CN=mail-giga.test -keyout /var/lib/stalwart-tls/key.pem -out /var/lib/stalwart-tls/cert.pem",
+            "chgrp stalwart /var/lib/stalwart-tls/*.pem && chmod 0640 /var/lib/stalwart-tls/*.pem",
+        )
+        mail.succeed("systemctl start stalwart-provision.service")
+        mail.succeed("findmnt -no SOURCE /var/lib/stalwart | grep -qx rpool/data/stalwart")
+        mail.succeed("test -n \"$(find /var/lib/stalwart/db -type f)\"")
+        # Listener changes bind on the next start.
+        mail.succeed("systemctl restart stalwart.service", "systemctl start stalwart-provision.service")
+        for port in (25, 443, 465, 993):
+            mail.wait_until_succeeds(f"ss -Htlnp 'sport = :{port}' | grep -q stalwart")
+        mail.fail("ss -Htln 'sport = :8080' | grep -v '\\[::1\\]:8080' | grep -q .")
+
+    with subtest("switches: public ports closed when off, opened by each switch"):
+        ports(())
+        switch("public")
+        ports((443, 465, 993))
+        switch("direct")
+        ports((25, 443, 465, 993))
+
+    with subtest("admin: login works from the tailnet, fails from the public side"):
+        assert login(TS4, "boss@headscale.no", "${boss}") == "200"
+        assert login(WAN4, "boss@headscale.no", "${boss}") != "200"
+        # Control: a wrong password fails from the tailnet too.
+        assert login(TS4, "boss@headscale.no", "wrong") != "200"
+
+    with subtest("switches: back off"):
+        switch(None)
+        ports(())
+
+    with subtest("storage: sanoid snapshots the dataset"):
+        mail.succeed("systemctl start --wait sanoid.service")
+        mail.succeed("zfs list -H -t snapshot -o name | grep -q '^rpool/data/stalwart@autosnap_.*_hourly$'")
+  '';
+}

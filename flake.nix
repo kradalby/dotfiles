@@ -313,6 +313,12 @@
               ];
               # Bootstrap by IP: --target-host root@10.68.10.10
             };
+
+            # Mail VM on core.giga (IncusOS); see machines/mail.giga/README.md.
+            "mail.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "mail.giga";
+            };
           };
         in
         # garnix's attribute matcher is dot-delimited, so it can't build
@@ -446,6 +452,7 @@
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };
           inference = import ./checks/inference.nix { inherit pkgs self inputs; };
+          mail-giga = import ./checks/mail-giga { inherit pkgs inputs; };
           splash = import ./checks/splash.nix { inherit pkgs self; };
           # core.tjoda's NIC recovery ladder: it only runs unattended, so its
           # thresholds are exercised here rather than discovered during an outage.
