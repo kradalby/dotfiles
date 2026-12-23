@@ -68,6 +68,7 @@ Fleet rules: one Discord sink; the external dead-man (healthchecks.io) is the on
 
 Every backup mechanism must prove the data _arrived_, not just that a timer ran. A backup you have never restored is not proven.
 
+- **ZFS snapshots** — the first line, not a backup. State you must be able to roll back lives in its own dataset, `rpool/data/<svc>`, mounted at the service's state directory and snapshotted hourly by sanoid. That undoes a bad upgrade or delete in seconds, on the same disk; it does not survive the disk or the host, so restic still ships it off-site. Declare the mount in `fileSystems` so the service waits for it and never writes an empty store to the root dataset. (common/incus-zfs.nix)
 - **restic** — files on disk (datadirs, `/var/lib/*`) and swept-in dumps (postgres et al.). Prove success: an `ExecStopPost` drop-in pushes `restic_backup_last_success_timestamp_seconds`, alerted on staleness; the REST server's `rest_server_blob_write` is a repo-side cross-check; `restic check` runs (read-data locally, metadata-only for egress repos like Jotta). For dumps, alert on _both_ the dump timer freshness (`PostgresqlBackupStale`) and that restic captured it. **TODO: add a restore check** — restore a snapshot + verify — like litestream's.
 - **litestream** — live sqlite. Off-site replica, sync-error SLO + `absent()` canary, and a **weekly restore-test that restores from the replica, integrity-checks, and stamps `litestream_restore_test_last_success_seconds` into the textfile collector** (`LitestreamRestoreStale` alerts on it). This is the restore-check pattern to copy. (common/litestream.nix)
 - **rustic** — macOS laptops; off-fleet, so via pushgateway.
@@ -79,6 +80,7 @@ Every backup mechanism must prove the data _arrived_, not just that a timer ran.
 - Tailscale VIP service: `machines/core.tjoda/rest-server.nix`, `common/garage.nix`
 - Tailscale proxy (cross-tailnet): `modules/tailscale-proxy.nix`, `machines/core.tjoda/rest-server.nix` (`restic-sfiber`)
 - ACL port + firewall: `machines/garnix/default.nix` + `infrastructure/tailscale/policy.hujson`
+- Service state on its own ZFS dataset: `machines/mail.giga/storage.nix`
 - Monitoring wiring: `machines/core.oracldn/monitoring.nix` (helpers + alerts), `…/slo-spec.nix` (SLOs), `checks/{prometheus-rules,monitoring-coverage}`
 
 ## Stay current
