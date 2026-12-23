@@ -869,9 +869,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "ts1p",
-    "rev": "7e4cb9e6946515b14f9288c3f61e68063edb758a",
-    "narHash": "sha256-S0yLShSTdbY18Mj+bzrLmvtdoG/DvthYrKQmOGaAUHM=",
-    "lastModified": 1798038291,
+    "rev": "5bcadb1993b558faddc40094cbde4a6f2fd59ed3",
+    "narHash": "sha256-MyACNRAp72Zn0ukDcFZDNkna9XLCjjktYMwCpHcMD74=",
+    "lastModified": 1798048379,
     "public": true
   },
   "tsidp": {
@@ -887,9 +887,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsnixcache",
-    "rev": "37bee2e0b6c790f639e52ed451e379487726a649",
-    "narHash": "sha256-1OQfEuUmq5kZ7CbwvB5tRe9BwAMliDs6hbxmqfncoZA=",
-    "lastModified": 1798038915,
+    "rev": "6a0adc67d3e6078f0b44042dd7ff238f4366a301",
+    "narHash": "sha256-12bIOtZQraa8Iqj/tg8em09Vw0hml9YwTmSfRDFrQZk=",
+    "lastModified": 1798049999,
     "public": true
   },
   "unifi-mcp": {
