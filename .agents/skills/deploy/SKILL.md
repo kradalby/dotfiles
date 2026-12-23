@@ -35,6 +35,8 @@ the flake. Everything after `--` goes to `nix build`.
 | Fresh cache answers                                | append `-- --option narinfo-cache-negative-ttl 0`          |
 | Generations on a host                              | `ssh root@<target> nixos-rebuild list-generations`         |
 
+Of the dev boxes, only dev.ldn can deploy: root SSH needs `tag:deployer`.
+
 Builds run on the deploying machine (dev.ldn) and fetch from tsnixcache
 (priority 30) and cachix first, via `nix.settings.substituters`. Fleet hosts
 have `max-jobs = 0` and never build, except `buildOnTarget` hosts (dev.ldn,
