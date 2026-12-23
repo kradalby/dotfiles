@@ -19,6 +19,7 @@
     ./builder.nix # remote nix builder for the garnix VM
     ./mail.nix # fleet outbound SMTP relay (smtp.fap.no -> gigahost)
     ./files.nix # files.kradalby.no static file dump
+    ./restic.nix # offsite backup
   ];
 
   networking.hostName = "gigabuilder";
