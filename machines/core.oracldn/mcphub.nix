@@ -6,8 +6,7 @@
 }:
 let
   meta = import ../../metadata/mcp.nix;
-  port = 63472;
-  proxyPort = 63481;
+  proxyAddr = "127.0.0.1:63481";
 
   # Ours: admin-owned, so the SSRF guard lets them reach loopback and the
   # tailnet and ''${VAR} in their headers expands from the hub's secrets.
@@ -203,7 +202,8 @@ in
 
   services.mcphub = {
     enable = true;
-    inherit port proxyPort;
+    listenAddr = "127.0.0.1:63472";
+    inherit proxyAddr;
     baseUrl = meta.url;
     environmentFiles = map (name: config.age.secrets.${name}.path) ([ "mcphub-env" ] ++ nanokvmSecrets);
     settings = {
@@ -249,6 +249,5 @@ in
   }
   // lib.mapAttrs' (name: c: lib.nameValuePair "mcp-comet-${name}" (comet name c)) comets;
 
-  services.tailscale.services.mcp.endpoints."tcp:443" =
-    "tls-terminated-tcp://127.0.0.1:${toString proxyPort}";
+  services.tailscale.services.mcp.endpoints."tcp:443" = "tls-terminated-tcp://${proxyAddr}";
 }

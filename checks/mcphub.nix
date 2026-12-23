@@ -109,8 +109,8 @@ pkgs.testers.runNixOSTest {
 
       services.mcphub = {
         enable = true;
-        port = hubPort;
-        inherit proxyPort;
+        listenAddr = "127.0.0.1:${toString hubPort}";
+        proxyAddr = "127.0.0.1:${toString proxyPort}";
         baseUrl = "http://machine";
         environmentFiles = [
           (pkgs.writeText "mcphub-env" ''
