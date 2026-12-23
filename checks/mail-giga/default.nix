@@ -6,6 +6,7 @@ let
   inherit (pkgs) lib;
   admin = "Adm-7hQz!pLw2nXv";
   boss = "Bss-4kTr#mZq8yWe";
+  acme = "${pkgs.path}/nixos/tests/common/acme/server";
 in
 pkgs.testers.runNixOSTest {
   name = "mail-giga";
@@ -83,6 +84,26 @@ pkgs.testers.runNixOSTest {
               -nodes -days 30 -subj "/CN=$6" -addext "subjectAltName=DNS:$6" -keyout "$5" -out "$3" ;;
           esac
         '';
+        # Pebble on net stands in for Let's Encrypt.
+        security.pki.certificateFiles = [ "${acme}/ca.cert.pem" ];
+        networking.hosts."185.243.216.1" = [ "acme.test" ];
+        services.stalwart.provision = {
+          objects.AcmeProvider.objects.letsencrypt.directory = lib.mkForce "https://acme.test/dir";
+          # The first order fails while 443 is closed.
+          singletons.TaskManager.strategy = {
+            "@type" = "FixedDelay";
+            delay = 5000;
+          };
+        };
+        # The only names in this internet.
+        services.unbound.settings.server = {
+          local-zone = [ ''"." static'' ];
+          local-data = [
+            ''"example.org. MX 10 mx.example.org."''
+            ''"mx.example.org. A 203.0.113.10"''
+            ''"mx.example.org. AAAA 2001:db8::10"''
+          ];
+        };
         # The runtime admin the README describes, limited to the tailnet.
         services.stalwart.provision.objects.Account = {
           match = [ "name" ];
@@ -118,14 +139,17 @@ pkgs.testers.runNixOSTest {
   nodes.net =
     { pkgs, ... }:
     {
+      imports = [ acme ];
       virtualisation.vlans = [
         1
         2
         3
       ];
       networking = {
+        hostName = lib.mkForce "net";
         useNetworkd = true;
         firewall.enable = false;
+        hosts."185.243.216.96" = [ "mail.kradalby.no" ];
         interfaces.eth1.ipv4.addresses = [
           {
             address = "10.60.30.1";
@@ -188,7 +212,29 @@ pkgs.testers.runNixOSTest {
         };
       };
       # Answers with the caller's address.
-      systemd.services = lib.genAttrs [ "echo-25" "echo-80" ] (name: {
+      systemd.services = {
+        # The far mail server: logs the caller and what it sends.
+        sink = {
+          conflicts = [ "echo-25.service" ];
+          serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP4-LISTEN:25,fork,reuseaddr EXEC:${pkgs.writeShellScript "sink" ''
+            echo "peer $SOCAT_PEERADDR" >>/tmp/sink
+            echo "220 mx.example.org"
+            data=
+            while read -r line; do
+              line=''${line%$'\r'}
+              echo "$line" >>/tmp/sink
+              case "$data$line" in
+                DATA) data=1; echo "354 go" ;;
+                1.) data=; echo "250 ok" ;;
+                1*) ;;
+                QUIT) echo "221 bye"; exit ;;
+                *) echo "250 ok" ;;
+              esac
+            done
+          ''}";
+        };
+      }
+      // lib.genAttrs [ "echo-25" "echo-80" ] (name: {
         wantedBy = [ "multi-user.target" ];
         serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP6-LISTEN:${lib.removePrefix "echo-" name},ipv6only=0,fork,reuseaddr EXEC:${pkgs.writeShellScript "peer" "echo $SOCAT_PEERADDR"}";
       });
@@ -200,7 +246,11 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import ipaddress
+    import json
+    from shlex import quote
+    from urllib.parse import urlencode
 
+    PUBLIC, TAILNET = "mail.kradalby.no", "stalwart.dalby.ts.net"
     WAN4, DMZ4, SVC4 = "185.243.216.96", "10.60.30.19", "100.64.0.3"
     WAN6, DMZ6 = "2a03:94e0:ffff:185:243:216:0:96", "2a03:94e0:200d:30::13"
 
@@ -227,6 +277,28 @@ pkgs.testers.runNixOSTest {
         return net.succeed(
             f"curl -sk -o /dev/null -w '%{{http_code}}' -u '{user}:{pw}' https://{ip}/jmap/session"
         ).strip()
+
+    def weblogin(ip, user, pw):
+        """The web login form's request, on the public name at the given address."""
+        app = f"https://{PUBLIC}/admin"
+        query = urlencode({
+            "response_type": "code",
+            "client_id": f"{app}/oauth-client.json",
+            "redirect_uri": f"{app}/oauth/callback",
+            "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            "code_challenge_method": "S256",
+            "state": "vm",
+        })
+        body = json.dumps({"type": "authCode", "accountName": user, "accountSecret": pw, "query": query})
+        return json.loads(net.succeed(
+            f"curl -sk --resolve {PUBLIC}:443:{ip} -H 'Content-Type: application/json' -d {quote(body)} https://{PUBLIC}/api/auth"
+        ))["type"]
+
+    def smtp(url, sender, rcpt, opts=""):
+        """One message through curl; the SMTP dialogue."""
+        return net.execute(
+            f"curl -skv --max-time 60 {opts} --mail-from {sender} --mail-rcpt {rcpt} -T /tmp/mail {url}/mx.example.org 2>&1"
+        )
 
     start_all()
     for unit in ("dnsmasq", "echo-25", "echo-80"):
@@ -278,23 +350,56 @@ pkgs.testers.runNixOSTest {
 
     with subtest("admin: login works from the tailnet, fails from the public side"):
         assert login(SVC4, "boss@headscale.no", "${boss}") == "200"
-        assert login(WAN4, "boss@headscale.no", "${boss}") != "200"
+        assert login(WAN4, "boss@headscale.no", "${boss}") in ("401", "403")
         # Control: a wrong password fails from the tailnet too.
         assert login(SVC4, "boss@headscale.no", "wrong") != "200"
 
-    with subtest("web login: the service name has its certificate and stays on itself"):
-        name = "stalwart.dalby.ts.net"
-        out = net.succeed(
-            f"curl -skv --resolve {name}:443:{SVC4} https://{name}/.well-known/oauth-authorization-server 2>&1"
+    with subtest("certificates: ACME for the public name, Tailscale's for the service name"):
+        for name, ip, issuer in ((PUBLIC, WAN4, "Pebble"), (TAILNET, SVC4, TAILNET)):
+            get = f"curl -skv --resolve {name}:443:{ip} https://{name}/.well-known/oauth-authorization-server 2>&1"
+            net.wait_until_succeeds(f"{get} | grep 'issuer: CN={issuer}'", timeout=120)
+            out = net.succeed(get)
+            assert f'"authorization_endpoint":"https://{PUBLIC}/' in out, out
+
+    with subtest("web login: the public name admits the tailnet-only admin over the tailnet alone"):
+        assert weblogin(SVC4, "boss@headscale.no", "${boss}") == "authenticated"
+        assert weblogin(WAN4, "boss@headscale.no", "${boss}") == "failure"
+
+    net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
+
+    with subtest("smtp: own recipients only, no relay, submission needs a login"):
+        rc, out = smtp(f"smtp://{WAN4}", "a@example.org", "boss@headscale.no", "--ssl-reqd")
+        assert rc == 0 and "issuer: CN=Pebble" in out, out
+        for rcpt in ("nobody@headscale.no", "a@example.org"):
+            rc, out = smtp(f"smtp://{WAN4}", "a@example.org", rcpt)
+            assert rc != 0 and "< 550 " in out, out
+        rc, out = smtp(f"smtps://{WAN4}", "boss@headscale.no", "a@example.org")
+        assert rc != 0 and "< 503 " in out, out
+
+    with subtest("smtp: outbound mail is signed and leaves as the public name and address"):
+        net.succeed("systemctl start sink.service")
+        net.wait_until_succeeds("nc -z 203.0.113.10 25")
+        rc, out = smtp(f"smtps://{SVC4}", "boss@headscale.no", "a@example.org", "-u 'boss@headscale.no:${boss}'")
+        assert rc == 0, out
+        net.wait_until_succeeds("grep -q '^QUIT' /tmp/sink", timeout=120)
+        out = net.succeed("cat /tmp/sink")
+        for want in (f"peer {WAN4}", f"EHLO {PUBLIC}", "Subject: keep me", "a=rsa-sha256", "a=ed25519-sha256", "d=headscale.no"):
+            assert want in out, out
+        net.succeed("systemctl start echo-25.service")
+
+    with subtest("dkim: the zone file carries both public keys"):
+        out = mail.succeed(
+            "STALWART_URL=http://[::1]:8080 STALWART_USER=admin STALWART_PASSWORD='${admin}'"
+            " stalwart-cli query Domain --where name=headscale.no --fields dnsZoneFile --json"
         )
-        assert f"CN={name}" in out and f'"authorization_endpoint":"https://{name}/' in out, out
+        assert "k=rsa" in out and "k=ed25519" in out, out
 
     with subtest("switches: back off"):
         switch(None)
         ports(())
 
     inbox = f"curl -sSk -u 'boss@headscale.no:${boss}' imaps://{SVC4}/INBOX"
-    net.succeed(f"printf 'Subject: keep me\\r\\n\\r\\nhello\\r\\n' >/tmp/mail && {inbox} -T /tmp/mail")
+    net.succeed(f"{inbox} -T /tmp/mail")
 
     with subtest("storage: sanoid snapshots the dataset"):
         mail.succeed("systemctl start --wait sanoid.service")
