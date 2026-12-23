@@ -30,3 +30,9 @@ Needs only `hosts.web-giga` in `secrets/secrets.nix`.
 4. Add a vhost in `machines/gw.giga/proxy.nix` with
    `proxyPass = "http://10.60.10.17:<port>"`.
 5. Add a scrape or probe in `machines/core.oracldn/monitoring.nix`.
+
+## asparges
+
+`asparges.nix` is the production node of aspargesgaarden.no; the beta is on
+core.oracldn. They share no data: real edits go to this node, the beta is for
+trying things.

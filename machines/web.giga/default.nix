@@ -13,6 +13,7 @@ in
     ../../common/incus-vm-giga.nix
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
+    ./asparges.nix
     ./state.nix
   ];
 
