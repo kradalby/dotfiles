@@ -3,7 +3,10 @@ let
   inherit (pkgs) lib;
   hosts = lib.filterAttrs (name: _: !(lib.hasInfix "." name)) self.nixosConfigurations;
   # Untrusted hosts: no Rex of either kind.
-  noRex = [ "hermes" ];
+  noRex = [
+    "hermes"
+    "mail-giga"
+  ];
   valid =
     name: host:
     let
@@ -11,7 +14,7 @@ let
       login = cfg.loginServer;
     in
     if lib.elem name noRex then
-      !cfg.enable && !login.enable && !(host.config.home-manager.users ? kradalby)
+      !cfg.enable && !login.enable && !(host.config ? home-manager.users.kradalby)
     else if login.enable then
       !cfg.enable
       && !login.allowAnonymous

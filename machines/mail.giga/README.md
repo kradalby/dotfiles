@@ -1,0 +1,65 @@
+# mail.giga
+
+Mail VM on [`core-giga`](../core.giga), running [Stalwart](https://stalw.art).
+Server name `mail.kradalby.no`; pilot domain `headscale.no`. Hours of
+downtime are fine; lost mail is not.
+
+Stalwart 1.3.2 is built from source as the community edition
+(`pkgs/overlays/stalwart.nix`), with the NixOS module from a pinned nixpkgs
+PR. Bump the `mail` tack group on its own, never in a fleet-wide update.
+
+## Reaching it
+
+- Tailnet: `mail-giga` (`tag:mail`). `ssh root@mail-giga`.
+- Admin: `https://mail-giga.<tailnet>.ts.net/admin`, on a `tailscale cert`
+  renewed daily. Recovery admin `admin`, password in
+  `secrets/stalwart-admin.age`.
+- Public: `wan`, `185.243.216.96` and `2a03:94e0:ffff:185:243:216:0:96`.
+  `dmz` is gw.giga's NAT and never sends mail (TCP 25 is dropped there).
+
+## Switches
+
+In `network.nix`, both off:
+
+- `mail.publicListeners`: 443, 465 and 993 on `wan`.
+- `mail.inboundSmtp`: 25 on `wan`, only with `publicListeners`.
+
+Keep 443 closed while other names still point at `185.243.216.96`.
+
+## First deploy
+
+1. `rpool/data/stalwart` exists with mountpoint `/var/lib/stalwart`
+   (see [core.giga](../core.giga/README.md#bringing-up-a-guest)).
+2. `secrets/stalwart-admin.age` exists for `u ++ mail`.
+3. `nh os switch . --target-host root@mail-giga`.
+4. `systemctl status stalwart stalwart-provision stalwart-tailscale-cert`,
+   then `systemctl restart stalwart`: listener changes bind only on start.
+5. Log in as `admin`, create your own admin account, and limit its
+   password to the tailnet: `allowedIps` `100.64.0.0/10` and
+   `fd7a:115c:a1e0::/48`. Use that account from then on.
+
+Accounts, aliases and lists are runtime data: they live in Stalwart and its
+backups, never in Nix.
+
+## Going public
+
+1. Move the other names off `185.243.216.96`; publish PTR and SPF.
+2. Add an `AcmeProvider` (Let's Encrypt, TLS-ALPN-01) and set the domain's
+   `certificateManagement` to `Automatic` in `stalwart.nix`.
+3. Set `mail.publicListeners`, then `mail.inboundSmtp` when the MX moves.
+
+Webmail and OAuth use `https://mail.kradalby.no`, which only works once it
+is public.
+
+## Storage
+
+`/var/lib/stalwart` is the `rpool/data/stalwart` mount; Stalwart does not
+start without it. sanoid keeps 48 hourly snapshots. Off-site backups and a
+proven restore come before any real domain moves.
+
+## Test
+
+`nix build .#checks.x86_64-linux.mail-giga` boots this host's network,
+storage and Stalwart modules: the store needs the dataset, the public ports
+follow the switches, TCP 25 never leaves through `dmz`, and a tailnet-only
+admin cannot log in from `wan`.

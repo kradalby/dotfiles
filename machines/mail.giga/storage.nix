@@ -1,0 +1,31 @@
+{ ... }:
+{
+  imports = [ ../../common/sanoid-exporter.nix ];
+
+  # 8 GiB guest: the rest goes to Stalwart's RocksDB cache and the page cache.
+  boot.kernelParams = [ "zfs.zfs_arc_max=${toString (2 * 1024 * 1024 * 1024)}" ];
+
+  # A real mount unit: Stalwart's StateDirectory requires it, so it never
+  # starts on the root filesystem. nofail: boot goes on without it.
+  fileSystems."/var/lib/stalwart" = {
+    device = "rpool/data/stalwart";
+    fsType = "zfs";
+    options = [
+      "zfsutil"
+      "nofail"
+    ];
+  };
+
+  # Every period is set, or sanoid's template adds daily and monthly ones.
+  services.sanoid = {
+    enable = true;
+    datasets."rpool/data/stalwart" = {
+      autosnap = true;
+      autoprune = true;
+      hourly = 48;
+      daily = 0;
+      monthly = 0;
+      yearly = 0;
+    };
+  };
+}
