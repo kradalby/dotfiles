@@ -1,6 +1,6 @@
 # web.giga backs up a sanoid snapshot, not the live dataset. Runs the
 # production module against a local repository: what restic holds must be what
-# the snapshot held, and a missing, stale or empty snapshot must fail the job.
+# the snapshot held, and a missing, stale or incomplete snapshot must fail the job.
 { pkgs, ... }:
 pkgs.testers.runNixOSTest {
   name = "web-giga-state";
@@ -25,7 +25,7 @@ pkgs.testers.runNixOSTest {
       };
 
       config = {
-        my.web.stateful = [ "app" ];
+        my.web.stateful.app = [ "app.db" ];
 
         virtualisation.emptyDiskImages = [ 1024 ];
         boot.supportedFilesystems = [ "zfs" ];
@@ -63,26 +63,30 @@ pkgs.testers.runNixOSTest {
     with subtest("no snapshot"):
         machine.fail("systemctl start restic-backups-tjoda")
 
-    with subtest("empty snapshot"):
-        machine.succeed("zfs snapshot rpool/data/app@empty")
+    with subtest("snapshot without the required file"):
+        machine.succeed(
+            "mkdir /var/lib/app/.app.db-litestream",
+            "touch /var/lib/app/app.db",
+            "zfs snapshot rpool/data/app@incomplete",
+        )
         machine.fail("systemctl start restic-backups-tjoda")
-        machine.succeed("zfs destroy rpool/data/app@empty")
+        machine.fail("mountpoint /run/backup/tjoda/app")
+        machine.succeed("zfs destroy rpool/data/app@incomplete")
 
     with subtest("backs up what sanoid snapshotted"):
         machine.succeed(
-            "echo before >/var/lib/app/file",
-            "mkdir /var/lib/app/.app.db-litestream",
+            "echo before >/var/lib/app/app.db",
             "systemctl start sanoid",
         )
         # Type=simple: started is not done.
         machine.wait_until_succeeds("zfs list -t snapshot rpool/data/app | grep autosnap")
         machine.succeed(
-            "echo after >/var/lib/app/file",
+            "echo after >/var/lib/app/app.db",
             "systemctl start restic-backups-tjoda",
             "restic-tjoda restore latest --target /tmp/restore",
         )
         restored = "/tmp/restore/run/backup/tjoda/app"
-        assert machine.succeed(f"cat {restored}/file") == "before\n"
+        assert machine.succeed(f"cat {restored}/app.db") == "before\n"
         machine.fail(f"test -e {restored}/.app.db-litestream")
         machine.fail("mountpoint /run/backup/tjoda/app")
 

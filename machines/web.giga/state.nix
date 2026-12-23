@@ -9,6 +9,7 @@
 }:
 let
   inherit (config.my.web) stateful;
+  apps = lib.attrNames stateful;
   sites = [
     "tjoda"
     "ldn"
@@ -29,7 +30,7 @@ let
         pkgs.util-linux
       ];
       text = ''
-        apps=(${lib.escapeShellArgs stateful})
+        apps=(${lib.escapeShellArgs apps})
         for app in "''${apps[@]}"; do
           newest=$(zfs list -Hp -t snapshot -o creation,name -s creation -d1 "rpool/data/$app" | tail -1)
           read -r created snapshot <<<"$newest"
@@ -41,8 +42,13 @@ let
           mkdir -p "$dir"
           if mountpoint -q "$dir"; then umount "$dir"; fi
           mount -t zfs "$snapshot" "$dir"
-          if [ -z "$(ls -A "$dir")" ]; then
-            echo "$snapshot is empty" >&2
+        done
+        required=(${
+          lib.escapeShellArgs (lib.concatLists (lib.mapAttrsToList (app: map (f: "${app}/${f}")) stateful))
+        })
+        for file in "''${required[@]}"; do
+          if [ ! -s "${mountRoot site}/$file" ]; then
+            echo "$file is missing or empty in the snapshot" >&2
             exit 1
           fi
         done
@@ -55,7 +61,7 @@ let
       name = "unmount-snapshots-${site}";
       runtimeInputs = [ pkgs.util-linux ];
       text = ''
-        apps=(${lib.escapeShellArgs stateful})
+        apps=(${lib.escapeShellArgs apps})
         for app in "''${apps[@]}"; do
           dir=${mountRoot site}/$app
           if mountpoint -q "$dir"; then umount "$dir"; fi
@@ -67,20 +73,32 @@ let
     enable = true;
     inherit site;
     secret = "restic-web-giga-token";
-    paths = map (app: "${mountRoot site}/${app}") stateful;
-    extraConfig.exclude = [ "${mountRoot site}/*/.*-litestream" ];
+    paths = map (app: "${mountRoot site}/${app}") apps;
+    extraConfig.exclude = [
+      "${mountRoot site}/*/.*-litestream"
+      "${mountRoot site}/*/tmp"
+    ];
+    # After sanoid's snapshot on the hour. On the same tick restic takes the
+    # previous one, or fails on a stale one after downtime.
+    timerConfig.OnCalendar = "*:10";
   };
 in
 {
   imports = [ ../../common/sanoid-exporter.nix ];
 
   options.my.web.stateful = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
-    default = [ ];
-    description = "Apps with state in /var/lib/<app>, on the dataset rpool/data/<app>.";
+    type = lib.types.attrsOf (lib.types.nonEmptyListOf lib.types.str);
+    default = { };
+    example = {
+      leidenquiz = [ "quiz.db" ];
+    };
+    description = ''
+      Apps with state in /var/lib/<app>, on the dataset rpool/data/<app>, each
+      with the files a snapshot must hold for its backup to count.
+    '';
   };
 
-  config = lib.mkIf (stateful != [ ]) {
+  config = lib.mkIf (stateful != { }) {
     # nofail: boot goes on without one. The app must refuse to start then
     # (AssertPathIsMountPoint), or it begins again with no data.
     fileSystems = lib.listToAttrs (
@@ -94,12 +112,12 @@ in
             "nofail"
           ];
         }
-      ) stateful
+      ) apps
     );
 
     services.sanoid = {
       enable = true;
-      datasets = lib.genAttrs (map (app: "rpool/data/${app}") stateful) (_: {
+      datasets = lib.genAttrs (map (app: "rpool/data/${app}") apps) (_: {
         hourly = 24;
         daily = 7;
         monthly = 0;
@@ -132,6 +150,9 @@ in
             # would back up the empty mount point and report success. Its TMPDIR
             # is the cache directory anyway.
             PrivateTmp = lib.mkForce false;
+            # restic-jobs-linux.nix accepts 3, "some files unreadable", for live
+            # home directories. A snapshot has no such excuse.
+            SuccessExitStatus = lib.mkForce [ ];
             # Before the source guard, which wants every path to exist.
             ExecStartPre = lib.mkBefore [ (lib.getExe (mountSnapshots site)) ];
             ExecStopPost = [ (lib.getExe (unmountSnapshots site)) ];
