@@ -18,14 +18,32 @@ pkgs.testers.runNixOSTest {
         ../../common/firewall.nix
         ../../common/network.nix
         ../../machines/mail.giga/network.nix
+        ../../machines/mail.giga/restic.nix
         ../../machines/mail.giga/storage.nix
         ../../machines/mail.giga/stalwart.nix
+        ../../modules/restic-jobs.nix
+        ../../modules/restic-jobs-linux.nix
       ];
       # agenix stand-in.
       options.age.secrets = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
 
       config = {
         age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
+        age.secrets.restic-mail-giga-token.path = "${pkgs.writeText "restic" "vm-test"}";
+
+        services.restic.jobs.tjoda.repository = "/srv/repo";
+        # Only by hand, so the test decides when they run.
+        systemd.timers =
+          lib.genAttrs
+            [
+              "sanoid"
+              "restic-backups-tjoda"
+              "restic-backups-ldn"
+              "restic-backups-jotta"
+            ]
+            (_: {
+              enable = false;
+            });
 
         # Real MACs, so the host's own .link files name the NICs.
         virtualisation.vlans = lib.mkForce [ ];
@@ -275,8 +293,22 @@ pkgs.testers.runNixOSTest {
         switch(None)
         ports(())
 
+    inbox = f"curl -sSk -u 'boss@headscale.no:${boss}' imaps://{SVC4}/INBOX"
+    net.succeed(f"printf 'Subject: keep me\\r\\n\\r\\nhello\\r\\n' >/tmp/mail && {inbox} -T /tmp/mail")
+
     with subtest("storage: sanoid snapshots the dataset"):
         mail.succeed("systemctl start --wait sanoid.service")
         mail.succeed("zfs list -H -t snapshot -o name | grep -q '^rpool/data/stalwart@autosnap_.*_hourly$'")
+
+    with subtest("restore: a deleted store comes back from restic with its mail"):
+        mail.succeed(
+            "restic-tjoda init",
+            "systemctl start restic-backups-tjoda.service",
+            "systemctl stop stalwart.service",
+            "rm -r /var/lib/stalwart/db",
+            "restic-tjoda restore latest:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete",
+            "systemctl start stalwart.service",
+        )
+        net.wait_until_succeeds(f"{inbox}';MAILINDEX=1' | grep -q 'keep me'", timeout=60)
   '';
 }

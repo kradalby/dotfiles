@@ -61,12 +61,42 @@ address. Close that first; see the TODO at `admin` in `stalwart.nix`.
 ## Storage
 
 `/var/lib/stalwart` is the `rpool/data/stalwart` mount; Stalwart does not
-start without it. sanoid keeps 48 hourly snapshots. Off-site backups and a
-proven restore come before any real domain moves.
+start without it.
+
+- Undo: sanoid keeps 48 hourly snapshots of the dataset.
+- Backup: restic copies the newest snapshot at ten past every hour to tjoda,
+  ldn and jotta. Kept: hourly for 2 days, daily for 30, weekly for 90. The
+  prune is weekly, so the oldest goes up to a week later.
+
+A new repository needs `restic-<site> init` once. Before the ldn one,
+storage.ldn must run a config that excludes it from its own Jotta backup.
+
+## Restore
+
+Any site works; the path names the site. The hand-made snapshot is the way
+back.
+
+```sh
+systemctl stop restic-backups-{tjoda,ldn,jotta}.timer stalwart
+zfs snapshot rpool/data/stalwart@before-restore
+restic-tjoda snapshots
+restic-tjoda restore latest:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
+systemctl start stalwart
+```
+
+Check the mail, then:
+
+```sh
+zfs destroy rpool/data/stalwart@before-restore
+systemctl start restic-backups-{tjoda,ldn,jotta}.timer
+```
+
+Prove a restore from each site before any real domain moves.
 
 ## Test
 
 `nix build .#checks.x86_64-linux.mail-giga` boots this host's network,
 storage and Stalwart modules: the store needs the dataset, the public ports
-follow the switches, TCP 25 never leaves through `dmz`, and a tailnet-only
-admin cannot log in from `wan`.
+follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
+cannot log in from `wan`, and a deleted store comes back from restic with its
+mail.
