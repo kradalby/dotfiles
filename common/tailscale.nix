@@ -71,11 +71,14 @@ in
         (builtins.length cfg.advertiseRoutes) > 0
       ) "--advertise-routes=${builtins.concatStringsSep "," cfg.advertiseRoutes}";
 
-      extraUpFlags =
-        [ ]
-        ++ lib.optional (
-          (builtins.length cfg.tags) > 0
-        ) "--advertise-tags=${builtins.concatStringsSep "," cfg.tags}";
+      # Also on up: set runs only after the join, and until then the node goes
+      # by its OS hostname. Rex serve starts in between and keeps that name.
+      extraUpFlags = [
+        "--hostname=${hostname}"
+      ]
+      ++ lib.optional (
+        (builtins.length cfg.tags) > 0
+      ) "--advertise-tags=${builtins.concatStringsSep "," cfg.tags}";
     };
   };
 }
