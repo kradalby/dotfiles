@@ -8,6 +8,7 @@
 let
   module = "${inputs.nixpkgs-stalwart-module}/nixos/modules/services/mail/stalwart";
   tls = "/var/lib/stalwart-tls";
+  tailnetName = "stalwart.dalby.ts.net";
 in
 {
   # The Stalwart 1.x module from nixpkgs PR #552103, until it is merged.
@@ -26,7 +27,8 @@ in
     enable = true;
     package = pkgs.stalwart-mail;
     stateVersion = "26.11";
-    url = "https://mail.kradalby.no";
+    # The web login redirects here; mail.kradalby.no is closed until go-public.
+    url = "https://${tailnetName}";
     admin = {
       enable = true;
       username = "admin";
@@ -150,7 +152,7 @@ in
   environment.systemPackages = [ (lib.hiPrio pkgs.stalwart-mail-cli) ];
 
   # Stalwart reads certificate files only at start.
-  systemd.services.stalwart-tailscale-cert = {
+  systemd.services.stalwart-tailscale = {
     wantedBy = [ "stalwart.service" ];
     before = [ "stalwart.service" ];
     wants = [ "network-online.target" ];
@@ -158,18 +160,27 @@ in
       "network-online.target"
       "tailscaled.service"
       "tailscaled-autoconnect.service"
+      "tailscaled-serve-config.service"
     ];
     startAt = "daily";
     path = [
       config.services.tailscale.package
+      pkgs.iproute2
       pkgs.jq
     ];
-    serviceConfig.Type = "oneshot";
+    serviceConfig = {
+      Type = "oneshot";
+      # The addresses and the name arrive once the tailnet approves this host.
+      Restart = "on-failure";
+      RestartSec = "30s";
+    };
     script = ''
-      name=$(tailscale status --json | jq -er '.Self.DNSName | rtrimstr(".")')
+      # On lo they outlive tailscaled restarts and are not picked as source for new connections.
+      ips=$(tailscale status --json --peers=false | jq -er '.Self.CapMap["service-host"][]["svc:stalwart"][]')
+      for ip in $ips; do ip addr replace "$ip" dev lo; done
       install -d -m 0750 -g stalwart ${tls}
       old=$(cat ${tls}/cert.pem 2>/dev/null || true)
-      tailscale cert --cert-file ${tls}/cert.pem --key-file ${tls}/key.pem "$name"
+      tailscale cert --cert-file ${tls}/cert.pem --key-file ${tls}/key.pem ${tailnetName}
       chgrp stalwart ${tls}/cert.pem ${tls}/key.pem
       chmod 0640 ${tls}/cert.pem ${tls}/key.pem
       [ "$old" = "$(cat ${tls}/cert.pem)" ] || systemctl --no-block try-restart stalwart.service
