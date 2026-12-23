@@ -13,6 +13,10 @@
   # ARC cap for this guest's RAM (common/incus-zfs.nix).
   boot.kernelParams = [ "zfs.zfs_arc_max=8589934592" ];
 
+  # Off by default on ZFS because the ARC reads as used memory. Here the cap
+  # keeps that error small, and the agent herd needs the guard.
+  services.earlyoom.enable = true;
+
   # No tag:gateway: it routes nothing.
   services.tailscale.tags = lib.mkForce [
     "tag:server"
