@@ -24,10 +24,11 @@ let
       # refused before an account server starts, which would log in every run.
       curl -sS -o /dev/null --max-time 10 --unix-socket /run/rex/login-server.sock http://localhost/
       ${lib.optionalString cfg.loginServer.tailscaleServe.enable ''
+        name=$(tailscale status --json --peers=false | jq -r '.Self.DNSName | rtrimstr(".")')
         tailscale serve status --json \
-          | jq -e --arg port "${toString cfg.loginServer.tailscaleServe.httpsPort}" \
+          | jq -e --arg name "$name" --arg port "${toString cfg.loginServer.tailscaleServe.httpsPort}" \
               --arg backend "unix:${cfg.loginServer.tailscaleServe.socketPath}" \
-              '.TCP[$port].HTTPS and any(.Web | to_entries[]; (.key | endswith(":" + $port)) and .value.Handlers["/"].Proxy == $backend)' >/dev/null
+              '.TCP[$port].HTTPS and any(.Web | to_entries[]; .key == ($name + ":" + $port) and .value.Handlers["/"].Proxy == $backend)' >/dev/null
       ''}
     '';
   };
