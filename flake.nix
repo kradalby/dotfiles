@@ -448,6 +448,7 @@
           asparges-alerts = inputs.asparges.checks.${system}.alerts;
           monitoring-pipeline = import ./checks/monitoring-pipeline.nix { inherit pkgs self; };
           umami = import ./checks/umami.nix { inherit pkgs self; };
+          web-giga-state = import ./checks/web-giga-state.nix { inherit pkgs; };
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
           listen-addr = import ./checks/listen-addr.nix {
             inherit pkgs;

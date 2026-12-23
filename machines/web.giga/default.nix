@@ -13,6 +13,7 @@ in
     ../../common/incus-vm-giga.nix
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
+    ./state.nix
   ];
 
   networking.hostName = "web";
@@ -20,8 +21,10 @@ in
   # ARC cap for this guest's RAM (common/incus-zfs.nix).
   boot.kernelParams = [ "zfs.zfs_arc_max=1073741824" ];
 
-  # tag:server carries the monitoring grant.
-  services.tailscale.tags = [ "tag:server" ];
+  services.tailscale.tags = [
+    "tag:server" # the monitoring grant
+    "tag:backup-client" # the restic servers and the pushgateway (state.nix)
+  ];
 
   # Apps are reached only through gw, which proxies from its internal address.
   networking.nftables.enable = true;

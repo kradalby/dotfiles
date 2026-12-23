@@ -75,6 +75,7 @@ with builtins;
   "restic-kratail-token.age".publicKeys = u;
   "restic-storage-bassan-token.age".publicKeys = u ++ [ hosts.storage-bassan ];
   "restic-gigabuilder-token.age".publicKeys = u ++ [ hosts.gigabuilder ];
+  "restic-web-giga-token.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # Syncthing: shared encryption passphrase for the untrusted offsite mirror
   # (storage.bassan). Held only by the trusted senders; bassan is NOT a recipient.
