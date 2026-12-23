@@ -8,6 +8,7 @@
 with lib;
 let
   cfg = config.services.mqtt-exporter;
+  listen = import ../../lib/listen-addr.nix { inherit lib; } cfg.prometheus.listenAddr;
 in
 {
   options.services.mqtt-exporter = {
@@ -73,10 +74,10 @@ in
       description = "Password which should be used to authenticate against the MQTT broker";
     };
 
-    prometheus.port = mkOption {
-      type = types.port;
-      default = 9000;
-      description = "HTTP server PORT to expose Prometheus metrics";
+    prometheus.listenAddr = mkOption {
+      type = types.str;
+      default = "0.0.0.0:9000";
+      description = "Address that serves the Prometheus metrics, as host:port";
     };
 
     prometheus.prefix = mkOption {
@@ -106,7 +107,7 @@ in
       mqttExporterSrc = inputs.mqtt-exporter;
     in
     {
-      networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [ cfg.prometheus.port ];
+      networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [ listen.port ];
 
       systemd.services.mqtt-exporter = {
         enable = true;
@@ -130,7 +131,8 @@ in
           MQTT_KEEPALIVE = toString cfg.mqtt.keepalive;
           MQTT_USERNAME = cfg.mqtt.username;
           MQTT_PASSWORD = cfg.mqtt.password;
-          PROMETHEUS_PORT = toString cfg.prometheus.port;
+          PROMETHEUS_ADDRESS = listen.host;
+          PROMETHEUS_PORT = toString listen.port;
           PROMETHEUS_PREFIX = cfg.prometheus.prefix;
           TOPIC_LABEL = cfg.prometheus.topicLabel;
         };
