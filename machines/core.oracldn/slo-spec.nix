@@ -95,9 +95,9 @@ let
 
       # No headscale HTTP SLO: go-chi's http_requests_total is OPTIONS-only
       # (upstream Skip bug, not a config toggle) AND redundant — the control
-      # plane is covered by native metrics already: HeadscaleMapResponseErrors
-      # (headscale_mapresponse_sent_total{status="error"}), plus nodestore-empty,
-      # queue-backlog and resource-exhaustion in monitoring.nix. No fork needed.
+      # plane is covered by native metrics already: nodestore-empty, its
+      # missing-metrics canary, queue-backlog and resource-exhaustion in
+      # monitoring.nix. No fork needed.
     ];
   };
 in

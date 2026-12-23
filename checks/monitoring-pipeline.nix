@@ -173,6 +173,38 @@ pkgs.testers.runNixOSTest {
                     host = "other-severity-host";
                   };
                 }
+                # One host and job scrape several headscale servers: a down
+                # exporter mutes its own server's alerts, never a sibling's.
+                {
+                  alert = "ExporterDown";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    job = "headscale";
+                    host = "headscale-test-host";
+                    headscale = "down";
+                  };
+                }
+                {
+                  alert = "HeadscaleSiblingTest";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    job = "headscale";
+                    host = "headscale-test-host";
+                    headscale = "down";
+                  };
+                }
+                {
+                  alert = "HeadscaleSiblingTest";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    job = "headscale";
+                    host = "headscale-test-host";
+                    headscale = "up";
+                  };
+                }
               ];
             }
           ];
@@ -356,5 +388,23 @@ pkgs.testers.runNixOSTest {
         ("severity-test-host", "critical", "/critical"),
         ("other-severity-host", "warning", "/discord"),
     }, severity
+
+    # Wait for the exact source and the healthy sibling, then the down
+    # sibling, which fired with them, must never have been delivered.
+    def headscale_alerts():
+        hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
+        return {
+            (a["labels"]["alertname"], a["labels"]["headscale"])
+            for hit in hits
+            for a in hit["alerts"]
+            if a["labels"].get("job") == "headscale"
+        }
+
+    retry(
+        lambda _: {("ExporterDown", "down"), ("HeadscaleSiblingTest", "up")}
+        <= headscale_alerts()
+    )
+    got = headscale_alerts()
+    assert got == {("ExporterDown", "down"), ("HeadscaleSiblingTest", "up")}, got
   '';
 }
