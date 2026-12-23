@@ -7,7 +7,8 @@
 let
   cfg = config.services.mcphub;
   json = pkgs.formats.json { };
-  hub = "http://127.0.0.1:${toString cfg.port}";
+  listen = import ../lib/listen-addr.nix { inherit lib; } cfg.listenAddr;
+  hub = "http://${cfg.listenAddr}";
   groups = lib.concatMapStringsSep "|" (g: lib.escapeRegex g.name) cfg.settings.groups;
 in
 {
@@ -16,14 +17,16 @@ in
 
     package = lib.mkPackageOption pkgs "mcphub" { };
 
-    port = lib.mkOption {
-      type = lib.types.port;
-      description = "Port of the hub itself on 127.0.0.1; only the proxy should reach it.";
+    listenAddr = lib.mkOption {
+      type = lib.types.str;
+      example = "127.0.0.1:3000";
+      description = "Address of the hub itself, as host:port. Keep it on loopback; only the proxy should reach it.";
     };
 
-    proxyPort = lib.mkOption {
-      type = lib.types.port;
-      description = "Port of the filtering nginx front on 127.0.0.1; expose this one.";
+    proxyAddr = lib.mkOption {
+      type = lib.types.str;
+      example = "127.0.0.1:3001";
+      description = "Address of the filtering nginx front, as host:port; expose this one.";
     };
 
     baseUrl = lib.mkOption {
@@ -56,8 +59,8 @@ in
       ];
       wants = [ "network-online.target" ];
       environment = {
-        PORT = toString cfg.port;
-        MCPHUB_HOST = "127.0.0.1";
+        PORT = toString listen.port;
+        MCPHUB_HOST = listen.host;
         MCPHUB_SETTING_PATH = json.generate "mcp_settings.json" cfg.settings;
         MCPHUB_SETTINGS_SYNC = "prune";
         USE_DB = "true";
@@ -108,12 +111,7 @@ in
     services.nginx = {
       enable = true;
       virtualHosts.mcphub = {
-        listen = [
-          {
-            addr = "127.0.0.1";
-            port = cfg.proxyPort;
-          }
-        ];
+        listen = [ { addr = cfg.proxyAddr; } ];
         extraConfig = "access_log /var/log/nginx/mcphub.access.log;";
         locations = {
           "~ ^/mcp/(${groups})$" = {

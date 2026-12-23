@@ -711,7 +711,7 @@ in
       # go runtime series — up{} liveness is the honest signal there.
       (scrapeJob "grafana" [ "localhost:3000" ])
       (scrapeJob "grafana-mcp" [ "localhost:63471" ])
-      (scrapeJob "mcphub" [ "localhost:${toString config.services.mcphub.port}" ])
+      (scrapeJob "mcphub" [ config.services.mcphub.listenAddr ])
       (scrapeJob "krapage" [ "krapage:80" ])
       (scrapeJob "hvor" [ "hvor:80" ])
       (scrapeJob "hugin" [ "hugin:80" ])
@@ -771,7 +771,7 @@ in
               "http://grafana.dalby.ts.net"
               "http://grafana-mcp.dalby.ts.net/healthz"
               # Through the hub's filtering proxy; 503 while the database is unreachable.
-              "http://127.0.0.1:${toString config.services.mcphub.proxyPort}/readyz"
+              "http://${config.services.mcphub.proxyAddr}/readyz"
               "http://localhost:63470/health"
               "http://pdf.dalby.ts.net"
               "http://go.dalby.ts.net"
