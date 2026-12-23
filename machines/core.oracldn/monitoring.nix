@@ -271,10 +271,10 @@ let
       # restic `instance` is the full dashed fleet name (core-oracldn, dev-ldn,
       # home-ldn, …) since it switched to fqdnOrHostName. jotta rides the
       # core-tjoda proxy for every host EXCEPT storage-ldn (which uploads to
-      # Jottacloud directly → leave unset); storage-bassan, gigabuilder and mail-giga
-      # use the proxy too and must be listed or their jotta alerts escape the
-      # core-tjoda inhibition.
-      regex = "jotta;((core|dev|home)-.*|storage-bassan|gigabuilder|mail-giga)";
+      # Jottacloud directly → leave unset); storage-bassan, gigabuilder, mail-giga
+      # and web-giga use the proxy too and must be listed or their jotta alerts
+      # escape the core-tjoda inhibition.
+      regex = "jotta;((core|dev|home)-.*|storage-bassan|gigabuilder|mail-giga|web-giga)";
       target_label = "target";
       replacement = "core-tjoda";
     }
@@ -301,6 +301,7 @@ let
     "hvor" = "core-oracldn";
     "krapage" = "core-oracldn";
     ${aspargesJob} = "core-oracldn";
+    ${webAsparges.hostname} = "web-giga";
     "leidenquiz-beta" = "core-oracldn";
     "localhost" = "core-oracldn"; # prometheus/alertmanager/grafana/oci-usage on this box
     # github-star-feed binds the freshrss container link's host side
@@ -349,6 +350,11 @@ let
   # asparges' scrape job, named after its tsnet node; its alert rules ship
   # from the asparges flake, parameterised by it.
   aspargesJob = config.services.asparges.hostname;
+
+  # The production node. web.giga turns it on once its join key exists, and
+  # its scrape and alerts follow.
+  webGiga = inputs.self.nixosConfigurations.web-giga.config;
+  webAsparges = webGiga.services.asparges;
 
   # absent() retains equality matchers, but cannot recover scrape relabels.
   # Supply the backing labels explicitly so daemon/host inhibition still
@@ -639,6 +645,7 @@ in
 
       # asparges (aspargesgaarden.no): tsnet node, /metrics on :80.
       (scrapeJob aspargesJob [ "${aspargesJob}:80" ])
+      (scrapeJob webAsparges.hostname (lib.optional webAsparges.enable "${webAsparges.hostname}:80"))
       (scrapeJob "leidenquiz-beta" [ "leidenquiz-beta:80" ])
 
       # Application-specific exporters
@@ -646,10 +653,13 @@ in
       (scrapeJob "oci-usage" [ "localhost:63461" ])
       (scrapeJob "energyd" [ "localhost:63463" ])
       (scrapeJob "github-star-feed" [ config.services.github-star-feed.listenAddr ])
-      (scrapeJob "litestream" [
-        "core-oracldn:54909"
-        "dev-oracfurt:54909"
-      ])
+      (scrapeJob "litestream" (
+        [
+          "core-oracldn:54909"
+          "dev-oracfurt:54909"
+        ]
+        ++ lib.optional webGiga.services.litestream.enable "web-giga:54909"
+      ))
       (scrapeJob "headscale" [ "core-oracldn:54910" ])
 
       # atuin shell-history sync server on dev.oracfurt (native metrics).
@@ -1059,7 +1069,14 @@ in
         job = aspargesJob;
         calendar = config.services.asparges.calendarURL != null;
       })
-    ];
+    ]
+    ++ lib.optional webAsparges.enable (
+      inputs.asparges.lib.prometheusRules {
+        inherit pkgs;
+        job = webAsparges.hostname;
+        calendar = webAsparges.calendarURL != null;
+      }
+    );
 
     rules = [
       (builtins.toJSON {

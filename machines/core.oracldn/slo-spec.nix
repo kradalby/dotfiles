@@ -45,10 +45,10 @@ let
       # verified against litestream 0.5.11 source — no _total suffix there.
       (mkSLO {
         name = "litestream-sync";
-        description = "litestream local sync error ratio per database";
+        description = "litestream local sync error ratio per host and database";
         objective = 99.9;
-        errorQuery = "sum by (db) (rate(litestream_sync_error_count[{{.window}}]))";
-        totalQuery = "sum by (db) (rate(litestream_sync_count[{{.window}}]))";
+        errorQuery = "sum by (instance, db) (rate(litestream_sync_error_count[{{.window}}]))";
+        totalQuery = "sum by (instance, db) (rate(litestream_sync_count[{{.window}}]))";
         alertName = "LitestreamErrorBudgetBurn";
       })
 
