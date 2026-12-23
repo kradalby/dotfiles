@@ -203,13 +203,18 @@ let
           preferred_ip_protocol: ip4
   '';
 
-  # Filesystem filter for disk alerts — excludes virtual, boot, and Incus
-  # filesystems. Incus guests have dedicated alerts (role="incus"), but the
-  # Incus *host* carries no role label, so two host-side mounts leak through and
-  # storm on every build spike: /var/lib/lxcfs (fuse.lxcfs always reports 0 free)
-  # and the per-VM /var/lib/incus/devices/*.mount config datasets (~500MB ZFS
-  # metadata, not the real VM disk). Exclude both by fstype and mountpoint.
-  diskFilter = ''fstype!~"(tmpfs|ramfs|fuse.lxcfs)",mountpoint!~"^/boot.?/?.*",mountpoint!~"^/var/lib/incus/devices/.*",role!="incus"'';
+  # Filesystem filter for disk alerts: real, writable filesystems only.
+  # Excluded: scratch (tmpfs, ramfs), fuse.lxcfs (always reports 0 free),
+  # read-only images (IncusOS mounts /usr as erofs), boot (its own alert), and
+  # the per-VM config datasets (ZFS metadata, not the VM disk), which Incus
+  # mounts under devices/ and, on IncusOS, again under storage-pools/.
+  # Guest filesystems never appear here: Incus exports them as
+  # incus_filesystem_*, so the hypervisors' own disks are judged like any host's.
+  # IncusOS's root has HypervisorLowDisk, at a higher threshold; the generic
+  # absolute alert skips it so one full disk pages once.
+  hypervisorRoot = ''node_filesystem_avail_bytes{role="incus",fstype="ext4",mountpoint="/"}'';
+
+  diskFilter = ''fstype!~"(tmpfs|ramfs|fuse.lxcfs|erofs|squashfs)",mountpoint!~"^/boot.?/?.*",mountpoint!~"^/var/lib/incus/(devices|storage-pools/[^/]+/virtual-machines)/.*"'';
 
   # Every job carries a port-free "host" label so Alertmanager can group and
   # inhibit per machine; the instance label includes the port, which made the
@@ -323,6 +328,7 @@ let
     "headscale-giga" = "core-giga";
     "web-giga" = "core-giga";
     "dev-giga" = "core-giga";
+    "hermes" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's
@@ -364,13 +370,56 @@ let
     replacement = hv;
   }) hypervisorBacking;
 
+  # site/kind describe `host`, so they land only where `host` is a machine;
+  # VIP and tsnet jobs, whose `host` is a service name, stay unlabelled. They
+  # are target labels: per-VM incus_* series carry the hypervisor's site and
+  # kind, since their `host` is the hypervisor and the VM is `name`.
+  machines = import ../../metadata/machines.nix;
+  unlabelled = lib.subtractLists (lib.attrNames machines) (allHosts ++ incusosHosts);
+  staleMachines = lib.subtractLists (allHosts ++ incusosHosts) (lib.attrNames machines);
+  misplacedGuests = lib.attrNames (
+    lib.filterAttrs (
+      guest: hv: machines.${guest}.kind != "vm" || machines.${guest}.site != machines.${hv}.site
+    ) hypervisorBacking
+  );
+  # A guest missing from hypervisorBacking gets no IncusVMVanished rule and
+  # no hypervisor label, so its alerts page through a hypervisor outage.
+  unbackedGuests = lib.subtractLists (lib.attrNames hypervisorBacking) (
+    lib.attrNames (lib.filterAttrs (_: m: m.kind == "vm") machines)
+  );
+  machineRelabels =
+    assert lib.assertMsg (unlabelled == [ ]) "metadata/machines.nix lacks: ${toString unlabelled}";
+    assert lib.assertMsg (
+      staleMachines == [ ]
+    ) "metadata/machines.nix lists machines nothing scrapes: ${toString staleMachines}";
+    assert lib.assertMsg (misplacedGuests == [ ])
+      "metadata/machines.nix: guests not kind=vm at their hypervisor's site: ${toString misplacedGuests}";
+    assert lib.assertMsg (
+      unbackedGuests == [ ]
+    ) "kind=vm machines missing from hypervisorBacking: ${toString unbackedGuests}";
+    lib.concatMap
+      (
+        label:
+        lib.mapAttrsToList (value: hosts: {
+          source_labels = [ "host" ];
+          regex = lib.concatStringsSep "|" hosts;
+          target_label = label;
+          replacement = value;
+        }) (lib.groupBy (host: machines.${host}.${label}) (lib.attrNames machines))
+      )
+      [
+        "site"
+        "kind"
+      ];
+
   # The full host/target relabel chain used by every simple exporter job.
   hostTargetRelabels = [
     hostRelabel
     targetRelabel
   ]
   ++ vipTargetRelabels
-  ++ hypervisorRelabels;
+  ++ hypervisorRelabels
+  ++ machineRelabels;
 
   # Helper for blackbox probe jobs: probe each target through the local
   # blackbox exporter with the given module.
@@ -473,10 +522,9 @@ in
     webExternalUrl = "http://prom/";
 
     globalConfig = {
-      external_labels = {
-        cluster = "homelab";
-        site = "oracldn";
-      };
+      # No `site` here: alerts would inherit site="oracldn" whenever their
+      # series lack the per-machine site label, blaming the wrong place.
+      external_labels.cluster = "homelab";
     };
 
     alertmanagers = [
@@ -584,7 +632,8 @@ in
             target_label = "__address__";
             replacement = "127.0.0.1:9115";
           }
-        ];
+        ]
+        ++ machineRelabels;
       }
 
       # Incus hypervisor metrics (per-VM instance + host node_exporter)
@@ -1148,7 +1197,7 @@ in
               }
               {
                 alert = "InstanceLowDiskAbs";
-                expr = "node_filesystem_avail_bytes{${diskFilter}} / 1024 / 1024 < 1024";
+                expr = "node_filesystem_avail_bytes{${diskFilter}} / 1024 / 1024 < 1024 unless ${hypervisorRoot}";
                 for = "5m";
                 labels.severity = "critical";
                 annotations = {
@@ -2505,9 +2554,18 @@ in
                   description = "Garbage collection on the fleet nix cache is failing; disk-full follows if this persists.";
                 };
               }
+              # Incus leaves OOM kills and link errors at 0 for Linux VMs, since
+              # its agent does not fill them, and its swap is only the cached
+              # part, so it under-reads. OOMKill, SwapThrash and
+              # NetworkInterfaceErrors, from the guests' node exporters, are the
+              # ones that fire; IncusInstanceOOMKill, IncusInstanceSwapHigh and
+              # IncusInstanceNetworkErrors start to work once the agent does.
               {
                 alert = "IncusInstanceOOMKill";
-                expr = "increase(incus_memory_OOM_kills_total[5m]) > 0";
+                # Without its agent a VM reports a guest clock and OOM count of
+                # 0; increase() would read the agent's return as new kills. A
+                # kill during an agent gap of 5m or more is missed.
+                expr = "increase((incus_memory_OOM_kills_total and on (host, project, name) incus_time_seconds > 0)[5m:]) > 0";
                 for = "1m";
                 labels.severity = "critical";
                 annotations = {
@@ -2517,7 +2575,9 @@ in
               }
               {
                 alert = "IncusInstanceMemoryPressure";
-                expr = "(incus_memory_MemAvailable_bytes / incus_memory_MemTotal_bytes) < 0.10";
+                # Without its agent a VM's available memory is the host's
+                # estimate, total minus QEMU's RSS, which reads near zero.
+                expr = "(incus_memory_MemAvailable_bytes / incus_memory_MemTotal_bytes and on (host, project, name) incus_time_seconds > 0) < 0.10";
                 for = "5m";
                 labels.severity = "warning";
                 annotations = {
@@ -2527,7 +2587,8 @@ in
               }
               {
                 alert = "IncusInstanceSwapHigh";
-                expr = "incus_memory_Swap_bytes > 1e9";
+                # Without its agent a VM's swap is not the guest's own.
+                expr = "incus_memory_Swap_bytes > 1e9 and on (host, project, name) incus_time_seconds > 0";
                 for = "15m";
                 labels.severity = "warning";
                 annotations = {
@@ -2537,6 +2598,9 @@ in
               }
               {
                 alert = "IncusInstanceNetworkErrors";
+                # No agent guard: without it Incus names the NIC by its device
+                # in the VM's config, a series of its own unless the guest uses
+                # the same name.
                 expr = ''rate(incus_network_receive_errs_total{device!="lo"}[5m]) + rate(incus_network_transmit_errs_total{device!="lo"}[5m]) > 0'';
                 for = "5m";
                 labels.severity = "warning";
@@ -2610,7 +2674,7 @@ in
               }
               {
                 alert = "HypervisorLowDisk";
-                expr = ''node_filesystem_avail_bytes{role="incus",fstype="ext4",mountpoint="/"} / 1024 / 1024 < 2048'';
+                expr = "${hypervisorRoot} / 1024 / 1024 < 2048";
                 for = "5m";
                 labels.severity = "critical";
                 annotations = {
@@ -2741,6 +2805,20 @@ in
               "alertname"
               "host"
               "integration"
+            ];
+          }
+          {
+            # A disk that is critically low is also under 10% free. The
+            # percentage warning stays an early signal, but not a second page
+            # for the same filesystem; another filesystem's warning still goes.
+            source_matchers = [ ''alertname=~"HypervisorLowDisk|InstanceLowDiskAbs"'' ];
+            target_matchers = [ ''alertname="InstanceLowDiskPerc"'' ];
+            equal = [
+              "host"
+              "instance"
+              "job"
+              "device"
+              "mountpoint"
             ];
           }
           {

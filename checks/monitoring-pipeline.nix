@@ -41,6 +41,10 @@ pkgs.testers.runNixOSTest {
   name = "monitoring-pipeline";
 
   nodes.machine = { pkgs, lib, ... }: {
+    # Grafana's read-only path to Alertmanager, as production runs it.
+    imports = [ ../machines/core.oracldn/alertmanager-read.nix ];
+    environment.systemPackages = [ pkgs.curl ];
+
     # Start Prometheus only after the sinks are ready: otherwise its initial
     # source-alert batch can fail, while later guest alerts arrive first.
     systemd.services.prometheus.wantedBy = lib.mkForce [ ];
@@ -171,6 +175,42 @@ pkgs.testers.runNixOSTest {
                   labels = {
                     severity = "warning";
                     host = "other-severity-host";
+                  };
+                }
+                {
+                  alert = "HypervisorLowDisk";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "critical";
+                    host = "disk-test-host";
+                    instance = "disk-test-host:8443";
+                    job = "incus";
+                    device = "/dev/sda2";
+                    mountpoint = "/";
+                  };
+                }
+                {
+                  alert = "InstanceLowDiskPerc";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    host = "disk-test-host";
+                    instance = "disk-test-host:8443";
+                    job = "incus";
+                    device = "/dev/sda2";
+                    mountpoint = "/";
+                  };
+                }
+                {
+                  alert = "InstanceLowDiskPerc";
+                  expr = "vector(1)";
+                  labels = {
+                    severity = "warning";
+                    host = "disk-test-host";
+                    instance = "disk-test-host:8443";
+                    job = "incus";
+                    device = "/dev/sdb1";
+                    mountpoint = "/var/lib/incus";
                   };
                 }
               ];
@@ -306,6 +346,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("grep -q '\"name\": \"web\"' /tmp/hits", timeout=120)
     # dev exists on both hypervisors: only core-giga's may arrive.
     machine.wait_until_succeeds("grep -q '\"name\": \"dev\"' /tmp/hits", timeout=120)
+    machine.wait_until_succeeds(
+        "grep -q '\"name\": \"hermes\"' /tmp/hits", timeout=120
+    )
     hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
     guests = {
         (a["labels"]["name"], a["labels"]["hypervisor"])
@@ -319,6 +362,7 @@ pkgs.testers.runNixOSTest {
         ("headscale", "core-giga"),
         ("web", "core-giga"),
         ("dev", "core-giga"),
+        ("hermes", "core-giga"),
     }, guests
     daemon = [
         (a["labels"]["alertname"], hit["path"])
@@ -356,5 +400,81 @@ pkgs.testers.runNixOSTest {
         ("severity-test-host", "critical", "/critical"),
         ("other-severity-host", "warning", "/discord"),
     }, severity
+
+    # A critically low root inhibits its own percentage warning, not the
+    # warning for another filesystem on the same host.
+    machine.wait_until_succeeds("grep -q /var/lib/incus /tmp/hits", timeout=120)
+    hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
+    disks = {
+        (a["labels"]["alertname"], a["labels"]["mountpoint"], hit["path"])
+        for hit in hits
+        for a in hit["alerts"]
+        if a["labels"].get("host") == "disk-test-host"
+    }
+    assert disks == {
+        ("HypervisorLowDisk", "/", "/critical"),
+        ("InstanceLowDiskPerc", "/var/lib/incus", "/discord"),
+    }, disks
+
+    # Grafana reads alerts through the read-only listener: the Fleet panel's
+    # exact GET answers, every write is refused before Alertmanager sees it.
+    ro = "http://127.0.0.1:63485"
+    machine.wait_for_open_port(63485)
+    panel = json.loads(machine.succeed(
+        f"curl -sf '{ro}/api/v2/alerts?active=true&silenced=false&inhibited=false"
+        "&filter=severity%3D~%22critical%7Cwarning%22'"
+    ))
+    names = {a["labels"]["alertname"] for a in panel}
+    assert "AlwaysCritical" in names and "Watchdog" not in names, names
+    assert "DependentAlert" not in names, names
+
+    silence = json.dumps({
+        "matchers": [{"name": "alertname", "value": "AlwaysCritical", "isRegex": False}],
+        "startsAt": "2000-01-01T00:00:00Z",
+        "endsAt": "2100-01-01T00:00:00Z",
+        "createdBy": "test",
+        "comment": "test",
+    })
+    alert = json.dumps([{"labels": {"alertname": "Injected", "severity": "critical"}}])
+
+    # --path-as-is sends dot segments as written; curl would collapse them.
+    def status(method, base, path, body="", header=""):
+        request = "--head" if method == "HEAD" else f"-X {method}"
+        data = f"--data-raw '{body}'" if body else ""
+        return machine.succeed(
+            f"curl -s --path-as-is -o /dev/null -w '%{{http_code}}' {request} "
+            f"-H 'Content-Type: application/json' {header} {data} '{base}{path}'"
+        ).strip()
+
+    for method, path, body, header, want in [
+        ("POST", "/api/v2/silences", silence, "", "404"),
+        ("POST", "/api/v2/alerts", alert, "", "403"),
+        ("PUT", "/api/v2/alerts", alert, "", "403"),
+        ("DELETE", "/api/v2/silence/x", "", "", "404"),
+        ("GET", "/api/v2/silences", "", "", "404"),
+        ("GET", "/api/v2/status", "", "", "404"),
+        ("GET", "/api/v2/alerts/groups", "", "", "404"),
+        ("GET", "/api/v2/alerts/", "", "", "404"),
+        ("GET", "/api/v2/alerts/../silences", "", "", "404"),
+        ("GET", "/api/v2/alerts/%2e%2e/silences", "", "", "404"),
+        ("GET", "/api/v2/alerts/%2E%2E/silences", "", "", "404"),
+        ("GET", "/api/v2/silences/../alerts", "", "", "200"),
+        ("POST", "/api/v2/silences/../alerts", alert, "", "403"),
+        # nginx admits HEAD with GET; Alertmanager's API answers it 405.
+        ("HEAD", "/api/v2/alerts", "", "", "405"),
+        # Alertmanager's API ignores method overrides; a GET stays a read.
+        ("GET", "/api/v2/alerts", alert, "-H 'X-HTTP-Method-Override: POST'", "200"),
+    ]:
+        got = status(method, ro, path, body, header)
+        assert got == want, (method, path, header, got)
+    am = "http://127.0.0.1:9093"
+    assert machine.succeed(f"curl -sf {am}/api/v2/silences").strip() == "[]"
+    alerts = json.loads(machine.succeed(f"curl -sf {am}/api/v2/alerts"))
+    assert "Injected" not in {a["labels"]["alertname"] for a in alerts}, alerts
+
+    # The same bodies are writes Alertmanager accepts, so the refusals above
+    # come from the listener, not from malformed requests.
+    assert status("POST", am, "/api/v2/silences", silence) == "200"
+    assert status("POST", am, "/api/v2/alerts", alert) == "200"
   '';
 }
