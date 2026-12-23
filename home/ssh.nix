@@ -25,6 +25,7 @@ in
     settings = {
       "*".ForwardAgent = isWorkstation;
       "devl" = kradalbyLogin "dev.ldn.fap.no";
+      "devg" = kradalbyLogin "dev-giga.dalby.ts.net";
       "devf" = kradalbyLogin "dev.oracfurt.fap.no";
       "*.s" = {
         HostName = "%handefjordfiber.no";
@@ -39,6 +40,8 @@ in
       "*.oracfurt" = fapRoot;
 
       "kradalby-llm".ForwardAgent = false;
+      # The laptop's agent opens root on the fleet; this box must not deploy.
+      "devg dev-giga*".ForwardAgent = false;
 
       # Tailscale configuration
       "bunny*".User = "ubuntu";
