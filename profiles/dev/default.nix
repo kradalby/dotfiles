@@ -22,6 +22,7 @@ in
     ./claude.nix
     ./codex-remote-control.nix
     ./git.nix
+    ./repos.nix
     ./resources.nix
     ./restic.nix
     ./syncthing.nix
@@ -57,6 +58,7 @@ in
   home-manager.users.kradalby = {
     imports = [ ../../home/ac.nix ];
     my.packages.ai.codex = true;
+    my.mcp.hub = true;
     my.agents.extraInstructions = builtins.readFile ./agents.md;
   };
 }
