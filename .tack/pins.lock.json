@@ -55,6 +55,7 @@
     "nixpkgs-darwin": "github:NixOS/nixpkgs/nixpkgs-26.11",
     "nixpkgs-master": "github:NixOS/nixpkgs/master",
     "nixpkgs-stable": "github:NixOS/nixpkgs/nixos-26.11",
+    "nixpkgs-stalwart-module": "github:NixOS/nixpkgs?rev=08a36c119ac8efd245bcca35d6955d83b5cabf3c",
     "nixpkgs-unstable": "github:NixOS/nixpkgs/nixpkgs-unstable",
     "pi-aperture-models": "github:raggi/aperture-models",
     "pm-cli": "github:bscott/pm-cli",
@@ -63,6 +64,9 @@
     "setec": "github:tailscale/setec",
     "splash": "https://github.com/incoai/splash/releases/download/{tag}/splash-{tag}-arm64-macos26.tar.gz",
     "squibble": "github:tailscale/squibble",
+    "stalwart": "github:stalwartlabs/stalwart",
+    "stalwart-spam-rules": "https://github.com/stalwartlabs/spam-filter/releases/download/{tag}/spam-filter-rules.json.gz",
+    "stalwart-webui": "https://github.com/stalwartlabs/webui/releases/download/{tag}/webui.zip",
     "stirling-pdf": "github:Stirling-Tools/Stirling-PDF",
     "tack": "github:manic-systems/tack",
     "tailscale": "github:tailscale/tailscale/kradalby/nix-5-darwin",
@@ -689,6 +693,19 @@
     "lastModified": 1797808816,
     "public": true
   },
+  "nixpkgs-stalwart-module": {
+    "type": "github",
+    "owner": "NixOS",
+    "repo": "nixpkgs",
+    "rev": "08a36c119ac8efd245bcca35d6955d83b5cabf3c",
+    "narHash": "sha256-vbMCW1Ak5oqpX9lrUbV5UYKXKH2Ehla3HCyf0kA5YPE=",
+    "lastModified": 1796033038,
+    "archive": {
+      "hash": "sha256-t/6fUEP8BFtLnfXd1fir6NC8v/HraeW9e6lm3BXEuoM=",
+      "outHash": "sha256-XBWOJt6APj2clZJejpDJV4pCDbjY+UnaD0msF0iSiAE="
+    },
+    "public": true
+  },
   "nixpkgs-unstable": {
     "type": "github",
     "owner": "NixOS",
@@ -774,6 +791,37 @@
       "outHash": "sha256-+qngO9A5Y9rghVV6tFjYqjAR2j3RuF0vy/FmWZETHD4="
     },
     "public": true
+  },
+  "stalwart": {
+    "type": "github",
+    "owner": "stalwartlabs",
+    "repo": "stalwart",
+    "rev": "afc56f6ed00d7cf58a03fff6d44afeff26f24ce4",
+    "narHash": "sha256-I0pgDsywRipQsQflgDFnrd2cufIjnz9xFzsXekc9Hw4=",
+    "lastModified": 1797840651,
+    "archive": {
+      "hash": "sha256-ozS2gbX+5PjMobgydCQBeNOB7NitUbll81IyvsY9pKc=",
+      "outHash": "sha256-x4RefRez2+BIanp8ksrbuoFZTEWYeso2sksil3CHDGM="
+    },
+    "public": true,
+    "tag": "v1.3.2",
+    "version": "1.3.2"
+  },
+  "stalwart-spam-rules": {
+    "type": "fixed",
+    "url": "https://github.com/stalwartlabs/spam-filter/releases/download/v3.0.8/spam-filter-rules.json.gz",
+    "sha256": "sha256-MtH02khRrTEv1HyAOgc1CU1mSqarJA7KPnSNGC+PFzU=",
+    "unpack": "file",
+    "tag": "v3.0.8",
+    "version": "3.0.8"
+  },
+  "stalwart-webui": {
+    "type": "fixed",
+    "url": "https://github.com/stalwartlabs/webui/releases/download/v2.3.1/webui.zip",
+    "sha256": "sha256-iwFR7Gjjgsl76fUdXqfWg58P896hXVdjI2zI2fvLod0=",
+    "unpack": "file",
+    "tag": "v2.3.1",
+    "version": "2.3.1"
   },
   "stirling-pdf": {
     "type": "github",
