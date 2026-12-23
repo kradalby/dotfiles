@@ -11,6 +11,7 @@ in
     ../../common/tailscale.nix
 
     ./network.nix
+    ./restic.nix
     ./stalwart.nix
     ./storage.nix
   ];
