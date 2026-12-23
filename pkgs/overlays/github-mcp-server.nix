@@ -10,7 +10,7 @@ buildGoModule (finalAttrs: {
   pname = "github-mcp-server";
   inherit src version;
 
-  vendorHash = "sha256-xe11l2K2Zg1PmXEbnnPlIVHcOZJ0ucOpjq5ygJnxQUU=";
+  vendorHash = "sha256-a7sTFoezv3gCfZJAj6AFYHbiPxPsfdaE81HHZhs8tzI=";
 
   subPackages = [ "cmd/github-mcp-server" ];
 
