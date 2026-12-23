@@ -176,14 +176,13 @@ url = "kra:z2m-homekit"
 
 ## ci
 
-# Self-hosted garnix CI: our fork of znaniye/garnix-ci (selfhost). Branch
-# nixos-2611 adds the journald-settings and fluent-bit fixes that integration
-# lacks; cherry-pick them onto integration before moving the url back. Follows
+# Self-hosted garnix CI: our fork of znaniye/garnix-ci (selfhost). Frozen: a
+# bump can migrate the database, see machines/garnix/README.md. Follows
 # nothing: garnix pins its own nixpkgs and libkrun for krun; overriding them
 # risks breaking the action-runner.
 [inputs.ci.garnix-ci]
-url = "kra:garnix/nixos-2611"
-frozen = "dc8c3e30e397c5ee7abd94d504a709daa71fb4df"
+url = "kra:garnix/integration"
+frozen = "c689aa560899f4b526514384ac7787afa9dc3f36"
 exclude_follow = ["*"]
 
 # garnix CI build logs as plain text, on the garnix VM.
