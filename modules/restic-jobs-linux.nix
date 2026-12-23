@@ -51,6 +51,10 @@ let
         pkgs.util-linux
       ];
       text = ''
+        # Mounts of one snapshot at the same moment fail as busy.
+        mkdir -p /run/backup
+        exec 9</run/backup
+        flock 9
         datasets=(${escapeShellArgs (attrNames snapshots)})
         for dataset in "''${datasets[@]}"; do
           newest=$(zfs list -Hp -t snapshot -o creation,name -s creation -d1 "$dataset" | tail -1)
@@ -84,6 +88,10 @@ let
       name = "unmount-snapshots-${jobName}";
       runtimeInputs = [ pkgs.util-linux ];
       text = ''
+        # Mounts of one snapshot at the same moment fail as busy.
+        mkdir -p /run/backup
+        exec 9</run/backup
+        flock 9
         dirs=(${
           escapeShellArgs (
             map (dataset: "/run/backup/${jobName}/${baseNameOf dataset}") (attrNames snapshots)
