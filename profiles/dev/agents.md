@@ -4,4 +4,6 @@ Disk full? Run `disk-cleanup -y` (see `--help`). Exit 3 means the rest needs a p
 
 Keep Git worktrees in `~/worktrees`. Ask before removing unsaved work. Keep results you need outside scratch.
 
+New repo of mine: add it to `profiles/dev/repos.nix` in dotfiles. Every dev box clones it on its next deploy.
+
 Stop test services when done. Bound background services with `systemd-run --user --collect --property=RuntimeMaxSec=1h --working-directory="$PWD" -- <command>`. Adjust the limit to the task.
