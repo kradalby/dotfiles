@@ -4,83 +4,21 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
   inherit (config.my.web) stateful;
   apps = lib.attrNames stateful;
-  sites = [
-    "tjoda"
-    "ldn"
-    "jotta"
-  ];
-
-  # Per site, since the jobs overlap. The path is the same every run, or
-  # restic would find no parent snapshot and read everything again.
-  mountRoot = site: "/run/backup/${site}";
-
-  mountSnapshots =
-    site:
-    pkgs.writeShellApplication {
-      name = "mount-snapshots-${site}";
-      runtimeInputs = [
-        config.boot.zfs.package
-        pkgs.coreutils
-        pkgs.util-linux
-      ];
-      text = ''
-        apps=(${lib.escapeShellArgs apps})
-        for app in "''${apps[@]}"; do
-          newest=$(zfs list -Hp -t snapshot -o creation,name -s creation -d1 "rpool/data/$app" | tail -1)
-          read -r created snapshot <<<"$newest"
-          if [ -z "$snapshot" ] || [ $(($(date +%s) - created)) -gt 10800 ]; then
-            echo "rpool/data/$app: no snapshot from the last 3 hours: ''${newest:-none}" >&2
-            exit 1
-          fi
-          dir=${mountRoot site}/$app
-          mkdir -p "$dir"
-          if mountpoint -q "$dir"; then umount "$dir"; fi
-          mount -t zfs "$snapshot" "$dir"
-        done
-        required=(${
-          lib.escapeShellArgs (lib.concatLists (lib.mapAttrsToList (app: map (f: "${app}/${f}")) stateful))
-        })
-        for file in "''${required[@]}"; do
-          if [ ! -s "${mountRoot site}/$file" ]; then
-            echo "$file is missing or empty in the snapshot" >&2
-            exit 1
-          fi
-        done
-      '';
-    };
-
-  unmountSnapshots =
-    site:
-    pkgs.writeShellApplication {
-      name = "unmount-snapshots-${site}";
-      runtimeInputs = [ pkgs.util-linux ];
-      text = ''
-        apps=(${lib.escapeShellArgs apps})
-        for app in "''${apps[@]}"; do
-          dir=${mountRoot site}/$app
-          if mountpoint -q "$dir"; then umount "$dir"; fi
-        done
-      '';
-    };
 
   mkJob = site: {
     enable = true;
     inherit site;
     secret = "restic-web-giga-token";
-    paths = map (app: "${mountRoot site}/${app}") apps;
+    snapshots = lib.mapAttrs' (app: lib.nameValuePair "rpool/data/${app}") stateful;
     extraConfig.exclude = [
-      "${mountRoot site}/*/.*-litestream"
-      "${mountRoot site}/*/tmp"
+      "/run/backup/${site}/*/.*-litestream"
+      "/run/backup/${site}/*/tmp"
     ];
-    # After sanoid's snapshot on the hour. On the same tick restic takes the
-    # previous one, or fails on a stale one after downtime.
-    timerConfig.OnCalendar = "*:10";
   };
 in
 {
@@ -140,25 +78,5 @@ in
         };
       };
     };
-
-    systemd.services = lib.listToAttrs (
-      map (
-        site:
-        lib.nameValuePair "restic-backups-${site}" {
-          serviceConfig = {
-            # Each command gets its own mounts with PrivateTmp, "+" or not: restic
-            # would back up the empty mount point and report success. Its TMPDIR
-            # is the cache directory anyway.
-            PrivateTmp = lib.mkForce false;
-            # restic-jobs-linux.nix accepts 3, "some files unreadable", for live
-            # home directories. A snapshot has no such excuse.
-            SuccessExitStatus = lib.mkForce [ ];
-            # Before the source guard, which wants every path to exist.
-            ExecStartPre = lib.mkBefore [ (lib.getExe (mountSnapshots site)) ];
-            ExecStopPost = [ (lib.getExe (unmountSnapshots site)) ];
-          };
-        }
-      ) sites
-    );
   };
 }
