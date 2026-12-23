@@ -109,11 +109,9 @@ in
     openFirewall = true;
     dataDir = "/var/lib/z2m-homekit";
 
-    ports = {
-      hap = 51831;
-      web = 51832;
-      mqtt = 51833;
-    };
+    hapAddr = "0.0.0.0:51831";
+    webAddr = "0.0.0.0:51832";
+    mqttAddr = "0.0.0.0:51833";
 
     hap = {
       pin = "03145156";

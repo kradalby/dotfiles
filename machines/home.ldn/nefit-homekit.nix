@@ -35,13 +35,9 @@
       updates = "block";
     };
 
-    bindAddresses.xmpp = "10.65.0.26";
-
-    ports = {
-      xmpp = 5222;
-      hap = 51826;
-      web = 51827;
-    };
+    xmppAddr = "10.65.0.26:5222";
+    hapAddr = "0.0.0.0:51826";
+    webAddr = "0.0.0.0:51827";
 
     hapPin = "03145154";
 

@@ -147,11 +147,9 @@ in
     openFirewall = true;
     dataDir = "/var/lib/tasmota-homekit";
 
-    ports = {
-      hap = 51828;
-      web = 51829;
-      mqtt = 51830;
-    };
+    hapAddr = "0.0.0.0:51828";
+    webAddr = "0.0.0.0:51829";
+    mqttAddr = "0.0.0.0:51830";
 
     hap = {
       pin = "03145155";

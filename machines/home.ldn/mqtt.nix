@@ -12,7 +12,7 @@ in
     brokerUnit = "z2m-homekit.service";
 
     mqtt = {
-      port = config.services.z2m-homekit.ports.mqtt;
+      port = (splitAddr config.services.z2m-homekit.mqttAddr).port;
       keepalive = 30;
     };
 
