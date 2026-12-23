@@ -17,6 +17,7 @@ with a requested change, flag it to kradalby without modifying the conventions.
 - `nix flake check`: canonical check (x86_64-linux); garnix runs the same plus host builds. Darwin is validated locally via `nh darwin build .`. Run before pushing.
 - `nix fmt` formats everything (treefmt); `prek run --all-files` adds shellcheck and the pre-commit builtins. CI enforces `checks.x86_64-linux.formatting`.
 - Apply to a host with nh, never bare `nixos-rebuild`/`darwin-rebuild`/`colmena`: follow `.agents/skills/deploy`. For service changes or new hosts, deploy and note the outcome in the PR.
+- Deploys and `tofu apply` run only from dev.ldn (`tag:deployer`). Other dev boxes are refused, and setec does not serve them the credentials.
 - `nix build .#packages.${system}.<name>` builds one package.
 - `statix` and `deadnix` before large refactors.
 - Pins: every external source is a tack pin in `.tack/pins.toml` (flakes, package sources, container images); `flake.nix` has no inputs. `tack add <name> <url>` adds one, `tack look -v` shows drift, `tack update [pin|group]` moves pins, `tack undo` reverts. tack needs `GITHUB_TOKEN=$(gh auth token)` for GitHub API limits.
