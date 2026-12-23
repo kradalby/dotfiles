@@ -9,6 +9,11 @@
     ../../common
     ./hardware-configuration.nix
     ../../common/acme.nix
+    (import ../../common/acme-via-gw.nix [
+      "hvor.kradalby.no"
+      "kradalby.no"
+      "leidenquiz.kradalby.no"
+    ])
     ../../common/nginx.nix
     ../../common/containers.nix
 
