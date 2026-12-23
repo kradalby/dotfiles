@@ -251,6 +251,9 @@
             "web.giga" = box.nixosBox {
               arch = "x86_64-linux";
               name = "web.giga";
+              modules = with inputs; [
+                asparges.nixosModules.default
+              ];
             };
 
             # Second dev box on core.giga (IncusOS), beside dev.ldn.

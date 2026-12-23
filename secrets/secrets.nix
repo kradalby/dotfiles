@@ -144,6 +144,7 @@ with builtins;
   # garage/tjoda/litestream-<host>/ for the tofu grants)
   "litestream-oracldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "litestream-oracfurt.age".publicKeys = u ++ [ hosts.dev-oracfurt ];
+  "litestream-web-giga.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # golink
   "golink-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
