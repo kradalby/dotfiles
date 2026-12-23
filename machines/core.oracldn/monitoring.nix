@@ -271,10 +271,10 @@ let
       # restic `instance` is the full dashed fleet name (core-oracldn, dev-ldn,
       # home-ldn, …) since it switched to fqdnOrHostName. jotta rides the
       # core-tjoda proxy for every host EXCEPT storage-ldn (which uploads to
-      # Jottacloud directly → leave unset); storage-bassan, gigabuilder, mail-giga
-      # and web-giga use the proxy too and must be listed or their jotta alerts
-      # escape the core-tjoda inhibition.
-      regex = "jotta;((core|dev|home)-.*|storage-bassan|gigabuilder|mail-giga|web-giga)";
+      # Jottacloud directly → leave unset); storage-bassan, gigabuilder,
+      # mail-giga, web-giga and headscale-giga use the proxy too and must be
+      # listed or their jotta alerts escape the core-tjoda inhibition.
+      regex = "jotta;((core|dev|home)-.*|storage-bassan|gigabuilder|mail-giga|web-giga|headscale-giga)";
       target_label = "target";
       replacement = "core-tjoda";
     }
@@ -354,6 +354,27 @@ let
   # The production node: scrape and alerts follow web.giga's own config.
   webGiga = inputs.self.nixosConfigurations.web-giga.config;
   webAsparges = webGiga.services.asparges;
+  # headscale servers, labelled `headscale=<name>` so alerts say which one
+  # fired. headscale.giga's come from its own config; its host port is
+  # 9090 + id (modules/headscales.nix), DNATed to the container.
+  headscaleGigaConfig = inputs.self.nixosConfigurations.headscale-giga.config;
+  headscaleGiga = headscaleGigaConfig.services.headscales;
+  # Instances on headscale.giga that serve real nodes. Add a name at cutover:
+  # until then it is empty by design and must not trip HeadscaleNodestoreEmpty.
+  # A name not in headscaleGiga fails evaluation (assertions below).
+  headscaleGigaLive = [ ];
+  headscaleTargets = [
+    {
+      name = "kradalby";
+      target = "core-oracldn:54910";
+      live = true;
+    }
+  ]
+  ++ lib.mapAttrsToList (name: icfg: {
+    inherit name;
+    target = "headscale-giga:${toString (9090 + icfg.id)}";
+    live = lib.elem name headscaleGigaLive;
+  }) headscaleGiga;
 
   # absent() retains equality matchers, but cannot recover scrape relabels.
   # Supply the backing labels explicitly so daemon/host inhibition still
@@ -450,6 +471,10 @@ let
 in
 {
   imports = [ ../../modules/sqlite-backup/monitoring.nix ];
+  assertions = map (name: {
+    assertion = headscaleGiga ? ${name};
+    message = "monitoring.nix: headscaleGigaLive names ${name}, which headscale.giga does not run; HeadscaleNodestoreEmpty would not cover it.";
+  }) headscaleGigaLive;
   # tcp:443 endpoints have no TLS termination — Tailscale VIP bug
   # (tailscale/tailscale#19724, #18381); consumers use http.
   # TODO(kradalby): revert when fixed.
@@ -657,8 +682,24 @@ in
           "dev-oracfurt:54909"
         ]
         ++ lib.optional webGiga.services.litestream.enable "web-giga:54909"
+        # Off when headscale.giga runs no instance (its litestream.nix).
+        ++ lib.optional headscaleGigaConfig.services.litestream.enable "headscale-giga:54909"
       ))
-      (scrapeJob "headscale" [ "core-oracldn:54910" ])
+      (
+        (scrapeJob "headscale" [ ])
+        // {
+          # `live` is a label on the target, not a matcher built from a list,
+          # so a typo shows up as an evaluation error, not a regex that
+          # quietly matches nothing.
+          static_configs = map (t: {
+            targets = [ t.target ];
+            labels = {
+              headscale = t.name;
+            }
+            // lib.optionalAttrs t.live { live = "true"; };
+          }) headscaleTargets;
+        }
+      )
 
       # atuin shell-history sync server on dev.oracfurt (native metrics).
       # up{job="atuin"} feeds the generic scrape-success burn-rate SLO.
@@ -1782,7 +1823,7 @@ in
                 labels.target = "core-tjoda"; # depends on garage (s3-tjoda)
                 annotations = {
                   summary = "Litestream replica operations failing on {{ $labels.instance }}";
-                  description = "Litestream S3 replica operations have been failing for 15 minutes. Check garage reachability and the credentials in secrets/litestream-oracldn.age.";
+                  description = "Litestream S3 replica operations have been failing for 15 minutes. Check garage reachability and the host's credentials in secrets/litestream-<site>.age (the first label of its domain: oracldn, giga, …).";
                 };
               }
               {
@@ -2160,7 +2201,7 @@ in
                 labels.severity = "critical";
                 annotations = {
                   summary = "Restic jotta on {{ $labels.instance }}: no successful offsite backup for 8h";
-                  description = "The Jottacloud job is the only offsite copy of /storage; slow rclone uploads get 8h of slack, silence beyond that is real.";
+                  description = "This host's Jottacloud offsite job has not completed; slow rclone uploads get 8h of slack, silence beyond that is real.";
                 };
               }
               {
@@ -2355,24 +2396,36 @@ in
             ];
           }
 
-          # Headscale — the tailnet control plane. Alerts use only NATIVE,
-          # namespaced headscale_* metrics (verified in hscontrol/metrics.go):
-          # mapresponse errors, nodestore, queue depth, resource use. We
-          # deliberately do NOT touch go-chi's http_requests_total — it is
-          # OPTIONS-only upstream (Skip bug) and adds nothing over these.
+          # Headscale — the tailnet control plane. Alerts use the native
+          # headscale_nodestore_* gauges (hscontrol/state/node_store.go) and
+          # the standard process_*/go_* collectors. We deliberately do NOT
+          # touch go-chi's http_requests_total — it is OPTIONS-only upstream
+          # (Skip bug) and adds nothing over these.
           {
             name = "headscale";
             rules = [
               {
                 alert = "HeadscaleNodestoreEmpty";
                 # The fingerprint of a bad restore / wiped sqlite: process up,
-                # zero nodes.
-                expr = "headscale_nodestore_nodes == 0";
+                # zero nodes. Live instances only (headscaleGigaLive).
+                expr = ''headscale_nodestore_nodes{live="true"} == 0'';
                 for = "15m";
                 labels.severity = "critical";
                 annotations = {
-                  summary = "Headscale reports zero nodes";
+                  summary = "Headscale {{ $labels.headscale }} on {{ $labels.host }} reports zero nodes";
                   description = "The node table is empty while headscale runs — wiped or corrupt database, or a bad litestream restore.";
+                };
+              }
+              {
+                alert = "HeadscaleMetricsMissing";
+                # Without the gauge HeadscaleNodestoreEmpty has nothing to
+                # compare: a rename or a broken registry must page.
+                expr = ''up{job="headscale",live="true"} == 1 unless on (job, instance) headscale_nodestore_nodes{job="headscale"}'';
+                for = "15m";
+                labels.severity = "critical";
+                annotations = {
+                  summary = "Headscale {{ $labels.headscale }} on {{ $labels.host }} is up but headscale_nodestore_nodes is absent";
+                  description = "This live instance's node gauge disappeared (metric rename or broken registry); HeadscaleNodestoreEmpty is blind for it.";
                 };
               }
               {
@@ -2382,7 +2435,7 @@ in
                 for = "10m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "Headscale nodestore queue depth {{ $value }}";
+                  summary = "Headscale {{ $labels.headscale }} on {{ $labels.host }} nodestore queue depth {{ $value }}";
                   description = "Write operations are queueing — sqlite contention or an overloaded event loop.";
                 };
               }
@@ -2400,7 +2453,7 @@ in
                 for = "15m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "Headscale resource pressure on {{ $labels.instance }}";
+                  summary = "Headscale {{ $labels.headscale }} resource pressure on {{ $labels.host }}";
                   description = "File descriptors, CPU, goroutines, or RSS are far above baseline — headscale is overloaded or leaking.";
                 };
               }
@@ -2826,9 +2879,12 @@ in
             # ExporterDown by hypervisor; inhibiting it back would mute both.
             source_matchers = [ "alertname=\"ExporterDown\"" ];
             target_matchers = [ "alertname!~\"ExporterDown|NodeExporterDown|IncusDaemonDown\"" ];
+            # headscale: one host and job scrape several servers, and one
+            # down must not mute its siblings. Absent on both sides elsewhere.
             equal = [
               "host"
               "job"
+              "headscale"
             ];
           }
           {

@@ -871,7 +871,7 @@ tests:
               job: restic
             exp_annotations:
               summary: "Restic jotta on h1: no successful offsite backup for 8h"
-              description: "The Jottacloud job is the only offsite copy of /storage; slow rclone uploads get 8h of slack, silence beyond that is real."
+              description: "This host's Jottacloud offsite job has not completed; slow rclone uploads get 8h of slack, silence beyond that is real."
 
   # Jotta proxy: a failed VIP probe pages after 15m.
   - interval: 1m
@@ -1790,6 +1790,113 @@ tests:
               summary: "Daily scratch cleanup is stale on dev-ldn"
               description: "Check dev-scratch.service and its timer for a failed or missing run."
 
+  - name: HeadscaleNodestoreEmpty pages for a live instance and skips a staged one
+    interval: 1m
+    input_series:
+      - series: 'headscale_nodestore_nodes{job="headscale",instance="core-oracldn:54910",host="core-oracldn",target="core-oracldn",headscale="kradalby",live="true"}'
+        values: "0x30"
+      # Empty by design until cutover (headscaleGigaLive): no live label.
+      - series: 'headscale_nodestore_nodes{job="headscale",instance="headscale-giga:9092",host="headscale-giga",target="headscale-giga",hypervisor="core-giga",headscale="kradalby"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HeadscaleNodestoreEmpty
+        exp_alerts:
+          - exp_labels:
+              job: headscale
+              instance: core-oracldn:54910
+              host: core-oracldn
+              target: core-oracldn
+              headscale: kradalby
+              live: "true"
+              severity: critical
+            exp_annotations:
+              summary: "Headscale kradalby on core-oracldn reports zero nodes"
+              description: "The node table is empty while headscale runs — wiped or corrupt database, or a bad litestream restore."
+  - name: HeadscaleMetricsMissing pages for a live instance up without its gauge
+    interval: 1m
+    input_series:
+      # Live, up, gauge gone: the canary's case.
+      - series: 'up{job="headscale",instance="headscale-giga:9091",host="headscale-giga",target="headscale-giga",hypervisor="core-giga",headscale="sfiber",live="true"}'
+        values: "1x30"
+      # Live, up, gauge present.
+      - series: 'up{job="headscale",instance="core-oracldn:54910",host="core-oracldn",target="core-oracldn",headscale="kradalby",live="true"}'
+        values: "1x30"
+      - series: 'headscale_nodestore_nodes{job="headscale",instance="core-oracldn:54910",host="core-oracldn",target="core-oracldn",headscale="kradalby",live="true"}'
+        values: "5x30"
+      # Staged and without the gauge: not live, so no page.
+      - series: 'up{job="headscale",instance="headscale-giga:9093",host="headscale-giga",target="headscale-giga",hypervisor="core-giga",headscale="hsnet"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HeadscaleMetricsMissing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HeadscaleMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              job: headscale
+              instance: headscale-giga:9091
+              host: headscale-giga
+              target: headscale-giga
+              hypervisor: core-giga
+              headscale: sfiber
+              live: "true"
+              severity: critical
+            exp_annotations:
+              summary: "Headscale sfiber on headscale-giga is up but headscale_nodestore_nodes is absent"
+              description: "This live instance's node gauge disappeared (metric rename or broken registry); HeadscaleNodestoreEmpty is blind for it."
+  - name: Headscale queue backlog names the instance on headscale.giga
+    interval: 1m
+    input_series:
+      - series: 'headscale_nodestore_queue_depth{job="headscale",instance="headscale-giga:9091",host="headscale-giga",target="headscale-giga",hypervisor="core-giga",headscale="sfiber"}'
+        values: "20x20"
+      - series: 'headscale_nodestore_queue_depth{job="headscale",instance="headscale-giga:9093",host="headscale-giga",target="headscale-giga",hypervisor="core-giga",headscale="hsnet"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HeadscaleQueueBacklog
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: HeadscaleQueueBacklog
+        exp_alerts:
+          - exp_labels:
+              job: headscale
+              instance: headscale-giga:9091
+              host: headscale-giga
+              target: headscale-giga
+              hypervisor: core-giga
+              headscale: sfiber
+              severity: warning
+            exp_annotations:
+              summary: "Headscale sfiber on headscale-giga nodestore queue depth 20"
+              description: "Write operations are queueing — sqlite contention or an overloaded event loop."
+  - name: Headscale resource exhaustion names the instance on headscale.giga
+    interval: 1m
+    input_series:
+      - series: 'process_open_fds{job="headscale",instance="headscale-giga:9093",host="headscale-giga",target="headscale-giga",hypervisor="core-giga",headscale="hsnet"}'
+        values: "900x30"
+      - series: 'process_max_fds{job="headscale",instance="headscale-giga:9093",host="headscale-giga",target="headscale-giga",hypervisor="core-giga",headscale="hsnet"}'
+        values: "1000x30"
+      - series: 'process_open_fds{job="headscale",instance="core-oracldn:54910",host="core-oracldn",target="core-oracldn",headscale="kradalby"}'
+        values: "100x30"
+      - series: 'process_max_fds{job="headscale",instance="core-oracldn:54910",host="core-oracldn",target="core-oracldn",headscale="kradalby"}'
+        values: "1000x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HeadscaleResourceExhaustion
+        exp_alerts:
+          - exp_labels:
+              job: headscale
+              instance: headscale-giga:9093
+              host: headscale-giga
+              target: headscale-giga
+              hypervisor: core-giga
+              headscale: hsnet
+              severity: warning
+            exp_annotations:
+              summary: "Headscale hsnet resource pressure on headscale-giga"
+              description: "File descriptors, CPU, goroutines, or RSS are far above baseline — headscale is overloaded or leaking."
   # h1's jotta job never succeeded, while its tjoda job and h2's jotta job did:
   # neither healthy series may hide it.
   - name: a backup or restore test with no first success alerts
