@@ -29,6 +29,8 @@ in
     stateVersion = "26.11";
     # The web login redirects here; mail.kradalby.no is closed until go-public.
     url = "https://${tailnetName}";
+    # TODO: off once provisioning works without it; the recovery admin skips allowedIps and 2FA.
+    # https://github.com/NixOS/nixpkgs/pull/552103#issuecomment-7680937826
     admin = {
       enable = true;
       username = "admin";

@@ -55,6 +55,9 @@ backups, never in Nix.
 
 The web login uses `services.stalwart.url`, one name at a time.
 
+Before step 4: the recovery admin logs in on every listener, from any
+address. Close that first; see the TODO at `admin` in `stalwart.nix`.
+
 ## Storage
 
 `/var/lib/stalwart` is the `rpool/data/stalwart` mount; Stalwart does not
