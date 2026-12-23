@@ -17,6 +17,14 @@ let
     "vpn.headscale.net" = 8083;
   };
 
+  # Apps on web.giga (its `appPorts`).
+  webPorts = {
+    "kradalby.no" = 56661;
+    "hvor.kradalby.no" = 56664;
+    "leidenquiz.kradalby.no" = 56670;
+    "files.kradalby.no" = 56671;
+  };
+
   # headscale holds long-poll and upgraded (tailscale-control-protocol)
   # connections open; buffering or short timeouts drop clients.
   headscale = name: {
@@ -52,5 +60,7 @@ in
   };
 
   # Attr name is the domain; modules/vhost.nix provisions the cert and vhost.
-  services.vhost = lib.genAttrs headscaleCutover headscale;
+  services.vhost =
+    lib.genAttrs headscaleCutover headscale
+    // lib.mapAttrs (_: port: { proxyPass = "http://10.60.10.17:${toString port}"; }) webPorts;
 }

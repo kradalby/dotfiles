@@ -25,8 +25,7 @@ Needs only `hosts.web-giga` in `secrets/secrets.nix`.
    paths start with `/run/backup/<site>/<app>/`; keep a database and its
    `-wal` together.
 
-3. Point the name's DNS at gw (infrastructure `dns/vars_ips.tf`,
-   `public_giga`). Before step 4: gw's certificates are HTTP-01.
-4. Add a vhost in `machines/gw.giga/proxy.nix` with
-   `proxyPass = "http://10.60.10.17:<port>"`.
+3. Get gw its certificate, in the order of
+   [gw's README](../gw.giga/README.md).
+4. Add the port to `webPorts` in `machines/gw.giga/proxy.nix`.
 5. Add a scrape or probe in `machines/core.oracldn/monitoring.nix`.
