@@ -22,7 +22,15 @@ let
   # it; nixpkgs' packages keep the channel Go and Hydra's cache.
   tc = inputs.kranix.lib.goToolchain prev inputs.go;
   callGo =
-    path: args: prev.lib.callPackageWith (final // { inherit (tc) go buildGoModule; }) path args;
+    path: args:
+    prev.lib.callPackageWith (
+      final
+      // {
+        inherit (tc) go buildGoModule;
+        # kranix helpers, e.g. prometheusRules for rules a package ships.
+        kn = inputs.kranix.lib;
+      }
+    ) path args;
 in
 {
   goPinned = tc.go;

@@ -28,6 +28,10 @@ let
     calendar = aspargesCfg.calendarURL != null;
   };
 
+  # Rules shipped by services and in-repo packages; their promtool tests live
+  # beside each one's code.
+  packageRules = import ../../machines/core.oracldn/shipped-alerts.nix { inherit inputs pkgs; };
+
   # Alerts that predate the "an alert with no test is not done" convention.
   # This list may only shrink: a NEW inline alert without a promtool test fails
   # the check (add a case to tests.yaml), and an entry here that has since been
@@ -89,9 +93,6 @@ let
       "TjodaPingDown"
       "TlsCertExpiringSoon"
       "TlsCertExpiryCritical"
-      "Ts1pOpAuthFailed"
-      "TsnixcacheDiskFull"
-      "TsnixcacheGCErrors"
       "ZFSPoolMissing"
       "ZFSPoolSpaceCritical"
       "ZFSPoolSpaceWarning"
@@ -110,7 +111,7 @@ pkgs.runCommand "prometheus-rule-tests"
     substitute ${./tests.yaml} tests.yaml \
       --subst-var-by rules ${inlineRules} \
       --subst-var-by sloth ${slothRules}
-    promtool check rules ${inlineRules} ${slothRules} ${aspargesRules}
+    promtool check rules ${inlineRules} ${slothRules} ${aspargesRules} ${pkgs.lib.concatStringsSep " " packageRules}
     promtool test rules tests.yaml
 
     # Enforce docs/conventions/services.md: every inline alert carries a test.

@@ -18,6 +18,8 @@ github.com/juanfont/headscale v0.29.7 h1:AXrPBK3/hlZoXypz0qzTA8TukNt9fvHZ9/fyQnH
 github.com/juanfont/headscale v0.29.7/go.mod h1:B/YPfcLpm/5d1Dbhh6a/sg2B1j7qocUmhJyHXn4BsGM=
 github.com/klauspost/compress v1.20.3 h1:zWNoFqq/lSuYQRim3dUXlXeA0IqwuZGicdG5ZTfY5j4=
 github.com/klauspost/compress v1.20.3/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
+github.com/kradalby/kra/promrules v0.0.0-20261217151002-3904b5f1daa8 h1:J8njjpMCe6+/moOowq3FCb4JqZJAKuhp116CM3NqxKk=
+github.com/kradalby/kra/promrules v0.0.0-20261217151002-3904b5f1daa8/go.mod h1:HHR68VgU1AXL5+FAwOhS1agtRFgcSn9swefCduVqr5c=
 github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=

@@ -1,11 +1,12 @@
 module oci-usage-exporter
 
-go 1.27.0
+go 1.27.4
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3
 	github.com/knadh/koanf/providers/env v1.1.0
 	github.com/knadh/koanf/v2 v2.4.1
+	github.com/kradalby/kra/promrules v0.0.0-20261217151002-3904b5f1daa8
 	github.com/oracle/oci-go-sdk/v65 v65.129.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1

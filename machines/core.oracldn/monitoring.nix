@@ -1059,7 +1059,8 @@ in
         job = aspargesJob;
         calendar = config.services.asparges.calendarURL != null;
       })
-    ];
+    ]
+    ++ import ./shipped-alerts.nix { inherit inputs pkgs; };
 
     rules = [
       (builtins.toJSON {
@@ -1815,32 +1816,6 @@ in
                   description = "The weekly restore + integrity check has not succeeded recently; the sqlite replicas may not be restorable. Check litestream-restore-test.service.";
                 };
               }
-              {
-                alert = "GhdlScrapeStale";
-                # Per-source freshness: a source (github_release/dockerhub/ghcr)
-                # that stops updating while the exporter is still up — e.g. the
-                # GHCR HTML scrape breaking — goes stale after 36h (daily scrape
-                # plus margin).
-                expr = "time() - ghdl_last_success_timestamp > 36 * 3600";
-                for = "1h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "ghdl source {{ $labels.source }} is stale";
-                  description = "ghdl has not had a successful {{ $labels.source }} collection in over 36h. The source API or scrape may have broken.";
-                };
-              }
-              {
-                alert = "GhdlMetricsMissing";
-                # Canary against metric renames: exporter up but the health
-                # metric gone (version bump, or no collection ever succeeded).
-                expr = ''absent(ghdl_last_success_timestamp) and on() up{job="ghdl"} == 1'';
-                for = "15m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "ghdl is up but ghdl_last_success_timestamp is absent";
-                  description = "The ghdl metric names changed (version bump?), or no collection has ever succeeded. All ghdl freshness alerts are blind until fixed.";
-                };
-              }
               # Syncthing folder states verified against pinned 2.0.15 source:
               # 0=idle … 8=error (lib/model/folderstate.go).
               {
@@ -1911,159 +1886,6 @@ in
                 annotations = {
                   summary = "PostgreSQL connections high on {{ $labels.instance }}: {{ $value }}";
                   description = "PostgreSQL on {{ $labels.instance }} has more than 80 client connections (default max is 100).";
-                };
-              }
-              {
-                alert = "OracleCostNonZero";
-                expr = "oci_usage_month_total > 0";
-                for = "15m";
-                labels.severity = "critical";
-                annotations = {
-                  summary = "Oracle account {{ $labels.account }} has spent {{ $value }} this month";
-                  description = "Oracle Cloud account {{ $labels.account }} reports nonzero cost this month; something has left the Always Free tier.";
-                };
-              }
-              {
-                alert = "OracleUsageStale";
-                # Covers both failing queries and a wedged poller; the
-                # exporter refreshes hourly on success.
-                expr = "time() - oci_usage_last_success_seconds > 3 * 3600";
-                for = "15m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "Oracle usage data for {{ $labels.account }} is stale";
-                  description = "The OCI usage exporter has not had a successful usage query for account {{ $labels.account }} in over 3 hours.";
-                };
-              }
-              {
-                alert = "OracleUsageMetricsMissing";
-                # oci_usage_up exists even when an account's first query fails,
-                # before cost/last_success are created. Keep a scrape-level
-                # canary too, in case the whole metric family disappears.
-                expr = ''
-                  ((oci_usage_up{job="oci-usage"}
-                    unless on (job, instance, account) oci_usage_month_total{job="oci-usage"})
-                    and on (job, instance) up{job="oci-usage"} == 1)
-                  or (up{job="oci-usage"} == 1
-                    unless on (job, instance) (oci_usage_month_total{job="oci-usage"} or oci_usage_up{job="oci-usage"}))
-                '';
-                for = "1h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "OCI usage metrics missing{{ if $labels.account }} for {{ $labels.account }}{{ end }} on {{ $labels.instance }}";
-                  description = "oci_usage_month_total is absent for this account or scrape while the exporter is up; the Oracle cost and staleness alerts are blind.";
-                };
-              }
-              {
-                alert = "GithubStarFeedStale";
-                # GitHub's feed holds only hours of activity, so a long outage
-                # loses stars for good. The gauge is 0 until the first success.
-                expr = ''
-                  time() - github_star_feed_last_success_timestamp_seconds > 3600
-                  or absent(github_star_feed_last_success_timestamp_seconds)
-                '';
-                for = "15m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "github-star-feed cannot read the GitHub feed";
-                  description = "No successful poll of the GitHub private feed for over an hour; stars older than the feed's window are lost. A 401 means the token is revoked: replace the URL in secrets/github-star-feed.age. journalctl -u github-star-feed says why.";
-                };
-              }
-              {
-                alert = "EnergydSupplierStale";
-                # Delivery runs about a day late, so a day's midnight is two days
-                # old just before the next one lands; four means NextEnergy has
-                # stopped answering. The metric is absent until the first read.
-                expr = ''
-                  time() - energyd_newest_supplier_day_timestamp_seconds > 4 * 86400
-                  or absent(energyd_newest_supplier_day_timestamp_seconds)
-                '';
-                for = "12h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "NextEnergy data is stale";
-                  description = "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. Check login, API version and the grid operator's delivery.";
-                };
-              }
-              {
-                alert = "EnergydLoginBlocked";
-                # energyd stops trying after one rejection, because retrying a bad
-                # password could lock the account. Fixing it needs a person.
-                expr = "energyd_supplier_login_blocked == 1";
-                for = "5m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "NextEnergy rejected the login";
-                  description = "energyd stopped logging in for a day so it cannot lock the account. Check secrets/energyd.age, then run systemctl start energyd-unblock and restart energyd.";
-                };
-              }
-              {
-                alert = "EnergydApiVersionChanged";
-                # A stale apiVersion answers HTTP 200 with empty data, so nothing
-                # else notices. Bump the version in pkgs/energyd/nextenergy/client.go.
-                expr = "energyd_supplier_api_version_changed == 1";
-                for = "10m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "NextEnergy changed an API version";
-                  description = "energyd's hard-coded apiVersion is stale; update pkgs/energyd/nextenergy/client.go from the app's public scripts.";
-                };
-              }
-              {
-                alert = "EnergydTomorrowPricesMissing";
-                # Prices publish around 12:00 UTC. PromQL has UTC hours only, and
-                # the window ends before local midnight, when "tomorrow" rolls over
-                # and is empty again by nature.
-                expr = "energyd_tomorrow_price_hours == 0 and on () (hour() >= 14 and hour() < 22)";
-                for = "1h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "Tomorrow's energy prices are missing";
-                  description = "EnergyZero has not published tomorrow's prices through energyd two hours after the market result.";
-                };
-              }
-              {
-                alert = "EnergydSourceStale";
-                # Thresholds follow each source's cadence. The absent() arm is the
-                # canary for a rename or a source that never once succeeded.
-                expr = ''
-                  time() - energyd_source_last_success_timestamp_seconds{source="meter"} > 1800
-                  or time() - energyd_source_last_success_timestamp_seconds{source="prices"} > 3 * 3600
-                  or time() - energyd_source_last_success_timestamp_seconds{source="nextenergy"} > 86400
-                  or time() - energyd_source_last_success_timestamp_seconds{source="weather"} > 2 * 86400
-                  or absent(energyd_source_last_success_timestamp_seconds{source="meter"})
-                  or absent(energyd_source_last_success_timestamp_seconds{source="prices"})
-                  or absent(energyd_source_last_success_timestamp_seconds{source="weather"})
-                '';
-                for = "15m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "energyd source {{ $labels.source }} is stale";
-                  description = "energyd has not read {{ $labels.source }} successfully within its normal cadence. Check the service log.";
-                };
-              }
-              {
-                alert = "EnergydSupplierNeverRead";
-                # Success is per process, and a restart inside the hour after the
-                # last login waits out login spacing, so this needs a long wait.
-                expr = ''absent(energyd_source_last_success_timestamp_seconds{source="nextenergy"})'';
-                for = "2h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "energyd has not read NextEnergy since it started";
-                  description = "energyd has no successful NextEnergy read in this process. Check its credentials in secrets/energyd.age and the service log.";
-                };
-              }
-              {
-                alert = "EnergydComputedDrift";
-                # Computed electricity tracks NextEnergy within a fraction of a
-                # percent. A lasting gap means a rate or the price feed moved.
-                expr = "energyd_computed_error_ratio > 0.05";
-                for = "2d";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "Computed energy cost has drifted from NextEnergy's";
-                  description = "Computed electricity differs from NextEnergy's figures by {{ $value | humanizePercentage }} over the last week.";
                 };
               }
               {
@@ -2289,20 +2111,6 @@ in
                 annotations = {
                   summary = "nginxlog exporter failing to parse the access log on {{ $labels.host }}";
                   description = "Parse errors mean the log format drifted; nginxlog_http_response_count_total is silently undercounting and the nginx SLO is blind.";
-                };
-              }
-              {
-                alert = "Ts1pOpAuthFailed";
-                # A revoked/expired 1Password service-account credential —
-                # otherwise hidden behind the 24h secret cache until it drains.
-                # ts1p_op_auth_failed_total is a varz counter (source-verified);
-                # requires the ts1p /metrics fork + tcp:443 ACL to setec.
-                expr = "increase(ts1p_op_auth_failed_total[30m]) > 0";
-                for = "5m";
-                labels.severity = "critical";
-                annotations = {
-                  summary = "ts1p (setec) 1Password authentication is failing";
-                  description = "The fleet secrets server cannot authenticate to 1Password; secret warms will fail once the cache drains.";
                 };
               }
             ];
@@ -2536,27 +2344,6 @@ in
                 };
               }
 
-              {
-                alert = "TsnixcacheDiskFull";
-                # tsnixcache is the ONLY GC on gigabuilder's nix store (fleet
-                # GC is force-disabled); if GC wedges, the build host fills up.
-                expr = "tsnixcache_gc_disk_used_pct > 97";
-                for = "1h";
-                labels.severity = "critical";
-                annotations = {
-                  summary = "tsnixcache store disk {{ $value }}% full";
-                  description = "GC is not keeping up (or is broken) on gigabuilder; builds will start failing when the store fills.";
-                };
-              }
-              {
-                alert = "TsnixcacheGCErrors";
-                expr = "increase(tsnixcache_gc_errors_total[1h]) > 0";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "tsnixcache GC reporting errors";
-                  description = "Garbage collection on the fleet nix cache is failing; disk-full follows if this persists.";
-                };
-              }
               {
                 alert = "IncusInstanceOOMKill";
                 expr = "increase(incus_memory_OOM_kills_total[5m]) > 0";
