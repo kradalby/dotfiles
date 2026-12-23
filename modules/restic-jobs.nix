@@ -19,7 +19,11 @@ let
     "--keep-yearly 75"
   ];
 
-  jobModule = { name, ... }: {
+  jobModule = { name, config, ... }: {
+    config.paths = map (dataset: "/run/backup/${name}/${baseNameOf dataset}") (
+      attrNames config.snapshots
+    );
+
     options = {
       enable = mkEnableOption "restic job ${name}";
 
@@ -38,6 +42,19 @@ let
         type = types.listOf types.str;
         default = [ ];
         description = "Filesystem paths passed to `restic backup`.";
+      };
+
+      snapshots = mkOption {
+        type = types.attrsOf (types.nonEmptyListOf types.str);
+        default = { };
+        example = {
+          "rpool/data/app" = [ "app.db" ];
+        };
+        description = ''
+          ZFS datasets to back up from their newest snapshot, never live, each
+          with the files that snapshot must hold for the backup to count.
+          Mounted at `/run/backup/<job>/<last part of the dataset name>`.
+        '';
       };
 
       repository = mkOption {
@@ -169,7 +186,9 @@ let
             jobCfg.timerConfig
           else
             {
-              OnCalendar = "hourly";
+              # After sanoid's snapshot on the hour. On the same tick restic takes
+              # the previous one, or fails on a stale one after downtime.
+              OnCalendar = if jobCfg.snapshots != { } then "*:10" else "hourly";
             };
       };
 

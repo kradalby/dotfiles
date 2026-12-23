@@ -39,6 +39,62 @@ let
       exit $status
     '';
 
+  # Per job, since jobs overlap. The path is the same every run, or restic
+  # would find no parent snapshot and read everything again.
+  mountSnapshots =
+    jobName: snapshots:
+    pkgs.writeShellApplication {
+      name = "mount-snapshots-${jobName}";
+      runtimeInputs = [
+        config.boot.zfs.package
+        pkgs.coreutils
+        pkgs.util-linux
+      ];
+      text = ''
+        datasets=(${escapeShellArgs (attrNames snapshots)})
+        for dataset in "''${datasets[@]}"; do
+          newest=$(zfs list -Hp -t snapshot -o creation,name -s creation -d1 "$dataset" | tail -1)
+          read -r created snapshot <<<"$newest"
+          if [ -z "$snapshot" ] || [ $(($(date +%s) - created)) -gt 10800 ]; then
+            echo "$dataset: no snapshot from the last 3 hours: ''${newest:-none}" >&2
+            exit 1
+          fi
+          dir=/run/backup/${jobName}/''${dataset##*/}
+          mkdir -p "$dir"
+          if mountpoint -q "$dir"; then umount "$dir"; fi
+          mount -t zfs "$snapshot" "$dir"
+        done
+        required=(${
+          escapeShellArgs (
+            concatLists (mapAttrsToList (dataset: map (file: "${baseNameOf dataset}/${file}")) snapshots)
+          )
+        })
+        for file in "''${required[@]}"; do
+          if [ ! -s "/run/backup/${jobName}/$file" ]; then
+            echo "$file is missing or empty in the snapshot" >&2
+            exit 1
+          fi
+        done
+      '';
+    };
+
+  unmountSnapshots =
+    jobName: snapshots:
+    pkgs.writeShellApplication {
+      name = "unmount-snapshots-${jobName}";
+      runtimeInputs = [ pkgs.util-linux ];
+      text = ''
+        dirs=(${
+          escapeShellArgs (
+            map (dataset: "/run/backup/${jobName}/${baseNameOf dataset}") (attrNames snapshots)
+          )
+        })
+        for dir in "''${dirs[@]}"; do
+          if mountpoint -q "$dir"; then umount "$dir"; fi
+        done
+      '';
+    };
+
   # After every backup unit stops, push the outcome to the pushgateway on
   # core.oracldn. The timer-staleness alerts only prove the timer fired; this
   # is the signal that a backup actually SUCCEEDED recently. Failures are
@@ -68,13 +124,22 @@ in
         jobName: jobCfg:
         nameValuePair "restic-backups-${jobName}" (
           mkIf jobCfg.enable {
-            serviceConfig.ExecStartPre = [ (sourceGuard jobName jobCfg) ];
-            serviceConfig.ExecStopPost = [ (pushSuccess jobName) ];
+            # Before the source guard, which wants every path to exist.
+            serviceConfig.ExecStartPre =
+              optional (jobCfg.snapshots != { }) (getExe (mountSnapshots jobName jobCfg.snapshots))
+              ++ [ (sourceGuard jobName jobCfg) ];
+            serviceConfig.ExecStopPost = [
+              (pushSuccess jobName)
+            ]
+            ++ optional (jobCfg.snapshots != { }) (getExe (unmountSnapshots jobName jobCfg.snapshots));
+            # With PrivateTmp each command gets its own mounts: restic would back
+            # up the empty mount point and report success. TMPDIR is set below.
+            serviceConfig.PrivateTmp = mkIf (jobCfg.snapshots != { }) (mkForce false);
             # Exit 3 = "some source files could not be read" (files vanishing
             # mid-scan on live homedirs). A snapshot IS created; treat it as
             # success instead of paging ServiceFailed every time a browser
-            # cache file disappears under the scanner.
-            serviceConfig.SuccessExitStatus = [ 3 ];
+            # cache file disappears under the scanner. A snapshot has no such excuse.
+            serviceConfig.SuccessExitStatus = optional (jobCfg.snapshots == { }) 3;
             # restic streams pack files through $TMPDIR. The default /tmp is a
             # 4G tmpfs here, so unrelated scratch files can starve a backup:
             # every job on dev-ldn died on "no space left on device" writing
