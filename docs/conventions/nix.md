@@ -91,6 +91,7 @@ and `.overrideAttrs` to attach `meta` (description/homepage/license/mainProgram)
 ## NixOS module
 
 - Options: `services.<name>.{enable,package,user,group,dataDir,environmentFile,environment}`.
+- Listeners: one `listenAddr` string, `host:port`, same as the Go flag. Never split host and port.
 - `config = lib.mkIf cfg.enable { … }`; systemd hardening (DynamicUser, Restart, WorkingDirectory).
 - Generate config files with `pkgs.formats.{yaml,toml}`. Secrets via `environmentFile` / `LoadCredential` (→ [secrets.md](secrets.md)).
 - Split server/client concerns into separate modules; export each + a `default`. (tsnixcache: `module-server.nix` + `module-client.nix`)
