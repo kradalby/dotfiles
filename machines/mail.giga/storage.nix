@@ -16,9 +16,11 @@
     ];
   };
 
-  # The store is about to be encrypted. The default would ask for its key in
-  # the initrd, on the console, and wait there forever.
-  boot.zfs.requestEncryptionCredentials = [ ];
+  # Encrypted: the key is only in setec, fetched on every boot.
+  services.zfs-setec."rpool/data/stalwart" = "stalwart/giga/zfs-key";
+
+  # A dump would put mail on the plain root.
+  systemd.services.stalwart.serviceConfig.LimitCORE = 0;
 
   # Every period is set, or sanoid's template adds daily and monthly ones.
   services.sanoid = {
