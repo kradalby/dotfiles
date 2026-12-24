@@ -185,17 +185,20 @@ storage.ldn must run a config that excludes it from its own Jotta backup.
 
 Without the key, Stalwart and the backups wait. They do not fail, and they
 start by themselves when the key arrives; the key unit tries every 15 seconds.
-SSH works. The boot does not finish and a deploy can wait too; stop it with
-Ctrl-C. `SystemdUnitActivatingTooLong` reports it.
+SSH works. The boot does not finish, and a deploy activates but reports the key
+unit as failed. `SystemdUnitActivatingTooLong` reports it.
 
 ```sh
 journalctl -u zfs-key-rpool-data-stalwart -n 20
 ```
 
-- `access denied`: the grant for `tag:mail` in the infrastructure repo.
-- No answer: `setec` on ts1p.ldn, or this node's tailnet (`tailscale status`).
-- `Incorrect key`: the secret was changed. Put the old version back and flush
-  the ts1p cache, which keeps a secret for about a day.
+- `no such host`: this node cannot see setec. The grant for `tag:mail` in the
+  infrastructure repo is gone, or the node is off the tailnet
+  (`tailscale status`).
+- `access denied`: the grant is there, but not for this secret.
+- `i/o timeout`: setec is down, on ts1p.ldn.
+- `Incorrect key`: another version of the secret is active. `setec info` lists
+  them; `setec activate stalwart/giga/zfs-key <version>`.
 - `no key of its own`: the dataset is plain. Someone replaced it.
 
 By hand, from a machine that may read the secret. The waiting unit then sees
@@ -236,9 +239,16 @@ store; check `zfs list -o space rpool`.
    zfs snapshot rpool/data/stalwart@move
    ```
 
-2. Put the new key in setec under the same name and flush the ts1p cache.
-   Keep the old one until step 6: 1Password has the item's history. Then copy.
-   The key is in memory only (`/run`):
+2. Make the new key, on dev.ldn. `put` alone changes nothing; `activate` with
+   the version it prints does. The old version stays, for going back:
+
+   ```sh
+   head -c 32 /dev/urandom | basenc --base16 -w0 |
+     setec put stalwart/giga/zfs-key
+   setec activate stalwart/giga/zfs-key <version>
+   ```
+
+   Then copy, on mail.giga. The key is in memory only (`/run`):
 
    ```sh
    set -o pipefail
@@ -267,8 +277,9 @@ store; check `zfs list -o space rpool`.
    ```
 
 5. Check the mail and run one backup. Then start the four timers.
-   To go back before new mail arrives, swap the names again. After that, move
-   the store back the same way, or the new mail is lost.
+   To go back before new mail arrives, swap the names again and activate the
+   old key version. After that, move the store back the same way, or the new
+   mail is lost.
 6. Destroy `rpool/data/stalwart-old` after a few days. Incus snapshots on
    core-giga hold it longer.
 
