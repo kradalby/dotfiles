@@ -23,6 +23,7 @@ in
   documentation.nixos.enable = false;
 
   age.secrets.stalwart-admin.file = ../../secrets/stalwart-admin.age;
+  age.secrets.stalwart-people.file = ../../secrets/stalwart-people.age;
 
   services.stalwart = {
     enable = true;
@@ -221,8 +222,22 @@ in
   # DNS blocklists refuse public resolvers, and Stalwart does not recurse.
   # It also checks at start whether the resolver validates DNSSEC.
   systemd.services.stalwart.after = [ "unbound.service" ];
-  # A deploy restarts only active units; without this a changed plan waits for the next Stalwart restart.
-  systemd.services.stalwart-provision.serviceConfig.RemainAfterExit = true;
+  systemd.services.stalwart-provision = {
+    restartTriggers = [ config.age.secrets.stalwart-people.file ];
+    serviceConfig = {
+      # A deploy restarts only active units; without this a changed plan waits for the next Stalwart restart.
+      RemainAfterExit = true;
+      # The module only takes plans from the store; its own goes first so #pilot resolves.
+      ExecStartPost = pkgs.writeShellScript "stalwart-people" ''
+        set -euo pipefail
+        people=${config.age.secrets.stalwart-people.path}
+        # These reset passwords or delete mailboxes.
+        if grep -Eq '"(credentials|reconcile|destroy)"' "$people"; then echo "refused: see README" >&2; exit 1; fi
+        export STALWART_URL=http://[::1]:8080 STALWART_PASSWORD="$(systemd-creds cat admin)"
+        cat ${config.services.stalwart.provision.result} "$people" | ${lib.getExe pkgs.stalwart-mail-cli} apply --stdin
+      '';
+    };
+  };
   services.unbound = {
     enable = true;
     resolveLocalQueries = false;

@@ -30,6 +30,8 @@ pkgs.testers.runNixOSTest {
 
       config = {
         age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
+        # Written by the test, which changes it.
+        age.secrets.stalwart-people.path = "/run/people";
         age.secrets.restic-mail-giga-token.path = "${pkgs.writeText "restic" "vm-test"}";
 
         services.restic.jobs.tjoda.repository = "/srv/repo";
@@ -304,6 +306,21 @@ pkgs.testers.runNixOSTest {
             f"curl -skv --max-time 60 {opts} --mail-from {sender} --mail-rcpt {rcpt} -T /tmp/mail {url}/mx.example.org 2>&1"
         )
 
+    def people(*names):
+        """Puts these accounts in the people file and provisions."""
+        plan = "\n".join(json.dumps({
+            "@type": "upsert",
+            "object": "Account",
+            "matchOn": ["name", "domainId"],
+            "value": {name: {
+                "@type": "User",
+                "name": name,
+                "domainId": "#pilot",
+                "aliases": {"0": {"name": f"{name}-alias", "domainId": "#pilot"}},
+            }},
+        }) for name in names)
+        mail.succeed(f"echo {quote(plan)} >/run/people", "systemctl restart stalwart-provision.service")
+
     start_all()
     for unit in ("dnsmasq", "echo-25", "echo-80"):
         net.wait_for_unit(f"{unit}.service")
@@ -336,7 +353,7 @@ pkgs.testers.runNixOSTest {
             "zfs create -o canmount=off -o mountpoint=none rpool/data",
             "zfs create -o mountpoint=/var/lib/stalwart rpool/data/stalwart",
         )
-        mail.succeed("systemctl start stalwart-provision.service")
+        mail.succeed("touch /run/people", "systemctl start stalwart-provision.service")
         mail.succeed("findmnt -no SOURCE /var/lib/stalwart | grep -qx rpool/data/stalwart")
         mail.succeed("test -n \"$(find /var/lib/stalwart/db -type f)\"")
         # Listener changes bind on the next start.
@@ -413,6 +430,30 @@ pkgs.testers.runNixOSTest {
 
     inbox = f"curl -sSk -u 'boss@headscale.no:${boss}' imaps://{SVC4}/INBOX"
     net.succeed(f"{inbox} -T /tmp/mail")
+
+    with subtest("people: the file adds and adopts accounts, and never removes or resets one"):
+        cli = "STALWART_URL=http://[::1]:8080 STALWART_USER=admin STALWART_PASSWORD='${admin}' stalwart-cli"
+        domain = json.loads(mail.succeed(f"{cli} query Domain --where name=headscale.no --json"))["id"]
+        hand = json.dumps({
+            "name": "hand",
+            "domainId": domain,
+            "credentials": {"0": {"@type": "Password", "secret": "${boss}"}},
+        })
+        mail.succeed(f"{cli} create Account/User --json {quote(hand)}")
+        hand_inbox = f"curl -sSk -u 'hand@headscale.no:${boss}' imaps://{SVC4}/INBOX"
+        net.succeed(f"{hand_inbox} -T /tmp/mail")
+        people("hand", "new")
+        people("hand", "new")
+        mail.succeed("echo '{\"credentials\": 1}' >/run/people")
+        mail.fail("systemctl restart stalwart-provision.service")
+        people("hand")
+        ids = {a["emailAddress"]: a["id"] for a in map(json.loads, mail.succeed(f"{cli} query Account --json").splitlines())}
+        password = 'credentials={"0":{"@type":"Password","secret":"${boss}"}}'
+        mail.succeed(f"{cli} update Account {ids['new@headscale.no']} --field {quote(password)}")
+        assert login(SVC4, "new@headscale.no", "${boss}") == "200"
+        net.succeed(f"{hand_inbox}';MAILINDEX=1' | grep -q 'keep me'")
+        rc, out = smtp(f"smtps://{SVC4}", "boss@headscale.no", "hand-alias@headscale.no", "-u 'boss@headscale.no:${boss}'")
+        assert rc == 0, out
 
     with subtest("storage: sanoid snapshots the dataset"):
         mail.succeed("systemctl start --wait sanoid.service")

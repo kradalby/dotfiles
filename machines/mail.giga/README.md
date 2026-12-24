@@ -30,7 +30,8 @@ Set in `default.nix`, declared in `network.nix`:
 
 1. `rpool/data/stalwart` exists with mountpoint `/var/lib/stalwart`
    (see [core.giga](../core.giga/README.md#bringing-up-a-guest)).
-2. `secrets/stalwart-admin.age` exists for `u ++ mail`.
+2. `secrets/stalwart-admin.age` and `secrets/stalwart-people.age` exist for
+   `u ++ mail`.
 3. `svc:stalwart` exists in the infrastructure repo, with `tag:mail` as its
    auto-approver.
 4. `nh os switch . --target-host root@mail-giga`.
@@ -40,8 +41,33 @@ Set in `default.nix`, declared in `network.nix`:
    password to the tailnet: `allowedIps` `100.64.0.0/10` and
    `fd7a:115c:a1e0::/48`. Use that account from then on.
 
-Accounts, aliases and lists are runtime data: they live in Stalwart and its
-backups, never in Nix.
+## People
+
+Users, groups and lists are declared in `secrets/stalwart-people.age`, one JSON
+operation per line, groups before users. `stalwart-provision` applies it on
+every deploy that changes it and on every Stalwart start.
+
+```json
+{"@type":"upsert","object":"Account","matchOn":["name","domainId"],"value":{"staff":{"@type":"Group","name":"staff","domainId":"#pilot"}}}
+{"@type":"upsert","object":"Account","matchOn":["name","domainId"],"value":{"alice":{"@type":"User","name":"alice","domainId":"#pilot","memberGroupIds":{"#staff":true},"aliases":{"0":{"name":"al","domainId":"#pilot"}}}}}
+{"@type":"upsert","object":"MailingList","matchOn":["name","domainId"],"value":{"all":{"name":"all","domainId":"#pilot","recipients":{"alice@headscale.no":true}}}}
+```
+
+- Lists are objects with number keys and sets are objects with `true`, as
+  `stalwart-cli get` prints them.
+- Never write `credentials`, `reconcile` or `destroy`: the first resets
+  passwords on every apply, the others delete mailboxes at once. The unit
+  refuses a file that holds them.
+- Only written fields change, and a written list replaces the live one:
+  an alias added by hand is lost if the file sets `aliases`.
+- Removing a line removes nothing. Delete the account by hand in `/admin`.
+- A new user has no password. Set it once in `/admin`, or on the host, with
+  the environment from [Public side](#public-side):
+
+```sh
+stalwart-cli query Account --json | jq -r '.id + " " + .emailAddress'
+stalwart-cli update Account <id> --field 'credentials={"0":{"@type":"Password","secret":"<password>"}}'
+```
 
 ## Public side
 
@@ -109,5 +135,6 @@ Prove a restore from each site before any real domain moves.
 storage and Stalwart modules: the store needs the dataset, the public ports
 follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
 cannot log in from `wan`, a test CA issues the public certificate, port 25
-relays nothing, outbound mail is DKIM-signed, and a deleted store comes back
-from restic with its mail.
+relays nothing, outbound mail is DKIM-signed, the people file never removes an
+account or resets its password, and a deleted store comes back from restic with
+its mail.
