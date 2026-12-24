@@ -24,7 +24,6 @@
     id = "dc476950-45db-49d7-9428-a0a990105487";
     domain = "map.kradalby.no";
   };
-  # The id the site had before, so its statistics go on.
   asparges = {
     id = "168bd9f6-fec6-40dc-95b5-b0e4082c7a98";
     domain = "aspargesgaarden.no";
