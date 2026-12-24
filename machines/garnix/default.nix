@@ -295,6 +295,30 @@ in
     };
   };
 
+  # fluent-bit opens new indices every day and nothing expires them. At the
+  # cluster's shard limit OpenSearch refuses new indices, and logs are dropped.
+  systemd.services.opensearch-retention = {
+    description = "Delete OpenSearch log indices older than 30 days";
+    after = [ "opensearch.service" ];
+    requires = [ "opensearch.service" ];
+    startAt = "daily";
+    path = [ pkgs.curl ];
+    serviceConfig = {
+      Type = "oneshot";
+      DynamicUser = true;
+    };
+    script = ''
+      url=http://127.0.0.1:9200
+      cutoff=$(date -u -d '30 days ago' +%Y.%m.%d)
+      indices=$(curl -fsS "$url/_cat/indices?h=index")
+      for index in $indices; do
+        if [[ $index =~ -([0-9]{4}\.[0-9]{2}\.[0-9]{2})$ && ''${BASH_REMATCH[1]} < $cutoff ]]; then
+          curl -fsS -X DELETE "$url/$index"
+        fi
+      done
+    '';
+  };
+
   # --- Monitoring (scraped by core.oracldn's prometheus over the tailnet) ---
   #
   # This VM is a first-class tailnet node (hostname `garnix`, tag:server), so

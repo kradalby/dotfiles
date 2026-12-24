@@ -167,7 +167,8 @@ Plain NixOS `services.postgresql` (postgresql_18, loopback trust auth, db+user
 loopback with `database.ssl.mode = "disable"`. Deliberately **not** the fork's
 `database.nix` / `opensearch` modules, which target separate TLS-fronted hosts via
 sops — overkill for one co-located VM. Tradeoff: no built-in DB backups / TLS /
-exporters (add later if wanted). The `garnix-*` db/opensearch secrets are still
+exporters (add later if wanted). `opensearch-retention` deletes log
+indices older than 30 days, once a day. The `garnix-*` db/opensearch secrets are still
 staged by the server module but go unused under trust auth.
 
 ### The Incus VM (infra-as-code)
