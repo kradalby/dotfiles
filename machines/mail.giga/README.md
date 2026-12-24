@@ -74,6 +74,62 @@ STALWART_URL=http://[::1]:8080 STALWART_USER=admin \
 Do not publish it whole: the CAA records stop every other certificate for the
 domain, and `mta-sts` is not on our certificate.
 
+## Moving a domain
+
+`dalby.cc`, `kradalby.no` and `fap.no` come from Proton. Each is one line in
+`stalwart.nix`, `moving "<domain>" false`, and its DNS is in `dns/` of the
+infrastructure repo. While it is `false`:
+
+- Stalwart makes the DKIM keys, and accounts can hold addresses in the domain.
+- Mail from our users to the domain goes to its MX, so to Proton.
+- Port 25 answers `550 5.7.1 Relay not allowed`, for good: the sender's server
+  gives up and does not try again.
+- Nobody can log in with an address in the domain. Mail sent from one has no
+  DKIM signature.
+
+Prepare, days ahead:
+
+1. Deploy with `false`. Print the records with the command under
+   [Public side](#public-side), `--where name=<domain>`.
+2. Copy the two `_domainkey` records into `mail_giga_dkim` in
+   `dns/mail_giga.tf`, a long value as one string. Then:
+
+   ```sh
+   tofu plan -target=cloudflare_dns_record.mail_giga_dkim
+   tofu apply -target=cloudflare_dns_record.mail_giga_dkim
+   dig +short TXT <selector>._domainkey.<domain> @1.1.1.1
+   ```
+
+3. In `/admin`, give the accounts every address the domain has at Proton, and
+   `postmaster@`. A catch-all goes on the domain; a deploy does not remove it.
+
+Move, in this order. Never the MX first: every sender would get the `550`.
+
+1. Apply `mail_giga_discovery` and `mail_giga_srv`: the certificate needs the
+   names.
+2. Set the domain to `true` and deploy. Mail between our own users now stays
+   here. Check from outside that port 25 takes an address, and refuses one that
+   does not exist:
+
+   ```sh
+   nix run nixpkgs#swaks -- --server mail.kradalby.no --quit-after RCPT \
+     --from probe@example.org --to <address>
+   ```
+
+3. Apply the MX (`dalby_mx`, `kradalby_mx`, `fap_mx`) and DMARC records. Old
+   answers live five minutes in caches, some longer: Proton gets mail for a
+   while, so copy its mailbox once more a day later.
+
+Back, in the reverse order:
+
+1. Put the Proton MX records back and apply.
+2. Wait until `journalctl -u stalwart` shows no more outside mail for the
+   domain, an hour at least.
+3. Set the domain to `false` and deploy. Mail that came here stays here only.
+
+When Proton is gone, drop its SPF `include`, DKIM CNAMEs and verification
+records.
+
 ## AI spam filter
 
 Mail the other checks cannot decide goes to Anthropic: addresses, subject,
@@ -129,4 +185,5 @@ follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
 cannot log in from `wan`, a test CA issues the public certificate, Exchange
 clients find the server and log in, port 25 relays nothing, outbound mail is
 DKIM-signed, the AI spam filter is in shadow mode (without a licence it calls
-no model), and a deleted store comes back from restic with its mail.
+no model), a domain moves here from its old provider and back, and a deleted
+store comes back from restic with its mail.
