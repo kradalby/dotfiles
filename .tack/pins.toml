@@ -319,6 +319,10 @@ unpack = "file"
 tag = "rust-v{version}"
 tags_from = "gh:openai/codex"
 
+[inputs.src.tailremote]
+url = "gh:LewisOrton/tailremote"
+tag = "v{version}"
+
 [inputs.src.fish-nix-env]
 url = "gh:lilyball/nix-env.fish"
 
