@@ -8,6 +8,8 @@
 let
   module = "${inputs.nixpkgs-stalwart-module}/nixos/modules/services/mail/stalwart";
   tls = "/var/lib/stalwart-tls";
+  # The unit's CacheDirectory. In the default /tmp, files nobody loads for ten days are cleaned away.
+  apps = "/var/cache/stalwart";
   tailnetName = "stalwart.dalby.ts.net";
   publicName = "mail.kradalby.no";
   # A domain that moves here. Not enabled, Stalwart makes its DKIM keys but treats it as another
@@ -215,9 +217,33 @@ in
             description = "Stalwart Web Interface";
             enable = true;
             resourceUrl = "file://${inputs.stalwart-webui}";
+            unpackDirectory = apps;
             urlPrefix = [
               "/admin"
               "/account"
+            ];
+          };
+          objects.webmail = {
+            description = "Bulwark Webmail";
+            enable = true;
+            resourceUrl = "file://${inputs.bulwark-webmail}";
+            unpackDirectory = apps;
+            urlPrefix = [ "/webmail" ];
+          };
+        };
+        # Not set as the Application's oauthClientId: that makes it first-party, with full access to the account.
+        OAuthClient = {
+          match = [ "clientId" ];
+          objects.webmail-client = {
+            # Bulwark's built-in id.
+            clientId = "bulwark-webmail";
+            description = "Bulwark Webmail";
+            redirectUris = [ "https://${publicName}/webmail/" ];
+            scopes = [
+              "mail"
+              "contacts"
+              "calendars"
+              "files"
             ];
           };
         };

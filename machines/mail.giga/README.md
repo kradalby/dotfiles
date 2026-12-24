@@ -130,6 +130,23 @@ Back, in the reverse order:
 When Proton is gone, drop its SPF `include`, DKIM CNAMEs and verification
 records.
 
+## Webmail
+
+`https://mail.kradalby.no/webmail/` is [Bulwark](https://bulwarkmail.org) Lite:
+static files that Stalwart serves from the store, no extra service. It has
+mail, calendars, contacts, files and filter rules.
+
+- After a deploy that adds or bumps a web app, `systemctl restart stalwart`:
+  Stalwart unpacks bundles on start.
+- Password, 2FA, app passwords and API keys are on `/account`; the webmail's
+  token does not reach them.
+- No update notice: watch the Bulwark releases for security fixes and bump
+  `bulwark-webmail` in the `mail` tack group.
+- Moving, archiving or deleting a message takes it out of every other mailbox,
+  the `Labels/` ones too. To keep them, use Copy to, then Remove from this
+  folder.
+- It shows only keywords that start with `$label:` as tags.
+
 ## AI spam filter
 
 Mail the other checks cannot decide goes to Anthropic: addresses, subject,
@@ -183,7 +200,8 @@ Prove a restore from each site before any real domain moves.
 storage and Stalwart modules: the store needs the dataset, the public ports
 follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
 cannot log in from `wan`, a test CA issues the public certificate, Exchange
-clients find the server and log in, port 25 relays nothing, outbound mail is
-DKIM-signed, the AI spam filter is in shadow mode (without a licence it calls
-no model), a domain moves here from its old provider and back, and a deleted
-store comes back from restic with its mail.
+clients find the server and log in, the webmail loads and a user logs in to
+it, port 25 relays nothing, outbound mail is DKIM-signed, the AI spam filter is
+in shadow mode (without a licence it calls no model), a domain moves here from
+its old provider and back, and a deleted store comes back from restic with its
+mail.
