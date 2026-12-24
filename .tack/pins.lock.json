@@ -1,6 +1,6 @@
 {
   "$declared": {
-    "asparges": "github:kradalby/aspargesgaarden-elm/asparges",
+    "asparges": "github:kradalby/asparges",
     "claude-caveman": "github:JuliusBrussee/caveman",
     "claude-floorplan": "github:haydenschmitty/floorplan",
     "claude-plugins-official": "github:anthropics/claude-plugins-official",
@@ -85,10 +85,10 @@
   "asparges": {
     "type": "github",
     "owner": "kradalby",
-    "repo": "aspargesgaarden-elm",
-    "rev": "205e65379456751976c1c643acbd4c94298e5c2b",
-    "narHash": "sha256-KZHyTHYkpFYvJh3zeoVIwSpHbklz9bfD5RRMbXuE7Pc=",
-    "lastModified": 1797921282,
+    "repo": "asparges",
+    "rev": "6d0e4dc409440fbb97c2bd478cfc6d8419c53f34",
+    "narHash": "sha256-QAEmYkx9NU//9nGch7KW5ekUaA2o155QMngy7zrV2a0=",
+    "lastModified": 1798119728,
     "public": true
   },
   "claude-caveman": {
