@@ -16,6 +16,10 @@
     ];
   };
 
+  # The store is about to be encrypted. The default would ask for its key in
+  # the initrd, on the console, and wait there forever.
+  boot.zfs.requestEncryptionCredentials = [ ];
+
   # Every period is set, or sanoid's template adds daily and monthly ones.
   services.sanoid = {
     enable = true;
