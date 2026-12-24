@@ -394,6 +394,14 @@ tag = "v{version}"
 tags_from = "gh:stalwartlabs/webui"
 frozen = true
 
+[inputs.mail.bulwark-webmail]
+url = "https://github.com/bulwarkmail/webmail/releases/download/{tag}/bulwark-lite-stalwart.zip"
+type = "fixed"
+unpack = "file"
+tag = "{version}"
+tags_from = "gh:bulwarkmail/webmail"
+frozen = true
+
 [inputs.mail.stalwart-spam-rules]
 url = "https://github.com/stalwartlabs/spam-filter/releases/download/{tag}/spam-filter-rules.json.gz"
 type = "fixed"
