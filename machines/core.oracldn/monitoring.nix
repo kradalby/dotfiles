@@ -299,7 +299,7 @@ let
     # tsnet apps + loopback services scraped by name, backed by a real host
     "hugin" = "core-tjoda";
     "hvor" = "web-giga";
-    "krapage" = "core-oracldn";
+    "krapage" = "web-giga";
     ${aspargesJob} = "core-oracldn";
     "leidenquiz-beta" = "core-oracldn";
     "localhost" = "core-oracldn"; # prometheus/alertmanager/grafana/oci-usage on this box
@@ -934,7 +934,6 @@ in
               # only exercised a static 200 handler.
               "https://headscale.kradalby.no/health"
               "https://uptime.kradalby.no"
-              "https://kradalby.no"
               "https://umami.kradalby.no"
               config.services.asparges.baseURL
               "https://leidenquiz.kradalby.no"
@@ -960,6 +959,7 @@ in
               "https://gw.giga.fap.no"
               "https://giga.fap.no"
               webAsparges.baseURL
+              "https://kradalby.no"
               "https://hvor.kradalby.no?from=discord"
               "https://www.aspargesgaarden.no"
               "https://xn--aspargesgrden-xfb.no"

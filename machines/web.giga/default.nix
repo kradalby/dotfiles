@@ -6,6 +6,7 @@ let
 
   # Ports the apps on this host serve to gw's proxy.
   appPorts = [
+    56661 # krapage
     56664 # hvor
     63464 # asparges
   ];
@@ -18,6 +19,7 @@ in
     ../../common/tailscale.nix
     ./asparges.nix
     ./hvor.nix
+    ./krapage.nix
     ./state.nix
   ];
 

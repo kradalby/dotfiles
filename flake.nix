@@ -139,7 +139,6 @@
               modules = with inputs; [
                 headscale.nixosModules.default
                 golink.nixosModules.default
-                krapage.nixosModules.default
                 tasmota-exporter.nixosModules.default
                 homewizard-p1-exporter.nixosModules.default
                 ghdl.nixosModules.default
@@ -253,6 +252,7 @@
               modules = with inputs; [
                 asparges.nixosModules.default
                 hvor.nixosModules.default
+                krapage.nixosModules.default
               ];
             };
 
