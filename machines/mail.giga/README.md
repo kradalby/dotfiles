@@ -33,8 +33,10 @@ Set in `default.nix`, declared in `network.nix`:
 
 ## First deploy
 
-1. `rpool/data/stalwart` exists with mountpoint `/var/lib/stalwart`
-   (see [core.giga](../core.giga/README.md#bringing-up-a-guest)).
+1. The key is in setec as `stalwart/giga/zfs-key`, and `rpool/data/stalwart`
+   exists, encrypted with it (command in
+   [`zfs-setec.nix`](../../modules/zfs-setec.nix)). The infrastructure repo
+   grants `tag:mail` that one secret.
 2. `secrets/stalwart-admin.age` exists for `u ++ mail`.
 3. `svc:stalwart` exists in the infrastructure repo, with `tag:mail` as its
    auto-approver.
@@ -164,6 +166,13 @@ journalctl -u stalwart -g '^AI ' -o json-pretty \
 `/var/lib/stalwart` is the `rpool/data/stalwart` mount; Stalwart does not
 start without it.
 
+The dataset is encrypted. Its key is only in setec; `zfs-key-rpool-data-stalwart`
+fetches it on every boot. This is an off switch for a copy of the disk, and
+nothing more: the running VM, its host and any copy of the node's tailnet
+identity can read the mail. The rest of the root disk is plain.
+
+- Never boot a generation from before the encryption: it waits for the key on
+  the console, forever.
 - Undo: sanoid keeps 48 hourly snapshots of the dataset.
 - Backup: restic copies the newest snapshot at ten past every hour to tjoda,
   ldn and jotta. Kept: hourly for 2 days, daily for 30, weekly for 90. The
@@ -172,19 +181,113 @@ start without it.
 A new repository needs `restic-<site> init` once. Before the ldn one,
 storage.ldn must run a config that excludes it from its own Jotta backup.
 
+## Store is locked
+
+Without the key, Stalwart and the backups wait. They do not fail, and they
+start by themselves when the key arrives; the key unit tries every 15 seconds.
+SSH works. The boot does not finish and a deploy can wait too; stop it with
+Ctrl-C. `SystemdUnitActivatingTooLong` reports it.
+
+```sh
+journalctl -u zfs-key-rpool-data-stalwart -n 20
+```
+
+- `access denied`: the grant for `tag:mail` in the infrastructure repo.
+- No answer: `setec` on ts1p.ldn, or this node's tailnet (`tailscale status`).
+- `Incorrect key`: the secret was changed. Put the old version back and flush
+  the ts1p cache, which keeps a secret for about a day.
+- `no key of its own`: the dataset is plain. Someone replaced it.
+
+By hand, from a machine that may read the secret. The waiting unit then sees
+the key and goes on:
+
+```sh
+setec get stalwart/giga/zfs-key |
+  ssh root@mail-giga zfs load-key -L prompt rpool/data/stalwart
+```
+
+## Disk, server or snapshot in wrong hands
+
+1. Remove the node `mail-giga` from the tailnet, at once. That cuts the key and
+   the backup servers. Removing only the grant leaves the backups reachable.
+2. Was the key fetched since the copy was made? On ts1p.ldn:
+   `grep stalwart/giga/zfs-key /var/lib/ts1p/audit.log`. Our own boots are in
+   there too.
+3. Replace what the root disk holds in plain. First the recovery admin
+   password: it also works from the internet. Then the restic password, the
+   Anthropic key, the licence, and the VM's SSH host key, which decrypts them
+   all. The public certificate and DKIM keys are in the store: replace them if
+   the key was fetched.
+4. If the VM is still ours, join it again with a new single-use key
+   (infrastructure `tailscale/authkey_mail.tf`).
+5. If the key was fetched, or you cannot tell: move the store to a new dataset
+   with a new key, below. `zfs change-key` is not enough, because the data key
+   inside stays the same.
+
+## Move the store to a new dataset
+
+For a new key. The old snapshots stay behind. Needs free space for a second
+store; check `zfs list -o space rpool`.
+
+1. Stop everything that uses the store, and take the last snapshot:
+
+   ```sh
+   systemctl stop sanoid.timer restic-backups-{tjoda,ldn,jotta}.{timer,service} stalwart
+   zfs snapshot rpool/data/stalwart@move
+   ```
+
+2. Put the new key in setec under the same name and flush the ts1p cache.
+   Keep the old one until step 6: 1Password has the item's history. Then copy.
+   The key is in memory only (`/run`):
+
+   ```sh
+   set -o pipefail
+   (umask 077; secret stalwart/giga/zfs-key >/run/zfs-key)
+   zfs send rpool/data/stalwart@move | zfs receive -u \
+     -o encryption=aes-256-gcm -o keyformat=hex -o keylocation=file:///run/zfs-key \
+     -o canmount=noauto -o mountpoint=/var/lib/stalwart rpool/data/stalwart-new
+   zfs set keylocation=prompt rpool/data/stalwart-new
+   rm /run/zfs-key
+   ```
+
+3. Prove that setec has the right key. Go on only if this succeeds:
+
+   ```sh
+   secret stalwart/giga/zfs-key | zfs load-key -n -L prompt rpool/data/stalwart-new
+   ```
+
+4. Swap, and start:
+
+   ```sh
+   systemctl stop var-lib-stalwart.mount zfs-key-rpool-data-stalwart
+   zfs rename -u rpool/data/stalwart rpool/data/stalwart-old
+   zfs rename -u rpool/data/stalwart-new rpool/data/stalwart
+   systemctl start stalwart stalwart-provision
+   findmnt -no SOURCE /var/lib/stalwart   # rpool/data/stalwart
+   ```
+
+5. Check the mail and run one backup. Then start the four timers.
+   To go back before new mail arrives, swap the names again. After that, move
+   the store back the same way, or the new mail is lost.
+6. Destroy `rpool/data/stalwart-old` after a few days. Incus snapshots on
+   core-giga hold it longer.
+
 ## Restore
 
 Any site works; the path names the site. The hand-made snapshot is the way
-back.
+back. First make sure the store is mounted, or the mail lands on the plain
+root. This must print `rpool/data/stalwart`:
+
+```sh
+findmnt -no SOURCE /var/lib/stalwart
+```
 
 ```sh
 systemctl stop restic-backups-{tjoda,ldn,jotta}.timer stalwart
 zfs snapshot rpool/data/stalwart@before-restore
 restic-tjoda snapshots
-# The newest snapshot from before the damage; `latest` may already hold it.
-restic-tjoda restore <id>:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
-# Stopping stalwart stopped stalwart-provision too, and nothing else starts it.
-systemctl start stalwart stalwart-provision
+restic-tjoda restore latest:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
+systemctl start stalwart
 ```
 
 Check the mail, then:
@@ -199,7 +302,7 @@ Prove a restore from each site before any real domain moves.
 ## Test
 
 `nix build .#checks.x86_64-linux.mail-giga` boots this host's network,
-storage and Stalwart modules: the store needs the dataset, the public ports
+storage and Stalwart modules: the store needs the dataset and its key, the public ports
 follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
 cannot log in from `wan`, a test CA issues the public certificate, Exchange
 clients find the server and log in, the webmail loads and a user logs in to

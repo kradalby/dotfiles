@@ -7,6 +7,9 @@ let
   admin = "Adm-7hQz!pLw2nXv";
   boss = "Bss-4kTr#mZq8yWe";
   user = "Usr-9pLd#vRx3cJn";
+  # On mail itself: net has no tailnet name to offer.
+  setec = "http://127.0.0.1:8200";
+  zfsKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
   acme = "${pkgs.path}/nixos/tests/common/acme/server";
 in
 pkgs.testers.runNixOSTest {
@@ -25,6 +28,7 @@ pkgs.testers.runNixOSTest {
         ../../machines/mail.giga/stalwart.nix
         ../../modules/restic-jobs.nix
         ../../modules/restic-jobs-linux.nix
+        ../../modules/zfs-setec.nix
       ];
       # agenix stand-in.
       options.age.secrets = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
@@ -35,6 +39,17 @@ pkgs.testers.runNixOSTest {
         age.secrets.stalwart-license.path = "${pkgs.writeText "license" "not-a-key"}";
         age.secrets.stalwart-anthropic-key.path = "${pkgs.writeText "anthropic" "not-a-key"}";
         age.secrets.restic-mail-giga-token.path = "${pkgs.writeText "restic" "vm-test"}";
+
+        systemd.services.setec = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig.ExecStart = import ../setec-stand-in.nix {
+            inherit pkgs;
+            name = "stalwart/giga/zfs-key";
+            keys = [ zfsKey ];
+            port = 8200;
+          };
+        };
+        systemd.services."zfs-key-rpool-data-stalwart".environment.SETEC_SERVER = setec;
 
         services.restic.jobs.tjoda.repository = "/srv/repo";
         # Only by hand, so the test decides when they run.
@@ -384,7 +399,9 @@ pkgs.testers.runNixOSTest {
         mail.succeed(
             "zpool create -O mountpoint=none rpool /dev/vdb",
             "zfs create -o canmount=off -o mountpoint=none rpool/data",
-            "zfs create -o mountpoint=/var/lib/stalwart rpool/data/stalwart",
+            "echo ${zfsKey} | zfs create -u -o encryption=aes-256-gcm -o keyformat=hex -o keylocation=prompt"
+            " -o canmount=noauto -o mountpoint=/var/lib/stalwart rpool/data/stalwart",
+            "zfs unload-key rpool/data/stalwart",
         )
         mail.succeed("systemctl start stalwart-provision.service")
         mail.succeed("findmnt -no SOURCE /var/lib/stalwart | grep -qx rpool/data/stalwart")
