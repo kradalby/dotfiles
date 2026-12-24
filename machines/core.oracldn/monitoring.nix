@@ -898,6 +898,14 @@ in
           target = "gw-giga";
           targets = [ "gw-giga:25" ];
         }
+        {
+          target = "mail-giga";
+          targets = [
+            "mail.kradalby.no:25"
+            "mail.kradalby.no:465"
+            "mail.kradalby.no:993"
+          ];
+        }
       ])
 
       # Watch the dead-man's own egress path. The Watchdog + litestream
@@ -953,6 +961,10 @@ in
               "https://gw.giga.fap.no"
               "https://giga.fap.no"
             ];
+          }
+          {
+            labels.target = "mail-giga";
+            targets = [ "https://mail.kradalby.no" ];
           }
         ];
         relabel_configs = [

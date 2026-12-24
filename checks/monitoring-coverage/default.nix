@@ -141,7 +141,8 @@ let
     "rss" = "Google Reader compatibility probed on the private container link; the VIP is owner-only";
     "proton-bridge" =
       "login probe writes proton_bridge_* to proton-ldn's textfile collector; no direct scrape (see monitoring.nix)";
-    "stalwart" = "owner-only; failed units alert through mail-giga's systemd exporter";
+    "stalwart" =
+      "probed on its public name mail.kradalby.no; the monitoring tag has no grant to the VIP";
     # TODO: give these a blackbox probe and drop the exemption.
     "p3" = "TODO: no liveness probe yet — add a blackbox target for the p3-controller web UI";
     "zigbee2mqtt-ldn" =
