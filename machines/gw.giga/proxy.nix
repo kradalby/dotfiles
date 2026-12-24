@@ -23,6 +23,16 @@ let
     "hvor.kradalby.no" = 56664;
     "leidenquiz.kradalby.no" = 56670;
     "files.kradalby.no" = 56671;
+    "aspargesgaarden.no" = 63464;
+  };
+
+  # Further names of a site: each redirects to it, path kept. Every name has a
+  # certificate of its own, so one with broken DNS cannot stop the others.
+  redirects = {
+    "www.aspargesgaarden.no" = "aspargesgaarden.no";
+    # aspargesgården.no
+    "xn--aspargesgrden-xfb.no" = "aspargesgaarden.no";
+    "www.xn--aspargesgrden-xfb.no" = "aspargesgaarden.no";
   };
 
   # headscale holds long-poll and upgraded (tailscale-control-protocol)
@@ -51,6 +61,7 @@ in
 
   security.acme = {
     acceptTerms = true;
+    certs = lib.mapAttrs (domain: _: { inherit domain; }) redirects;
     defaults = {
       email = "kristoffer@dalby.cc";
       group = "nginx";
@@ -63,4 +74,13 @@ in
   services.vhost =
     lib.genAttrs headscaleCutover headscale
     // lib.mapAttrs (_: port: { proxyPass = "http://10.60.10.17:${toString port}"; }) webPorts;
+
+  services.nginx.virtualHosts = lib.mapAttrs (name: target: {
+    forceSSL = true;
+    useACMEHost = name;
+    globalRedirect = target;
+    extraConfig = ''
+      access_log /var/log/nginx/${name}.access.log;
+    '';
+  }) redirects;
 }
