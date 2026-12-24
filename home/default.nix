@@ -199,8 +199,6 @@ in
 
       ".claude/CLAUDE.md".text = agentsContent;
 
-      ".claude/output-styles/ELI5.md".source = ../rc/claude/output-styles/ELI5.md;
-
       # Keep the previous hook paths for sessions started before the switch.
       ".claude/hooks/nix-dev-env.sh".source = "${nixDevEnvHook}/bin/nix-dev-env";
 
