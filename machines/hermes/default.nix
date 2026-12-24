@@ -7,6 +7,7 @@
     ../../common/incus.nix
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
+    ../../modules/tailremote.nix
 
     ./desktop.nix
     ./hermes.nix

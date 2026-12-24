@@ -6,16 +6,26 @@ infra credentials.
 
 ## What runs
 
-| unit (user)                       | what                                                                                                                              |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `hermes-agent`                    | gateway, cron, Telegram, Discord, Webapp `127.0.0.1:9120`. Claude `sonnet` (setec token), fallback Codex `gpt-6.2-sol`            |
-| `hermes-browser`                  | headed Chromium, CDP `127.0.0.1:9222`; take over in VNC for logins/CAPTCHAs                                                       |
-| `x11vnc`                          | XFCE `:0` on `127.0.0.1:5900`, password `hermes-vnc.age`                                                                          |
-| `hermes-tailscale-serve` (system) | `https://hermes.dalby.ts.net` → Webapp (tsidp SSO), `:8642/v1` → API (key in `hermes-api.age`), `vnc://hermes.dalby.ts.net` → VNC |
+| unit (user)                       | what                                                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `hermes-agent`                    | gateway, cron, Telegram, Discord, Webapp `127.0.0.1:9120`. Claude `sonnet` (setec token), fallback Codex `gpt-6.2-sol` |
+| `sway`                            | headless desktop, 1680x1050, software rendering; raises `graphical-session.target` for the units below                 |
+| `hermes-browser`                  | headed Chromium, CDP `127.0.0.1:9222`; take over remotely for logins/CAPTCHAs                                          |
+| `wayvnc`                          | VNC on `tailscale0:5900`, password `hermes-vnc.age`                                                                    |
+| `tailremote`                      | H.264 desktop in a browser, `127.0.0.1:7442`; video over UDP                                                           |
+| `hermes-tailscale-serve` (system) | `https://hermes.dalby.ts.net` → Webapp (tsidp SSO), `:7443` → TailRemote, `:8642/v1` → API (key in `hermes-api.age`)   |
 
-Tailnet: you → 22/443/5900/8642, monitoring → 9100/9558. Hermes → setec
-(`claude/kradalby/oauth-token` only), `tag:idp`, `svc:mcp` (every hub server:
-v1 tradeoff), plus `tag:cache` and `svc:grafana-mcp` from broad grants. Only
+## Desktop
+
+- TailRemote: `https://hermes.dalby.ts.net:7443`, any browser. Best on a slow
+  link. It has no login: the tailnet policy is the only gate.
+- VNC: `vnc://hermes.dalby.ts.net`, macOS Screen Sharing or RDM, password only.
+  Screen Sharing gets lossless frames, so video is choppy on a slow link.
+- VNC does not go through Serve: the proxy's buffers fill with stale frames.
+
+Tailnet: you → 22/443/5900/7443/8642 and UDP 32768-60999 (TailRemote video),
+monitoring → 9100/9558. Hermes → setec (`claude/kradalby/oauth-token` only),
+`tag:idp`, `svc:mcp` (every hub server: v1 tradeoff), plus `tag:cache` and `svc:grafana-mcp` from broad grants. Only
 `hub-research` is `trust: full`.
 
 ## Bootstrap
