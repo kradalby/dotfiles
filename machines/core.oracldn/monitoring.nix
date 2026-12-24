@@ -1486,6 +1486,21 @@ in
                 };
               }
               {
+                alert = "ZfsSnapshotMetricsMissing";
+                # Canary per host: one host's series must not hide another's.
+                expr = ''
+                  up{job="nodes"} == 1
+                  and on (host) systemd_unit_state{name="sanoid.timer",state="active"} == 1
+                  unless on (host) zfs_snapshot_newest_creation_seconds
+                '';
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $labels.host }} runs sanoid but zfs_snapshot_newest_creation_seconds is absent";
+                  description = "ZfsSnapshotStale cannot fire for this host. Check sanoid-exporter.service and the node-exporter textfile collector.";
+                };
+              }
+              {
                 alert = "ZpoolStatusErrors";
                 expr = "zfs_pool_status_errors == 1";
                 for = "15m";
