@@ -31,6 +31,8 @@ pkgs.testers.runNixOSTest {
 
       config = {
         age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
+        # A wrong key leaves the community edition running.
+        age.secrets.stalwart-license.path = "${pkgs.writeText "license" "not-a-key"}";
         age.secrets.restic-mail-giga-token.path = "${pkgs.writeText "restic" "vm-test"}";
 
         services.restic.jobs.tjoda.repository = "/srv/repo";
