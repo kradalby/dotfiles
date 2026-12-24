@@ -1,9 +1,20 @@
-Disk full? Run `disk-cleanup -y` (see `--help`). Exit 3 means the rest needs a person, so ask.
+## Dev box
 
-`/tmp` shares the root disk. Use one disposable directory per task. For large jobs use `mkdir -p ~/.cache/tmp && mktemp -d ~/.cache/tmp/task.XXXXXXXX`. Set `TMPDIR` to that directory for the job. Remove your scratch when done. Daily cleanup skips open files, Git trees and tasks changed within a week. Preview with `tmp-cleanup --scratch-only`.
+- Disk full? Run `disk-cleanup -y` (see `--help`). Exit 3 means the rest needs a person, so ask.
+- Git worktrees live in `~/worktrees`. Ask before removing unsaved work.
+- New repo of mine: add it to `profiles/dev/repos.nix` in dotfiles. Every dev box clones it on its next deploy.
 
-Keep Git worktrees in `~/worktrees`. Ask before removing unsaved work. Keep results you need outside scratch.
+### Scratch
 
-New repo of mine: add it to `profiles/dev/repos.nix` in dotfiles. Every dev box clones it on its next deploy.
+- `/tmp` shares the root disk. One disposable directory per task. Remove it when done.
+- Large jobs: `mkdir -p ~/.cache/tmp && mktemp -d ~/.cache/tmp/task.XXXXXXXX`. Set `TMPDIR` to it.
+- Keep results you need outside scratch.
+- Daily cleanup skips open files, Git trees and tasks changed within a week. Preview: `tmp-cleanup --scratch-only`.
 
-Stop test services when done. Bound background services with `systemd-run --user --collect --property=RuntimeMaxSec=1h --working-directory="$PWD" -- <command>`. Adjust the limit to the task.
+### Services
+
+Stop test services when done. Bound background services, with a limit that fits the task:
+
+```sh
+systemd-run --user --collect --property=RuntimeMaxSec=1h --working-directory="$PWD" -- <command>
+```
