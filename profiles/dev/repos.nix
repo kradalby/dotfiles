@@ -22,7 +22,7 @@ let
     lib.genAttrs [
       "SwiftExif"
       "TubeLogger2000"
-      "aspargesgaarden-elm"
+      "asparges"
       "dotfiles"
       "garnixlogs"
       "ghdl"

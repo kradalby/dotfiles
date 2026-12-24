@@ -133,10 +133,10 @@ url = "kra:homewizard-p1-exporter"
 [inputs.services.ghdl]
 url = "kra:ghdl"
 
-# aspargesgaarden.no; branch asparges until it replaces the Pages site on main.
+# aspargesgaarden.no.
 # headscale is only its VM-test control server.
 [inputs.services.asparges]
-url = "kra:aspargesgaarden-elm/asparges"
+url = "kra:asparges"
 
 [inputs.services.leidenquiz]
 url = "kra:leidenquiz"
