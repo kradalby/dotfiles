@@ -173,8 +173,8 @@ with builtins;
   "hugin-env.age".publicKeys = u ++ [ hosts.core-tjoda ];
 
   # hvor
-  "hvor-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "hvor-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "hvor-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
+  "hvor-env.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # asparges's tsnet node (tag:asparges, single-use, authkey_asparges.tf).
   "asparges-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];

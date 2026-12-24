@@ -298,7 +298,7 @@ let
     "setec.dalby.ts.net" = "ts1p-ldn";
     # tsnet apps + loopback services scraped by name, backed by a real host
     "hugin" = "core-tjoda";
-    "hvor" = "core-oracldn";
+    "hvor" = "web-giga";
     "krapage" = "core-oracldn";
     ${aspargesJob} = "core-oracldn";
     "leidenquiz-beta" = "core-oracldn";
@@ -936,7 +936,6 @@ in
               "https://uptime.kradalby.no"
               "https://kradalby.no"
               "https://umami.kradalby.no"
-              "https://hvor.kradalby.no?from=discord"
               config.services.asparges.baseURL
               "https://leidenquiz.kradalby.no"
             ];
@@ -961,6 +960,7 @@ in
               "https://gw.giga.fap.no"
               "https://giga.fap.no"
               webAsparges.baseURL
+              "https://hvor.kradalby.no?from=discord"
               "https://www.aspargesgaarden.no"
               "https://xn--aspargesgrden-xfb.no"
               "https://www.xn--aspargesgrden-xfb.no"
