@@ -8,6 +8,8 @@
 let
   module = "${inputs.nixpkgs-stalwart-module}/nixos/modules/services/mail/stalwart";
   tls = "/var/lib/stalwart-tls";
+  # The unit's CacheDirectory. In the default /tmp, files nobody loads for ten days are cleaned away.
+  apps = "/var/cache/stalwart";
   tailnetName = "stalwart.dalby.ts.net";
   publicName = "mail.kradalby.no";
 in
@@ -192,6 +194,7 @@ in
             description = "Stalwart Web Interface";
             enable = true;
             resourceUrl = "file://${inputs.stalwart-webui}";
+            unpackDirectory = apps;
             urlPrefix = [
               "/admin"
               "/account"
