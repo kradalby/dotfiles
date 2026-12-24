@@ -10,9 +10,9 @@ let
   webappPort = 9120;
   # OpenAI-compatible API; Hermes' default port, loopback by default.
   apiPort = 8642;
-  vncPort = 5900;
   cdpPort = 9222;
   tailscale = "${config.services.tailscale.package}/bin/tailscale";
+  inherit (config.services) tailremote;
 
   hub = import ../../metadata/mcp.nix;
 
@@ -70,7 +70,7 @@ let
       unattended_mode = "deny";
     };
 
-    # The headed Chromium below, which the VNC viewer also sees.
+    # The headed Chromium below, which a remote viewer also sees.
     browser.cdp_url = "http://127.0.0.1:${toString cdpPort}";
 
     # ddgs searches; extract falls back to the anonymous free-tier ring.
@@ -143,9 +143,9 @@ in
       settings;
 
   # Loopback listeners published on the node's own name. Serve keeps the
-  # mapping in tailscaled state; stop removes only these two ports.
+  # mapping in tailscaled state; stop removes only these ports.
   systemd.services.hermes-tailscale-serve = {
-    description = "Publish the Hermes Webapp and VNC with Tailscale Serve";
+    description = "Publish the Hermes Webapp, API and TailRemote with Tailscale Serve";
     wants = [ "tailscaled.service" ];
     # Serve config is read-modify-write; don't race the other writers.
     after = [
@@ -162,12 +162,12 @@ in
       ExecStartPre = "${tailscale} wait --timeout=60s";
       ExecStart = [
         "${tailscale} serve --bg --https=443 http://127.0.0.1:${toString webappPort}"
-        "${tailscale} serve --bg --tcp=${toString vncPort} tcp://127.0.0.1:${toString vncPort}"
+        "${tailscale} serve --bg --https=${toString tailremote.httpsPort} http://127.0.0.1:${toString tailremote.port}"
         "${tailscale} serve --bg --https=${toString apiPort} http://127.0.0.1:${toString apiPort}"
       ];
       ExecStop = [
         "${tailscale} serve --https=443 off"
-        "${tailscale} serve --tcp=${toString vncPort} off"
+        "${tailscale} serve --https=${toString tailremote.httpsPort} off"
         "${tailscale} serve --https=${toString apiPort} off"
       ];
       # tailscaled can drop between `wait` and `serve`.
@@ -216,11 +216,11 @@ in
       };
 
       # Display for GUI apps Hermes opens; the gateway starts before the
-      # session. X listens on an abstract socket too, so PrivateTmp is fine.
+      # session, so it cannot inherit these.
       systemd.user.services.hermes-agent = {
         Service.Environment = [
+          "WAYLAND_DISPLAY=wayland-1"
           "DISPLAY=:0"
-          "XAUTHORITY=%h/.Xauthority"
         ];
         # Activation copies the decrypted env into ~/.hermes/.env, but a
         # rotated secret keeps its path; restart on new ciphertext instead.
@@ -245,6 +245,7 @@ in
             (lib.getExe pkgs.chromium)
             "--user-data-dir=/home/hermes/.local/share/hermes-browser"
             "--remote-debugging-port=${toString cdpPort}"
+            "--ozone-platform=wayland"
             "--no-first-run"
             "--no-default-browser-check"
             # Autologin leaves no password to unlock a keyring with.
