@@ -6,6 +6,7 @@ let
   inherit (pkgs) lib;
   admin = "Adm-7hQz!pLw2nXv";
   boss = "Bss-4kTr#mZq8yWe";
+  user = "Usr-9pLd#vRx3cJn";
   acme = "${pkgs.path}/nixos/tests/common/acme/server";
 in
 pkgs.testers.runNixOSTest {
@@ -120,6 +121,17 @@ pkgs.testers.runNixOSTest {
                   "100.64.0.0/10"
                   "fd7a:115c:a1e0::/48"
                 ];
+              }
+            ];
+          };
+          objects.user = {
+            "@type" = "User";
+            name = "user";
+            domainId = "#pilot";
+            credentials = [
+              {
+                "@type" = "Password";
+                secret = user;
               }
             ];
           };
@@ -373,6 +385,45 @@ pkgs.testers.runNixOSTest {
         assert "<port>993</port>" in out and "<port>465</port>" in out, out
         assert "pop3" not in out, out
         net.succeed(f"{get} -o /dev/null https://autodiscover.headscale.no/")
+
+    with subtest("exchange: address and password find the server, and a normal user gets in"):
+        me, login_as = "user@headscale.no", "-u 'user@headscale.no:${user}'"
+        ews, eas = f"https://{PUBLIC}/EWS/Exchange.asmx", f"https://{PUBLIC}/Microsoft-Server-ActiveSync"
+        found = "https://autodiscover.headscale.no/autodiscover/autodiscover"
+        for proto, url in (("Ews", ews), ("ActiveSync", eas)):
+            out = json.loads(net.succeed(f"{get} '{found}.json?Email={me}&Protocol={proto}'"))
+            assert out["Url"] == url, out
+
+        schema = "http://schemas.microsoft.com/exchange/autodiscover"
+        for kind, answer, url in (
+            ("outlook", "outlook/responseschema/2006a", ews),
+            ("mobilesync", "mobilesync/responseschema/2006", eas),
+        ):
+            body = (
+                f'<Autodiscover xmlns="{schema}/{kind}/requestschema/2006"><Request><EMailAddress>{me}</EMailAddress>'
+                f"<AcceptableResponseSchema>{schema}/{answer}</AcceptableResponseSchema></Request></Autodiscover>"
+            )
+            out = net.succeed(f"{get} {login_as} -H 'Content-Type: text/xml' -d {quote(body)} {found}.xml")
+            assert url in out, out
+
+        out = net.succeed(f"{get} {login_as} -X OPTIONS -D - {eas}")
+        assert "16.1" in out, out
+        body = (
+            '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"'
+            ' xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types"'
+            ' xmlns="http://schemas.microsoft.com/exchange/services/2006/messages"><s:Body>'
+            "<GetFolder><FolderShape><t:BaseShape>Default</t:BaseShape></FolderShape>"
+            '<FolderIds><t:DistinguishedFolderId Id="inbox"/></FolderIds></GetFolder></s:Body></s:Envelope>'
+        )
+        call = f"--cacert /tmp/root.pem -H 'Content-Type: text/xml' -d {quote(body)} {ews}"
+        out = net.succeed(f"curl -sSf {login_as} {call}")
+        assert "NoError" in out and "Inbox" in out, out
+
+        # No password, and the tailnet-only admin from the public side.
+        status = "curl -sS -o /dev/null -w '%{http_code}'"
+        assert net.succeed(f"{status} {call}") == "401"
+        assert net.succeed(f"{status} --cacert /tmp/root.pem -X POST {eas}") == "401"
+        assert net.succeed(f"{status} -u 'boss@headscale.no:${boss}' {call}") in ("401", "403")
 
     with subtest("web login: the public name admits the tailnet-only admin over the tailnet alone"):
         assert weblogin(SVC4, "boss@headscale.no", "${boss}") == "authenticated"

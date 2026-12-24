@@ -72,6 +72,8 @@ in
             }
           ];
         };
+        # Apple and Outlook accounts set themselves up from address and password only over Exchange.
+        Exchange.enable = true;
         # Unset, these fetch from GitHub on every start.
         Asn."@type" = "Disabled";
         SpamSettings.spamFilterRulesUrl = "file://${
