@@ -2008,3 +2008,67 @@ tests:
             exp_annotations:
               summary: "No new snapshots written to repo h1 on restic-tjoda in 26h"
               description: "No client has completed a backup into this repository for over a day."
+
+  # h1's checks never fire (0) while its weekly prune does. h2 is a new host,
+  # so its unfired timer is not late yet. The interval stays within the lookback.
+  - name: a restic check or prune timer that stops firing alerts
+    interval: 5m
+    input_series:
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-check-ldn.timer", instance="h1:9558", host="h1"}'
+        values: "0x4000"
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-check-jotta.timer", instance="h1:9558", host="h1"}'
+        values: "0x9600"
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-prune-ldn.timer", instance="h1:9558", host="h1"}'
+        values: "0x2015 604800x2015 1209600x2015 1814400x2015 2419200x2015"
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-prune-ldn.timer", instance="h2:9558", host="h2"}'
+        values: "_x1500 0x2000"
+    alert_rule_test:
+      - eval_time: 8d
+        alertname: ResticMaintenanceStale
+        exp_alerts: []
+      - eval_time: 10d
+        alertname: ResticMaintenanceStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: restic-check-ldn.timer
+              instance: h1:9558
+              host: h1
+            exp_annotations:
+              summary: "restic-check-ldn.timer on h1 has stopped firing"
+              description: "The timer missed its schedule (weekly, or monthly for the Jotta check), so the repository is no longer checked or pruned."
+      - eval_time: 33d
+        alertname: ResticMaintenanceStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: restic-check-jotta.timer
+              instance: h1:9558
+              host: h1
+            exp_annotations:
+              summary: "restic-check-jotta.timer on h1 has stopped firing"
+              description: "The timer missed its schedule (weekly, or monthly for the Jotta check), so the repository is no longer checked or pruned."
+
+  # Metric-rename canary: h1's exporter is up without the timer series, h2's
+  # still has it.
+  - name: a systemd exporter without timer metrics alerts
+    interval: 1m
+    input_series:
+      - series: 'up{job="systemd", instance="h1:9558", host="h1"}'
+        values: "1x60"
+      - series: 'up{job="systemd", instance="h2:9558", host="h2"}'
+        values: "1x60"
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-check-ldn.timer", instance="h2:9558", host="h2"}'
+        values: "0x60"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: SystemdTimerMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: systemd
+              instance: h1:9558
+              host: h1
+            exp_annotations:
+              summary: "Systemd exporter on h1 is up but systemd_timer_last_trigger_seconds is absent"
+              description: "The backup timer staleness alerts cannot fire for this host. Check the exporter for a renamed metric or a changed collector."
