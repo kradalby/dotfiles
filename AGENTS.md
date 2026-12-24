@@ -48,7 +48,7 @@ Only if garnixlogs itself is down, go to the API directly — and note that `$GA
 
 ## Commits & PRs
 
-Log style: `component: imperative summary` (`meta: move versions into one file`, `tack: update`). Squash fixups locally; body only when context is needed. PRs list the validation commands run and call out changed secrets or keys.
+Log style: `component: imperative summary` (`meta: move versions into one file`, `tack: update`). New commits during review, `/rewrite-history` at the end; body only when context is needed. PRs call out changed secrets or keys.
 
 ## Secrets
 

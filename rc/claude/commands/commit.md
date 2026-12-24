@@ -18,9 +18,9 @@ commit the current work
   - Prefer fragments over full sentences when the meaning is clear
   - No filler, no hedging, no restating the diff
 - Never use co-authored-by or generated
-- Rebase/amend where appropriate
-  - Evaluate using `git absorb --and-rebase`
-- Do not push without permission
+- New commits while the work is under review, never amend pushed ones
+  - Squash later with /rewrite-history, when the user is happy
+- Push only where the global agent instructions allow it
 - NEVER use --no-verify, pre-commit hooks are mandatory
 - NEVER use SKIP to skip a hook
 - Really try to never write commit messages longer than three lines.
