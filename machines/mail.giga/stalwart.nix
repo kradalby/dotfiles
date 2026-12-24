@@ -221,6 +221,8 @@ in
   # DNS blocklists refuse public resolvers, and Stalwart does not recurse.
   # It also checks at start whether the resolver validates DNSSEC.
   systemd.services.stalwart.after = [ "unbound.service" ];
+  # A deploy restarts only active units; without this a changed plan waits for the next Stalwart restart.
+  systemd.services.stalwart-provision.serviceConfig.RemainAfterExit = true;
   services.unbound = {
     enable = true;
     resolveLocalQueries = false;
