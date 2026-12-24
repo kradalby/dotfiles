@@ -1,0 +1,96 @@
+# ZFS datasets that unlock at boot with a key from setec. The key goes from the
+# tailnet into the kernel through a pipe and never to disk, which is why this
+# does not use setec-secrets.nix: that one keeps a copy in /var/lib.
+#
+# Access is the host's tailnet identity, and that lies on the unencrypted root.
+# So a stolen disk or an old snapshot can still fetch the key until the node is
+# removed from the tailnet or loses its grant. That off switch is what this
+# buys; it does not protect against root on the running host or its hypervisor.
+#
+# Once per dataset, with the key in setec first (64 hex characters, from
+# `openssl rand -hex 32`) and a grant for this host to `get` it:
+#
+#   setec get <secret> | zfs create -o encryption=aes-256-gcm -o keyformat=hex \
+#     -o keylocation=prompt -o mountpoint=/var/lib/<svc> rpool/data/<svc>
+#
+# The dataset needs a `fileSystems` entry with `nofail`: tailscaled starts
+# after local-fs.target, so a mount that target waits for never gets its key.
+#
+# Do not roll back to a generation from before this module while the dataset is
+# encrypted: its initrd asks for the key on the console and waits forever.
+{
+  config,
+  lib,
+  pkgs,
+  utils,
+  ...
+}:
+let
+  cfg = config.services.zfs-setec;
+  mounts = dataset: lib.filter (fs: fs.device == dataset) (lib.attrValues config.fileSystems);
+in
+{
+  options.services.zfs-setec = lib.mkOption {
+    default = { };
+    example = {
+      "rpool/data/app" = "app/zfs-key";
+    };
+    description = "Encrypted ZFS datasets, each with the setec secret that holds its key.";
+    type = lib.types.attrsOf lib.types.str;
+  };
+
+  config = lib.mkIf (cfg != { }) {
+    assertions = lib.mapAttrsToList (dataset: _: {
+      assertion = mounts dataset != [ ] && lib.all (fs: lib.elem "nofail" fs.options) (mounts dataset);
+      message = "services.zfs-setec: ${dataset} needs a fileSystems entry with the nofail option.";
+    }) cfg;
+
+    # The default asks for every key when the pool is imported. For a root pool
+    # that is the initrd, which would wait there forever.
+    boot.zfs.requestEncryptionCredentials = false;
+
+    systemd.services = lib.mapAttrs' (
+      dataset: secret:
+      let
+        units = map (fs: "${utils.escapeSystemdPath fs.mountPoint}.mount") (mounts dataset);
+      in
+      lib.nameValuePair "zfs-key-${utils.escapeSystemdPath dataset}" {
+        description = "Load the ZFS key of ${dataset} from setec";
+        requiredBy = units;
+        before = units;
+        wants = [ "network-online.target" ];
+        after = [
+          "network-online.target"
+          "tailscaled.service"
+          "zfs-import.target"
+        ];
+        # A deploy must not stop the unit: that takes the mount and the service down.
+        restartIfChanged = false;
+        startLimitIntervalSec = 0;
+        path = [
+          config.boot.zfs.package
+          pkgs.setec
+        ];
+        environment.SETEC_SERVER = lib.mkDefault "https://setec.dalby.ts.net";
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          TimeoutStartSec = 60;
+          Restart = "on-failure";
+          RestartSec = 15;
+          # The mount and the service behind it keep waiting instead of failing,
+          # so they start by themselves once setec answers. The unit never fails:
+          # SystemdUnitActivatingTooLong is the alert.
+          RestartMode = "direct";
+        };
+        # Also fails for a plain dataset, whose status is "-".
+        script = ''
+          set -o pipefail
+          dataset=${lib.escapeShellArg dataset}
+          [ "$(zfs get -Ho value keystatus "$dataset")" = available ] \
+            || setec get ${lib.escapeShellArg secret} | zfs load-key -L prompt "$dataset"
+        '';
+      }
+    ) cfg;
+  };
+}
