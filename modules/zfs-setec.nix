@@ -7,10 +7,10 @@
 # removed from the tailnet or loses its grant. That off switch is what this
 # buys; it does not protect against root on the running host or its hypervisor.
 #
-# Once per dataset, with the key in setec first (64 hex characters, from
-# `openssl rand -hex 32`) as <service>/<site>/zfs-key, and a grant for this
-# host to `get` it:
+# Once per dataset, with the key in setec first and a grant for this host to
+# `get` it. The key is 64 hex characters, named <service>/<site>/zfs-key:
 #
+#   head -c 32 /dev/urandom | basenc --base16 -w0 | setec put <secret>
 #   setec get <secret> | zfs create -u -o encryption=aes-256-gcm \
 #     -o keyformat=hex -o keylocation=prompt -o canmount=noauto \
 #     -o mountpoint=/var/lib/<svc> rpool/data/<svc>
