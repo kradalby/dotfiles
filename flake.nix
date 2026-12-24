@@ -461,7 +461,11 @@
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };
           inference = import ./checks/inference.nix { inherit pkgs self inputs; };
-          mail-giga = import ./checks/mail-giga { inherit pkgs inputs; };
+          # The host's own pkgs, which allow Stalwart's unfree licence.
+          mail-giga = import ./checks/mail-giga {
+            inherit (self.nixosConfigurations.mail-giga) pkgs;
+            inherit inputs;
+          };
           splash = import ./checks/splash.nix { inherit pkgs self; };
           # core.tjoda's NIC recovery ladder: it only runs unattended, so its
           # thresholds are exercised here rather than discovered during an outage.
