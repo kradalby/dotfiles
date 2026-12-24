@@ -200,6 +200,29 @@ in
               "/account"
             ];
           };
+          objects.webmail = {
+            description = "Bulwark Webmail";
+            enable = true;
+            resourceUrl = "file://${inputs.bulwark-webmail}";
+            unpackDirectory = apps;
+            urlPrefix = [ "/webmail" ];
+          };
+        };
+        # Not set as the Application's oauthClientId: that makes it first-party, with full access to the account.
+        OAuthClient = {
+          match = [ "clientId" ];
+          objects.webmail-client = {
+            # Bulwark's built-in id.
+            clientId = "bulwark-webmail";
+            description = "Bulwark Webmail";
+            redirectUris = [ "https://${publicName}/webmail/" ];
+            scopes = [
+              "mail"
+              "contacts"
+              "calendars"
+              "files"
+            ];
+          };
         };
         Tracer = {
           reconcile = true;
