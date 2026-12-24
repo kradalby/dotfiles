@@ -132,6 +132,12 @@ in
         jobName: jobCfg:
         nameValuePair "restic-backups-${jobName}" (
           mkIf jobCfg.enable {
+            # A dataset waiting for its key (zfs-setec.nix) holds the job instead of failing it.
+            unitConfig.RequiresMountsFor = map (fs: fs.mountPoint) (
+              filter (fs: hasAttr fs.device jobCfg.snapshots) (
+                filter (fs: fs.device != null) (attrValues config.fileSystems)
+              )
+            );
             # Before the source guard, which wants every path to exist.
             serviceConfig.ExecStartPre =
               optional (jobCfg.snapshots != { }) (getExe (mountSnapshots jobName jobCfg.snapshots))
