@@ -181,8 +181,10 @@ back.
 systemctl stop restic-backups-{tjoda,ldn,jotta}.timer stalwart
 zfs snapshot rpool/data/stalwart@before-restore
 restic-tjoda snapshots
-restic-tjoda restore latest:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
-systemctl start stalwart
+# The newest snapshot from before the damage; `latest` may already hold it.
+restic-tjoda restore <id>:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
+# Stopping stalwart stopped stalwart-provision too, and nothing else starts it.
+systemctl start stalwart stalwart-provision
 ```
 
 Check the mail, then:
