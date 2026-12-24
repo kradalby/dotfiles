@@ -2291,14 +2291,15 @@ in
               {
                 alert = "ResticRepoNoNewSnapshots";
                 # Repo-side cross-check on the REST servers: snapshot blobs
-                # written per repo. Counter resets on restart, hence increase()
-                # guarded by the exporter being up; secondary to the client
-                # push above.
-                expr = ''sum by (repo) (increase(rest_server_blob_write_bytes_total{type="snapshots"}[26h])) == 0 and on () up{job="restic-server"} == 1'';
+                # written per repo and server, since the servers share repo
+                # names and one must not hide the other. Counter resets on
+                # restart, hence increase() guarded by the exporter being up;
+                # secondary to the client push above.
+                expr = ''sum by (repo, host, target) (increase(rest_server_blob_write_bytes_total{type="snapshots"}[26h])) == 0 and on (host) up{job="restic-server"} == 1'';
                 for = "1h";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "No new snapshots written to repo {{ $labels.repo }} in 26h";
+                  summary = "No new snapshots written to repo {{ $labels.repo }} on {{ $labels.host }} in 26h";
                   description = "No client has completed a backup into this repository for over a day.";
                 };
               }

@@ -70,7 +70,6 @@ let
       "PushgatewayGroupStale"
       "ResticBackupStale"
       "ResticBackupStaleJotta"
-      "ResticRepoNoNewSnapshots"
       "SMARTDiskTemperature"
       "SMARTDiskUnhealthy"
       "ServiceFlapping"

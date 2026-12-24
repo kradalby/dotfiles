@@ -1982,3 +1982,29 @@ tests:
       - eval_time: 40m
         alertname: ZfsSnapshotStale
         exp_alerts: []
+
+  # Both servers hold a repo of the same name: the one that still receives
+  # snapshots must not hide the one that does not.
+  - name: a repo that stops growing on one REST server alerts
+    interval: 1m
+    input_series:
+      - series: 'rest_server_blob_write_bytes_total{type="snapshots", repo="h1", job="restic-server", instance="restic-tjoda:80", host="restic-tjoda", target="core-tjoda"}'
+        values: "100x120"
+      - series: 'rest_server_blob_write_bytes_total{type="snapshots", repo="h1", job="restic-server", instance="restic-ldn:80", host="restic-ldn", target="storage-ldn"}'
+        values: "0+10x120"
+      - series: 'up{job="restic-server", instance="restic-tjoda:80", host="restic-tjoda", target="core-tjoda"}'
+        values: "1x120"
+      - series: 'up{job="restic-server", instance="restic-ldn:80", host="restic-ldn", target="storage-ldn"}'
+        values: "1x120"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ResticRepoNoNewSnapshots
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              repo: h1
+              host: restic-tjoda
+              target: core-tjoda
+            exp_annotations:
+              summary: "No new snapshots written to repo h1 on restic-tjoda in 26h"
+              description: "No client has completed a backup into this repository for over a day."
