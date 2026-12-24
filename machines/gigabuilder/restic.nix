@@ -8,7 +8,6 @@
     targetHost = "58e7021d53e2678171cbd27eadf356be";
     secret = "restic-gigabuilder-token";
     paths = [
-      "/var/lib/files"
       "/root"
       "/etc/nixos"
     ];

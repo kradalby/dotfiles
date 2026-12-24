@@ -18,9 +18,7 @@
     ./web.nix # nginx TLS terminator + ACME
     ./builder.nix # remote nix builder for the garnix VM
     ./mail.nix # fleet outbound SMTP relay (smtp.fap.no -> gigahost)
-    ./files.nix # files.kradalby.no static file dump
     ./restic.nix # offsite backup
-    (import ../../common/acme-via-gw.nix [ "files.kradalby.no" ])
   ];
 
   networking.hostName = "gigabuilder";
