@@ -267,7 +267,7 @@ pkgs.testers.runNixOSTest {
     import ipaddress
     import json
     from shlex import quote
-    from urllib.parse import urlencode
+    from urllib.parse import parse_qs, urlencode, urlsplit
 
     PUBLIC, TAILNET = "mail.kradalby.no", "stalwart.dalby.ts.net"
     WAN4, DMZ4, SVC4 = "185.243.216.96", "10.60.30.19", "100.64.0.3"
@@ -297,21 +297,23 @@ pkgs.testers.runNixOSTest {
             f"curl -sk -o /dev/null -w '%{{http_code}}' -u '{user}:{pw}' https://{ip}/jmap/session"
         ).strip()
 
-    def weblogin(ip, user, pw):
+    ADMIN = f"https://{PUBLIC}/admin"
+
+    def weblogin(ip, user, pw, client=f"{ADMIN}/oauth-client.json", redirect=f"{ADMIN}/oauth/callback", **extra):
         """The web login form's request, on the public name at the given address."""
-        app = f"https://{PUBLIC}/admin"
         query = urlencode({
             "response_type": "code",
-            "client_id": f"{app}/oauth-client.json",
-            "redirect_uri": f"{app}/oauth/callback",
+            "client_id": client,
+            "redirect_uri": redirect,
             "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             "code_challenge_method": "S256",
             "state": "vm",
+            **extra,
         })
-        body = json.dumps({"type": "authCode", "accountName": user, "accountSecret": pw, "query": query})
+        body = json.dumps({"type": "authCode", "accountName": user, "accountSecret": pw, "query": query, "consent": True})
         return json.loads(net.succeed(
             f"curl -sk --resolve {PUBLIC}:443:{ip} -H 'Content-Type: application/json' -d {quote(body)} https://{PUBLIC}/api/auth"
-        ))["type"]
+        ))
 
     def smtp(url, sender, rcpt, opts=""):
         """One message through curl; the SMTP dialogue."""
@@ -429,8 +431,60 @@ pkgs.testers.runNixOSTest {
         assert net.succeed(f"{status} -u 'boss@headscale.no:${boss}' {call}") in ("401", "403")
 
     with subtest("web login: the public name admits the tailnet-only admin over the tailnet alone"):
-        assert weblogin(SVC4, "boss@headscale.no", "${boss}") == "authenticated"
-        assert weblogin(WAN4, "boss@headscale.no", "${boss}") == "failure"
+        assert weblogin(SVC4, "boss@headscale.no", "${boss}")["type"] == "authenticated"
+        assert weblogin(WAN4, "boss@headscale.no", "${boss}")["type"] == "failure"
+
+    with subtest("web apps: webmail and Stalwart's own pages load, from the store"):
+        # An unknown path answers with the app's index page, so check the type too.
+        page = f"{get} -w '%{{http_code}} %{{content_type}}' https://{PUBLIC}"
+        for path, kind, text in (
+            ("/webmail/", "text/html", '<base href="/webmail/"'),
+            ("/webmail/_next/lite/boot.js", "application/javascript", ""),
+            ("/admin/", "text/html", '<base href="/admin/"'),
+            ("/account/", "text/html", '<base href="/account/"'),
+        ):
+            out = net.succeed(page + path)
+            assert text in out and out.endswith(f"200 {kind}"), out[-300:]
+        logs = mail.succeed("journalctl -u stalwart -o json --output-fields=MESSAGE,URL,REASON")
+        urls = [e["URL"] for e in map(json.loads, logs.splitlines()) if e["MESSAGE"] == "Application resource updated"]
+        assert any("bulwark" in u for u in urls) and all(u.startswith("file:///nix/store/") for u in urls), urls
+        assert "github.com" not in logs, logs
+
+    with subtest("webmail: a normal user logs in, for mail, calendars, contacts and files only"):
+        webmail = f"https://{PUBLIC}/webmail/"
+        scope = "openid offline_access " + " ".join(
+            f"urn:ietf:params:oauth:scope:{s}" for s in ("mail", "contacts", "calendars", "files")
+        )
+        ask = {"client": "bulwark-webmail", "scope": scope}
+        for redirect in ("https://example.org/", f"{webmail}other"):
+            out = weblogin(WAN4, "user@headscale.no", "${user}", redirect=redirect, **ask)
+            assert out["type"] == "invalid", out
+        out = weblogin(WAN4, "user@headscale.no", "wrong", redirect=webmail, **ask)
+        assert out["type"] == "failure", out
+        out = weblogin(WAN4, "user@headscale.no", "${user}", redirect=webmail, **ask)
+        assert out["type"] == "authenticated" and out["location"].startswith(f"{webmail}?"), out
+
+        def token(**form):
+            """A grant from the token endpoint, as a public client."""
+            data = quote(urlencode({"client_id": "bulwark-webmail", **form}))
+            return json.loads(net.succeed(f"{get} -d {data} https://{PUBLIC}/auth/token"))
+
+        code = parse_qs(urlsplit(out["location"]).query)["code"][0]
+        verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+        out = token(grant_type="authorization_code", code=code, redirect_uri=webmail, code_verifier=verifier)
+        out = token(grant_type="refresh_token", refresh_token=out["refresh_token"])
+        for auth, answer in ((f"--oauth2-bearer '{out['access_token']}'", "error"), (login_as, "x:AppPassword/get")):
+            session = json.loads(net.succeed(f"{get} -L {auth} https://{PUBLIC}/.well-known/jmap"))
+            assert session["username"] == "user@headscale.no", session
+            body = json.dumps({
+                "using": ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"],
+                "methodCalls": [["x:AppPassword/get", {
+                    "accountId": session["primaryAccounts"]["urn:ietf:params:jmap:mail"], "ids": None,
+                }, "0"]],
+            })
+            # The webmail's token does not reach the account's credentials.
+            res = net.succeed(f"{get} {auth} -H 'Content-Type: application/json' -d {quote(body)} https://{PUBLIC}/jmap/")
+            assert json.loads(res)["methodResponses"][0][0] == answer, res
 
     net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
 
