@@ -8,6 +8,7 @@ let
   appPorts = [
     56661 # krapage
     56664 # hvor
+    56671 # files
     63464 # asparges
   ];
 in
@@ -18,6 +19,7 @@ in
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
     ./asparges.nix
+    ./files.nix
     ./hvor.nix
     ./krapage.nix
     ./state.nix

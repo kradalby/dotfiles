@@ -961,6 +961,7 @@ in
               webAsparges.baseURL
               "https://kradalby.no"
               "https://hvor.kradalby.no?from=discord"
+              "https://files.kradalby.no"
               "https://www.aspargesgaarden.no"
               "https://xn--aspargesgrden-xfb.no"
               "https://www.xn--aspargesgrden-xfb.no"
