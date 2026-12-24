@@ -10,6 +10,26 @@ let
   tls = "/var/lib/stalwart-tls";
   tailnetName = "stalwart.dalby.ts.net";
   publicName = "mail.kradalby.no";
+  # A domain that moves here. Not enabled, Stalwart makes its DKIM keys but treats it as another
+  # server's: our users' mail for it goes to its MX. README: Moving a domain.
+  moving = name: enable: {
+    inherit name enable;
+    # The certificate names point here only after the move.
+    certificateManagement =
+      if enable then
+        {
+          "@type" = "Automatic";
+          acmeProviderId = "#letsencrypt";
+          subjectAlternativeNames = [
+            "autoconfig"
+            "autodiscover"
+          ];
+        }
+      else
+        { "@type" = "Manual"; };
+    dnsManagement."@type" = "Manual";
+    dkimManagement."@type" = "Automatic";
+  };
 in
 {
   # The Stalwart 1.x module from nixpkgs PR #552103, until it is merged.
@@ -157,6 +177,9 @@ in
             # One RSA-2048 and one Ed25519 key; manual DNS keeps them from rotating.
             dkimManagement."@type" = "Automatic";
           };
+          objects.dalby = moving "dalby.cc" false;
+          objects.kradalby = moving "kradalby.no" false;
+          objects.fap = moving "fap.no" false;
         };
         AiModel = {
           match = [ "name" ];

@@ -106,6 +106,8 @@ pkgs.testers.runNixOSTest {
             ''"example.org. MX 10 mx.example.org."''
             ''"mx.example.org. A 203.0.113.10"''
             ''"mx.example.org. AAAA 2001:db8::10"''
+            # A domain still at its old provider, throughout.
+            ''"dalby.cc. MX 10 mx.example.org."''
           ];
         };
         # The runtime admin the README describes, limited to the tailnet.
@@ -137,13 +139,41 @@ pkgs.testers.runNixOSTest {
                 secret = user;
               }
             ];
+            aliases = [
+              {
+                name = "moving";
+                domainId = "#dalby";
+              }
+            ];
           };
+        };
+        # Pinned here and in `moved`, so the test does not depend on what has moved on the host.
+        services.stalwart.provision.objects.Domain.objects.dalby = {
+          enable = lib.mkForce false;
+          certificateManagement = lib.mkForce { "@type" = "Manual"; };
         };
 
         specialisation.public.configuration.mail.publicListeners = true;
         specialisation.direct.configuration.mail = {
           publicListeners = true;
           inboundSmtp = true;
+        };
+        specialisation.moved.configuration = {
+          mail = {
+            publicListeners = true;
+            inboundSmtp = true;
+          };
+          services.stalwart.provision.objects.Domain.objects.dalby = {
+            enable = lib.mkOverride 40 true;
+            certificateManagement = lib.mkOverride 40 {
+              "@type" = "Automatic";
+              acmeProviderId = "#letsencrypt";
+              subjectAlternativeNames = [
+                "autoconfig"
+                "autodiscover"
+              ];
+            };
+          };
         };
         environment.systemPackages = [
           pkgs.socat
@@ -168,6 +198,8 @@ pkgs.testers.runNixOSTest {
           "mail.kradalby.no"
           "autoconfig.headscale.no"
           "autodiscover.headscale.no"
+          "autoconfig.dalby.cc"
+          "autodiscover.dalby.cc"
         ];
         interfaces.eth1.ipv4.addresses = [
           {
@@ -266,6 +298,7 @@ pkgs.testers.runNixOSTest {
   testScript = ''
     import ipaddress
     import json
+    import re
     from shlex import quote
     from urllib.parse import urlencode
 
@@ -470,6 +503,80 @@ pkgs.testers.runNixOSTest {
     with subtest("dkim: the zone file carries both public keys"):
         out = mail.succeed(f"{cli} query Domain --where name=headscale.no --fields dnsZoneFile --json")
         assert "k=rsa" in out and "k=ed25519" in out, out
+
+    def zone_keys(domain):
+        """The DKIM records Stalwart wants in the domain's DNS."""
+        out = json.loads(mail.succeed(f"{cli} query Domain --where name={domain} --fields dnsZoneFile --json"))
+        return re.findall(r"^\S+_domainkey\S+ IN TXT (?:\([^)]*\)|.*)", out["dnsZoneFile"], re.M)
+
+    def send(sender, rcpt, subject):
+        """One message from our own user, through submission."""
+        net.succeed(f"printf 'From: {sender}\r\nTo: {rcpt}\r\nSubject: {subject}\r\n\r\nhello\r\n' >/tmp/mail")
+        rc, out = smtp(f"smtps://{SVC4}", sender, rcpt, "-u 'user@headscale.no:${user}'")
+        assert rc == 0, out
+
+    def outside():
+        """What a stranger gets on port 25 for the moving address."""
+        return smtp(f"smtp://{WAN4}", "a@example.org", "moving@dalby.cc")
+
+    def left(subject):
+        net.wait_until_succeeds(f"grep -q 'Subject: {subject}' /tmp/sink", timeout=60)
+        return net.succeed("cat /tmp/sink")
+
+    def here(subject):
+        """Is the message in the user's own mailbox?"""
+        return any(
+            net.execute(
+                f"curl -sSk -u 'user@headscale.no:${user}' 'imaps://{SVC4}/{box}?SUBJECT%20{subject}' | grep -q 'SEARCH [0-9]'"
+            )[0] == 0
+            for box in ("INBOX", "Junk%20Mail")
+        )
+
+    net.succeed("systemctl start sink.service")
+    net.wait_until_succeeds("nc -z 203.0.113.10 25")
+
+    with subtest("moving a domain: staged, its mail goes to the old provider although the alias exists"):
+        keys = zone_keys("dalby.cc")
+        assert len(keys) == 2 and "k=rsa" in str(keys) and "k=ed25519" in str(keys), keys
+        account = mail.succeed(f"{cli} query Account --where name=user --fields aliases --json")
+        assert "moving" in account, account
+        send("user@headscale.no", "moving@dalby.cc", "staged")
+        assert "RCPT TO:<moving@dalby.cc>" in left("staged")
+        assert not here("staged")
+        rc, out = outside()
+        assert rc != 0 and "< 550 5.7.1 Relay not allowed." in out, out
+        # Its keys do not sign before DNS has them.
+        send("moving@dalby.cc", "a@example.org", "unsigned")
+        assert "d=dalby.cc" not in left("unsigned")
+
+    with subtest("moving a domain: moved, its mail stays here while the MX is still the old one"):
+        switch("moved")
+        assert zone_keys("dalby.cc") == keys
+        send("user@headscale.no", "moving@dalby.cc", "local")
+        retry(lambda _: here("local"), timeout_seconds=60)
+        assert "Subject: local" not in net.succeed("cat /tmp/sink")
+        net.succeed("printf 'From: a@example.org\r\nSubject: stranger\r\n\r\nhello\r\n' >/tmp/mail")
+        rc, out = outside()
+        assert rc == 0, out
+        retry(lambda _: here("stranger"), timeout_seconds=60)
+        send("moving@dalby.cc", "a@example.org", "signed")
+        assert left("signed").count("d=dalby.cc") >= 2
+        net.wait_until_succeeds(
+            f"{get} 'https://autoconfig.dalby.cc/mail/config-v1.1.xml?emailaddress=moving@dalby.cc' | grep -q '<hostname>{PUBLIC}<'",
+            timeout=120,
+        )
+
+    with subtest("moving a domain: rolled back, its mail goes to the old provider again"):
+        switch("direct")
+        assert zone_keys("dalby.cc") == keys
+        send("user@headscale.no", "moving@dalby.cc", "back")
+        left("back")
+        assert not here("back")
+        rc, out = outside()
+        assert rc != 0 and "< 550 5.7.1 Relay not allowed." in out, out
+
+    net.succeed("systemctl start echo-25.service")
+    net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
 
     with subtest("switches: back off"):
         switch(None)
