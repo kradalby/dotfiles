@@ -2302,6 +2302,37 @@ in
                   description = "No client has completed a backup into this repository for over a day.";
                 };
               }
+              {
+                alert = "ResticMaintenanceStale";
+                # ServiceFailed only sees a run that failed. The offset arm keeps
+                # a new host quiet for one period, yet catches a timer that has
+                # never fired (0). `for` outlasts the timers' random delay, which
+                # also applies to the catch-up run after a long shutdown.
+                expr = ''
+                  time() - systemd_timer_last_trigger_seconds{name=~"restic-(check|prune)-.+\\.timer",name!="restic-check-jotta.timer"} > 8 * 86400
+                  and systemd_timer_last_trigger_seconds offset 8d
+                  or
+                  time() - systemd_timer_last_trigger_seconds{name="restic-check-jotta.timer"} > 32 * 86400
+                  and systemd_timer_last_trigger_seconds offset 32d
+                '';
+                for = "12h";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $labels.name }} on {{ $labels.host }} has stopped firing";
+                  description = "The timer missed its schedule (weekly, or monthly for the Jotta check), so the repository is no longer checked or pruned.";
+                };
+              }
+              {
+                alert = "SystemdTimerMetricsMissing";
+                # Canary for every rule that ages systemd_timer_last_trigger_seconds.
+                expr = ''up{job="systemd"} == 1 unless on (instance) systemd_timer_last_trigger_seconds'';
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Systemd exporter on {{ $labels.host }} is up but systemd_timer_last_trigger_seconds is absent";
+                  description = "The backup timer staleness alerts cannot fire for this host. Check the exporter for a renamed metric or a changed collector.";
+                };
+              }
               # Jotta proxy (rclone serve restic on core.tjoda): the whole
               # fleet's offsite path. Warning tier — the per-client
               # ResticBackupNotSucceedingJotta criticals are the backstop.
