@@ -24,6 +24,7 @@ in
 
   age.secrets.stalwart-admin.file = ../../secrets/stalwart-admin.age;
   age.secrets.stalwart-license.file = ../../secrets/stalwart-license.age;
+  age.secrets.stalwart-anthropic-key.file = ../../secrets/stalwart-anthropic-key.age;
 
   services.stalwart = {
     enable = true;
@@ -39,6 +40,7 @@ in
     };
     credentials.admin = config.age.secrets.stalwart-admin.path;
     credentials.license = config.age.secrets.stalwart-license.path;
+    credentials.anthropic = config.age.secrets.stalwart-anthropic-key.path;
 
     provision = {
       enable = true;
@@ -85,6 +87,11 @@ in
         Enterprise.licenseKey = {
           "@type" = "File";
           filePath = "/run/credentials/stalwart.service/license";
+        };
+        SpamAi = {
+          "@type" = "Enable";
+          mode = "Shadow";
+          tiers = [ { modelId = "#haiku"; } ];
         };
       };
       objects = {
@@ -149,6 +156,21 @@ in
             dnsManagement."@type" = "Manual";
             # One RSA-2048 and one Ed25519 key; manual DNS keeps them from rotating.
             dkimManagement."@type" = "Automatic";
+          };
+        };
+        AiModel = {
+          match = [ "name" ];
+          objects.haiku = {
+            "@type" = "Anthropic";
+            name = "haiku";
+            model = "claude-haiku-5-5";
+            reasoning = "Low";
+            # Leaves room for the one retry within the SpamAi deadline.
+            timeout = 4500;
+            apiKey = {
+              "@type" = "File";
+              filePath = "/run/credentials/stalwart.service/anthropic";
+            };
           };
         };
         Certificate = {

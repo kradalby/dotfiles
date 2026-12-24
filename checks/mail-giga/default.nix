@@ -33,6 +33,7 @@ pkgs.testers.runNixOSTest {
         age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
         # A wrong key leaves the community edition running.
         age.secrets.stalwart-license.path = "${pkgs.writeText "license" "not-a-key"}";
+        age.secrets.stalwart-anthropic-key.path = "${pkgs.writeText "anthropic" "not-a-key"}";
         age.secrets.restic-mail-giga-token.path = "${pkgs.writeText "restic" "vm-test"}";
 
         services.restic.jobs.tjoda.repository = "/srv/repo";
@@ -453,11 +454,21 @@ pkgs.testers.runNixOSTest {
             assert want in out, out
         net.succeed("systemctl start echo-25.service")
 
+    cli = "STALWART_URL=http://[::1]:8080 STALWART_USER=admin STALWART_PASSWORD='${admin}' stalwart-cli"
+
+    # Without a valid licence no model is called.
+    with subtest("spam: the AI filter is provisioned, in shadow mode"):
+        model = json.loads(mail.succeed(f"{cli} query AiModel --json"))
+        spam = json.loads(mail.succeed(f"{cli} get SpamAi --json"))
+        assert model["model"] == "claude-haiku-5-5", model
+        assert spam["mode"] == "Shadow" and spam["tiers"]["0"]["modelId"] == model["id"], spam
+        assert spam["learn"]["@type"] == spam["webSearch"]["@type"] == "Disable", spam
+        # The bare test message above counts as spam.
+        junk = f"imaps://{SVC4}/Junk%20Mail;MAILINDEX=1"
+        net.wait_until_succeeds(f"curl -sSk -u 'boss@headscale.no:${boss}' '{junk}' | grep -q 'keep me'", timeout=60)
+
     with subtest("dkim: the zone file carries both public keys"):
-        out = mail.succeed(
-            "STALWART_URL=http://[::1]:8080 STALWART_USER=admin STALWART_PASSWORD='${admin}'"
-            " stalwart-cli query Domain --where name=headscale.no --fields dnsZoneFile --json"
-        )
+        out = mail.succeed(f"{cli} query Domain --where name=headscale.no --fields dnsZoneFile --json")
         assert "k=rsa" in out and "k=ed25519" in out, out
 
     with subtest("switches: back off"):

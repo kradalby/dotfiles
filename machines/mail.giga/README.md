@@ -74,6 +74,18 @@ STALWART_URL=http://[::1]:8080 STALWART_USER=admin \
 Do not publish it whole: the CAA records stop every other certificate for the
 domain, and `mta-sts` is not on our certificate.
 
+## AI spam filter
+
+Mail the other checks cannot decide goes to Anthropic: addresses, subject,
+links, attachment names and the start of the body, in `Shadow` mode too. The
+verdict is in the `X-Spam-AI` header and the journal; `Shadow` never changes
+the score. To enforce, set `SpamAi.mode` to `Automatic` in `stalwart.nix`.
+
+```sh
+journalctl -u stalwart -g '^AI ' -o json-pretty \
+  --output-fields=MESSAGE,CATEGORY,PROBABILITY,DETAILS,REASON
+```
+
 ## Storage
 
 `/var/lib/stalwart` is the `rpool/data/stalwart` mount; Stalwart does not
@@ -116,4 +128,5 @@ storage and Stalwart modules: the store needs the dataset, the public ports
 follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
 cannot log in from `wan`, a test CA issues the public certificate, Exchange
 clients find the server and log in, port 25 relays nothing, outbound mail is
-DKIM-signed, and a deleted store comes back from restic with its mail.
+DKIM-signed, the AI spam filter is in shadow mode (without a licence it calls
+no model), and a deleted store comes back from restic with its mail.
