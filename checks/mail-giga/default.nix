@@ -149,7 +149,11 @@ pkgs.testers.runNixOSTest {
         hostName = lib.mkForce "net";
         useNetworkd = true;
         firewall.enable = false;
-        hosts."185.243.216.96" = [ "mail.kradalby.no" ];
+        hosts."185.243.216.96" = [
+          "mail.kradalby.no"
+          "autoconfig.headscale.no"
+          "autodiscover.headscale.no"
+        ];
         interfaces.eth1.ipv4.addresses = [
           {
             address = "10.60.30.1";
@@ -360,6 +364,14 @@ pkgs.testers.runNixOSTest {
             net.wait_until_succeeds(f"{get} | grep 'issuer: CN={issuer}'", timeout=120)
             out = net.succeed(get)
             assert f'"authorization_endpoint":"https://{PUBLIC}/' in out, out
+
+    with subtest("autoconfig: both client names are on the certificate and give our ports"):
+        net.succeed("curl -sSk https://localhost:15000/roots/0 -o /tmp/root.pem")
+        get = "curl -sSf --cacert /tmp/root.pem"
+        out = net.succeed(f"{get} 'https://autoconfig.headscale.no/mail/config-v1.1.xml?emailaddress=boss@headscale.no'")
+        assert f"<hostname>{PUBLIC}</hostname>" in out, out
+        assert "<port>993</port>" in out and "<port>465</port>" in out, out
+        net.succeed(f"{get} -o /dev/null https://autodiscover.headscale.no/")
 
     with subtest("web login: the public name admits the tailnet-only admin over the tailnet alone"):
         assert weblogin(SVC4, "boss@headscale.no", "${boss}") == "authenticated"
