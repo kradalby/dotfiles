@@ -137,6 +137,3 @@ follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
 cannot log in from `wan`, a test CA issues the public certificate, port 25
 relays nothing, outbound mail is DKIM-signed, and a deleted store comes back
 from restic with its mail.
-
-The people file adds and adopts accounts; it never removes one or resets its
-password.
