@@ -183,7 +183,7 @@ with builtins;
   "leidenquiz-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   # krapage
-  "krapage-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "krapage-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
   # Shared by the three home.ldn homekit bridges (tag:homekit, reusable —
   # from infrastructure/tailscale authkey_homekit.tf). Root:0400; the bridges
   # read it via LoadCredential.
@@ -197,7 +197,7 @@ with builtins;
   # restic-tjoda's sfiber tsnet node (tag:tjoda, single-use); own key for the
   # same reason as tsnixcache-sfiber-tskey.
   "restic-sfiber-tskey.age".publicKeys = u ++ [ hosts.core-tjoda ];
-  "krapage-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "krapage-env.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # WIFI
   "ldn-wifi.age".publicKeys = u ++ [

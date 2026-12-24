@@ -1,6 +1,6 @@
 # hugin serves the Munin-generated gallery off the 850 EVO. It is a tsnet app
 # (kraweb), so it joins the tailnet as its own node `hugin` and exposes
-# /metrics there — no VIP, same shape as hvor/krapage on core.oracldn.
+# /metrics there — no VIP, same shape as hvor/krapage on web.giga.
 {
   config,
   inputs,
