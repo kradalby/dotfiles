@@ -46,6 +46,15 @@ in
         SystemSettings = {
           defaultHostname = publicName;
           defaultDomainId = "#pilot";
+          # Advertised to mail clients; the default adds POP3 and ManageSieve, which are closed.
+          services = lib.genAttrs [
+            "caldav"
+            "carddav"
+            "imap"
+            "jmap"
+            "smtp"
+            "webdav"
+          ] (_: { });
         };
         DnsResolver = {
           "@type" = "Custom";

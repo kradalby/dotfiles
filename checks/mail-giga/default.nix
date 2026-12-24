@@ -371,6 +371,7 @@ pkgs.testers.runNixOSTest {
         out = net.succeed(f"{get} 'https://autoconfig.headscale.no/mail/config-v1.1.xml?emailaddress=boss@headscale.no'")
         assert f"<hostname>{PUBLIC}</hostname>" in out, out
         assert "<port>993</port>" in out and "<port>465</port>" in out, out
+        assert "pop3" not in out, out
         net.succeed(f"{get} -o /dev/null https://autodiscover.headscale.no/")
 
     with subtest("web login: the public name admits the tailnet-only admin over the tailnet alone"):
