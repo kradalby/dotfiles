@@ -301,7 +301,7 @@ let
     "hvor" = "web-giga";
     "krapage" = "web-giga";
     ${aspargesJob} = "core-oracldn";
-    "leidenquiz-beta" = "core-oracldn";
+    "leidenquiz-beta" = "web-giga";
     "localhost" = "core-oracldn"; # prometheus/alertmanager/grafana/oci-usage on this box
     # github-star-feed binds the freshrss container link's host side
     ${config.containers.freshrss.hostAddress} = "core-oracldn";
@@ -936,7 +936,6 @@ in
               "https://uptime.kradalby.no"
               "https://umami.kradalby.no"
               config.services.asparges.baseURL
-              "https://leidenquiz.kradalby.no"
             ];
           }
           {
@@ -961,6 +960,7 @@ in
               webAsparges.baseURL
               "https://kradalby.no"
               "https://hvor.kradalby.no?from=discord"
+              "https://leidenquiz.kradalby.no"
               "https://files.kradalby.no"
               "https://www.aspargesgaarden.no"
               "https://xn--aspargesgrden-xfb.no"

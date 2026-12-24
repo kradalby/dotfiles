@@ -38,12 +38,11 @@
     ./umami.nix
     ./golink.nix
     ./asparges.nix
-    ./leidenquiz.nix
     ./exporter.nix
   ];
 
   # Moved to web.giga. Until DNS caches expire, pass their visitors on to gw.
-  services.vhost = lib.genAttrs [ "hvor.kradalby.no" "kradalby.no" ] (_: {
+  services.vhost = lib.genAttrs [ "hvor.kradalby.no" "kradalby.no" "leidenquiz.kradalby.no" ] (_: {
     proxyPass = "https://185.243.216.95";
     extraConfig = ''
       proxy_ssl_server_name on;

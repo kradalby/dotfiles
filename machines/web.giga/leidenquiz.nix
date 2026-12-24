@@ -1,3 +1,5 @@
+# leidenquiz.kradalby.no, proxied by gw.giga. Also the tailnet node
+# `leidenquiz-beta`.
 {
   config,
   inputs,
@@ -6,11 +8,16 @@
   ...
 }:
 let
-  domain = "leidenquiz.kradalby.no";
-  listen = "127.0.0.1:56670";
   state = "/var/lib/leidenquiz";
 in
 {
+  imports = [ ../../common/litestream.nix ];
+
+  my.web.stateful.leidenquiz = [
+    "leidenquiz.db"
+    "tailscale/tailscaled.state"
+  ];
+
   age.secrets.leidenquiz-tskey.file = ../../secrets/leidenquiz-tskey.age;
   users.groups.leidenquiz = { };
   users.users.leidenquiz = {
@@ -23,13 +30,22 @@ in
     wantedBy = [ "multi-user.target" ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
+    # Without its data it would begin empty, and ask for a new login.
+    unitConfig = {
+      AssertPathIsMountPoint = state;
+      AssertPathExists = [
+        "${state}/leidenquiz.db"
+        "${state}/tailscale/tailscaled.state"
+      ];
+    };
     serviceConfig = {
       ExecStart = lib.escapeShellArgs [
         (lib.getExe inputs.leidenquiz.packages.${pkgs.stdenv.hostPlatform.system}.default)
         "serve"
         "--hostname=leidenquiz-beta"
-        "--base-url=https://${domain}"
-        "--listen-addr=${listen}"
+        "--base-url=https://leidenquiz.kradalby.no"
+        # The firewall admits gw only (appPorts).
+        "--listen-addr=0.0.0.0:56670"
         "--data-dir=${state}"
         "--ts-key-path=%d/tskey"
       ];
@@ -49,8 +65,6 @@ in
     };
   };
 
-  services.vhost.${domain}.proxyPass = "http://${listen}";
-
   my.litestream.databases = [
     {
       name = "leidenquiz.db";
@@ -62,5 +76,4 @@ in
     after = [ "leidenquiz.service" ];
     wants = [ "leidenquiz.service" ];
   };
-  systemd.services."sqlite-backup-leidenquiz.db".after = [ "leidenquiz.service" ];
 }
