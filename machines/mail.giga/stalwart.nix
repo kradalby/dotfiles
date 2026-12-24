@@ -121,7 +121,12 @@ in
             certificateManagement = {
               "@type" = "Automatic";
               acmeProviderId = "#letsencrypt";
-              subjectAlternativeNames = [ publicName ];
+              # Bare names get the domain appended.
+              subjectAlternativeNames = [
+                publicName
+                "autoconfig"
+                "autodiscover"
+              ];
             };
             dnsManagement."@type" = "Manual";
             # One RSA-2048 and one Ed25519 key; manual DNS keeps them from rotating.

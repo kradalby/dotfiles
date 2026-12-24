@@ -52,6 +52,9 @@ backups, never in Nix.
   to the address of `svc:stalwart`.
 - The recovery admin also answers here, from any address, behind a random
   password. See the TODO at `admin` in `stalwart.nix`.
+- Thunderbird and Outlook find the settings through `autoconfig` and
+  `autodiscover` CNAMEs. Apple Mail does not: enter `mail.kradalby.no`, IMAP
+  993 and SMTP 465, both with TLS, and the full address as the username.
 - DNS is kept by hand in the infrastructure repo. Stalwart makes the DKIM keys
   once and does not rotate them. All records it wants, public keys included:
 
@@ -63,7 +66,7 @@ STALWART_URL=http://[::1]:8080 STALWART_USER=admin \
 ```
 
 Do not publish it whole: the CAA records stop every other certificate for the
-domain, and the `mta-sts` and `autoconfig` names are not on our certificate.
+domain, and `mta-sts` is not on our certificate.
 
 ## Storage
 
