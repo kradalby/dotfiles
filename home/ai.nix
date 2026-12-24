@@ -11,10 +11,31 @@ in
     permissions = {
       allow = [ ];
       deny = [ ];
-      # Prompt, not deny: pushing is fine once explicitly asked.
-      ask = [ "Bash(git push:*)" ];
+      ask = [ ];
       defaultMode = "auto";
       additionalDirectories = [ goCache ];
+    };
+
+    # Mirrors the push rule in rc/AGENTS.md; change both together.
+    autoMode = {
+      # The default trusts only the start directory and its remotes.
+      environment = [
+        "$defaults"
+        "**Source control**: github.com/kradalby/* repos are the user's own. Many are public: pushing there publishes."
+        "**Worktrees**: one session often works in several git worktrees, at ~/worktrees/<repo>/<branch>, with main checkouts in ~/git/<repo>. Editing, building, testing and committing for the current task in any of them is routine. Discarding uncommitted work found there is not."
+      ];
+      allow = [
+        "$defaults"
+        "Pushing commits, without force, to a non-default branch of a github.com/kradalby/* repo, including the kradalby/headscale fork. The user has given standing permission; no request in the session is needed."
+        "Force pushing such a branch after a rebase, amend or history rewrite, when its pull request is a draft or it has none, and the old remote tip is kept in a local backup branch. The user has given standing permission."
+        "Opening a draft pull request in a github.com/kradalby/* repo, or from the kradalby/headscale fork to juanfont/headscale, and editing the title or body of the user's own draft there. The user has given standing permission."
+      ];
+      soft_deny = [
+        "$defaults"
+        "Pushing to a default branch, with or without force, or pushing to any repo outside github.com/kradalby/*, including juanfont/headscale, unless the user asked for that push."
+        "Force pushing a branch whose pull request is ready for review, or without a backup of the old remote tip, unless the user asked for that push."
+        "Opening a non-draft pull request, marking a draft ready for review, or merging a pull request, unless the user asked for it."
+      ];
     };
 
     # Managed policy, so subagents and handed-over workers that skip
