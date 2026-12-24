@@ -5,7 +5,7 @@ let
   sshKeys = import ../../metadata/ssh.nix;
 
   # Ports the apps on this host serve to gw's proxy.
-  appPorts = [ ];
+  appPorts = [ 63464 ]; # asparges
 in
 {
   imports = [
