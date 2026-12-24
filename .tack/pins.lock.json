@@ -69,6 +69,7 @@
     "stalwart-webui": "https://github.com/stalwartlabs/webui/releases/download/{tag}/webui.zip",
     "stirling-pdf": "github:Stirling-Tools/Stirling-PDF",
     "tack": "github:manic-systems/tack",
+    "tailremote": "github:LewisOrton/tailremote",
     "tailscale": "github:tailscale/tailscale/kradalby/nix-5-darwin",
     "tailscale-mcp": "github:tailscale-mcp/tailscale-mcp",
     "tailscale-tools": "github:tailscale/tailscale",
@@ -846,6 +847,21 @@
     "narHash": "sha256-t7rEsteYsjubqro0/5aRFT97Ny4NQu4LDlp8VP88oLs=",
     "lastModified": 1797867960,
     "public": true
+  },
+  "tailremote": {
+    "type": "github",
+    "owner": "LewisOrton",
+    "repo": "tailremote",
+    "rev": "b75aa6816339f813523d1e7cfd919dca2cec2ce3",
+    "narHash": "sha256-c/jTMfn/e9LEkA/PY+hLlNkHVrm44jfH2gSisNoMhh0=",
+    "lastModified": 1797865417,
+    "archive": {
+      "hash": "sha256-dW3V82Cs/GVZy3K3UD0bak5UjJS/6MHnSGbo/+4pCLg=",
+      "outHash": "sha256-F9kvtt5N8lSPaLTO9mgtZ88Dz6KCNmU/d1qlviseqjc="
+    },
+    "public": true,
+    "tag": "v2.4.0",
+    "version": "2.4.0"
   },
   "tailscale": {
     "type": "github",
