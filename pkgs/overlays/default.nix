@@ -51,6 +51,8 @@ in
 
   mcp-picnic = prev.callPackage ./mcp-picnic.nix (pin "mcp-picnic");
 
+  tailremote = prev.callPackage ./tailremote.nix (pin "tailremote");
+
   mcphub = prev.callPackage ./mcphub.nix (pin "mcphub");
 
   mcp-remote = prev.callPackage ./mcp-remote.nix (pin "mcp-remote");
