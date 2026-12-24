@@ -8,13 +8,22 @@
 # buys; it does not protect against root on the running host or its hypervisor.
 #
 # Once per dataset, with the key in setec first (64 hex characters, from
-# `openssl rand -hex 32`) and a grant for this host to `get` it:
+# `openssl rand -hex 32`) as <service>/<site>/zfs-key, and a grant for this
+# host to `get` it:
 #
-#   setec get <secret> | zfs create -o encryption=aes-256-gcm -o keyformat=hex \
-#     -o keylocation=prompt -o mountpoint=/var/lib/<svc> rpool/data/<svc>
+#   setec get <secret> | zfs create -u -o encryption=aes-256-gcm \
+#     -o keyformat=hex -o keylocation=prompt -o canmount=noauto \
+#     -o mountpoint=/var/lib/<svc> rpool/data/<svc>
+#
+# noauto leaves the mount to systemd. Without it zfs-mount.service would mount
+# a plain dataset of that name, and the service would start on it.
 #
 # The dataset needs a `fileSystems` entry with `nofail`: tailscaled starts
 # after local-fs.target, so a mount that target waits for never gets its key.
+#
+# Until the key arrives the service waits and the boot does not finish; a deploy
+# in that state can wait too. Removing an entry unmounts the dataset and stops
+# the service on it.
 #
 # Do not roll back to a generation from before this module while the dataset is
 # encrypted: its initrd asks for the key on the console and waits forever.
@@ -46,8 +55,9 @@ in
     }) cfg;
 
     # The default asks for every key when the pool is imported. For a root pool
-    # that is the initrd, which would wait there forever.
-    boot.zfs.requestEncryptionCredentials = false;
+    # that is the initrd, which would wait there forever. A host adds the
+    # datasets that NixOS itself should unlock.
+    boot.zfs.requestEncryptionCredentials = [ ];
 
     systemd.services = lib.mapAttrs' (
       dataset: secret:
@@ -82,11 +92,17 @@ in
           # so they start by themselves once setec answers. The unit never fails:
           # SystemdUnitActivatingTooLong is the alert.
           RestartMode = "direct";
+          # A dump would put the key on disk.
+          LimitCORE = 0;
         };
-        # Also fails for a plain dataset, whose status is "-".
         script = ''
           set -o pipefail
           dataset=${lib.escapeShellArg dataset}
+          root=$(zfs get -Ho value encryptionroot "$dataset")
+          if [ "$root" != "$dataset" ]; then
+            echo "$dataset has no key of its own: it is plain, or uses its parent's" >&2
+            exit 1
+          fi
           [ "$(zfs get -Ho value keystatus "$dataset")" = available ] \
             || setec get ${lib.escapeShellArg secret} | zfs load-key -L prompt "$dataset"
         '';
