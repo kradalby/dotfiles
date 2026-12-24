@@ -4,7 +4,7 @@ Mail VM on [`core-giga`](../core.giga), running [Stalwart](https://stalw.art).
 Server name `mail.kradalby.no`; pilot domain `headscale.no`. Hours of
 downtime are fine; lost mail is not.
 
-Stalwart 1.3.2 is built from source as the community edition
+Stalwart 1.3.2 is built from source with the Enterprise code
 (`pkgs/overlays/stalwart.nix`), with the NixOS module from a pinned nixpkgs
 PR. Bump the `mail` tack group on its own, never in a fleet-wide update.
 
@@ -52,9 +52,10 @@ backups, never in Nix.
   to the address of `svc:stalwart`.
 - The recovery admin also answers here, from any address, behind a random
   password. See the TODO at `admin` in `stalwart.nix`.
-- Thunderbird and Outlook find the settings through `autoconfig` and
-  `autodiscover` CNAMEs. Apple Mail does not: enter `mail.kradalby.no`, IMAP
-  993 and SMTP 465, both with TLS, and the full address as the username.
+- Thunderbird finds the settings through the `autoconfig` CNAME. Outlook and
+  Apple devices use `autodiscover` with the account type Microsoft Exchange:
+  mail, calendars and contacts in one account. On macOS choose Configure
+  Manually, not Sign In with Microsoft. With 2FA, use an app password.
 - DNS is kept by hand in the infrastructure repo. Stalwart makes the DKIM keys
   once and does not rotate them. All records it wants, public keys included:
 
@@ -108,6 +109,6 @@ Prove a restore from each site before any real domain moves.
 `nix build .#checks.x86_64-linux.mail-giga` boots this host's network,
 storage and Stalwart modules: the store needs the dataset, the public ports
 follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
-cannot log in from `wan`, a test CA issues the public certificate, port 25
-relays nothing, outbound mail is DKIM-signed, and a deleted store comes back
-from restic with its mail.
+cannot log in from `wan`, a test CA issues the public certificate, Exchange
+clients find the server and log in, port 25 relays nothing, outbound mail is
+DKIM-signed, and a deleted store comes back from restic with its mail.
