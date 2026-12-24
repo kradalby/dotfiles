@@ -12,7 +12,7 @@ PR. Bump the `mail` tack group on its own, never in a fleet-wide update.
 
 - Tailnet: `mail-giga` (`tag:mail`). `ssh root@mail-giga`.
 - Admin, IMAP and submission: Tailscale Service `svc:stalwart`,
-  `stalwart.<tailnet>.ts.net`. TUN mode, so Stalwart sees the
+  `https://stalwart.<tailnet>.ts.net/admin`. TUN mode, so Stalwart sees the
   client's address; `stalwart-tailscale` puts the service addresses on `lo`
   and renews the certificate daily. Recovery admin `admin`, password in
   `secrets/stalwart-admin.age`.
@@ -47,9 +47,9 @@ backups, never in Nix.
 
 - Certificate: Stalwart orders and renews it from Let's Encrypt (TLS-ALPN-01).
   `journalctl -u stalwart | grep ACME` shows the orders.
-- Web login, `/admin` too: only on `https://mail.kradalby.no`. An account
-  limited to the tailnet logs in there from a machine that resolves the name
-  to the address of `svc:stalwart`.
+- `mail.kradalby.no` serves mail, IMAP and submission. Web login, `/admin` too,
+  works only on the tailnet name: Stalwart has one address for it. The public
+  web login comes with webmail.
 - The recovery admin also answers here, from any address, behind a random
   password. See the TODO at `admin` in `stalwart.nix`.
 - DNS is kept by hand in the infrastructure repo. Stalwart makes the DKIM keys

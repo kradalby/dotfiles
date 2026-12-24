@@ -29,7 +29,7 @@ in
     package = pkgs.stalwart-mail;
     stateVersion = "26.11";
     # The web login works on this one name only.
-    url = "https://${publicName}";
+    url = "https://${tailnetName}";
     # TODO: off once provisioning works without it; the recovery admin skips allowedIps and 2FA.
     # https://github.com/NixOS/nixpkgs/pull/552103#issuecomment-7680937826
     admin = {

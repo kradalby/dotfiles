@@ -6,6 +6,7 @@ let
   inherit (pkgs) lib;
   admin = "Adm-7hQz!pLw2nXv";
   boss = "Bss-4kTr#mZq8yWe";
+  guest = "Gst-9wPd!tVx3cRn";
   acme = "${pkgs.path}/nixos/tests/common/acme/server";
 in
 pkgs.testers.runNixOSTest {
@@ -120,6 +121,18 @@ pkgs.testers.runNixOSTest {
                   "100.64.0.0/10"
                   "fd7a:115c:a1e0::/48"
                 ];
+              }
+            ];
+          };
+          # An ordinary user, from anywhere.
+          objects.guest = {
+            "@type" = "User";
+            name = "guest";
+            domainId = "#pilot";
+            credentials = [
+              {
+                "@type" = "Password";
+                secret = guest;
               }
             ];
           };
@@ -279,8 +292,8 @@ pkgs.testers.runNixOSTest {
         ).strip()
 
     def weblogin(ip, user, pw):
-        """The web login form's request, on the public name at the given address."""
-        app = f"https://{PUBLIC}/admin"
+        """The web login form's request, on the tailnet name at the given address."""
+        app = f"https://{TAILNET}/admin"
         query = urlencode({
             "response_type": "code",
             "client_id": f"{app}/oauth-client.json",
@@ -291,7 +304,7 @@ pkgs.testers.runNixOSTest {
         })
         body = json.dumps({"type": "authCode", "accountName": user, "accountSecret": pw, "query": query})
         return json.loads(net.succeed(
-            f"curl -sk --resolve {PUBLIC}:443:{ip} -H 'Content-Type: application/json' -d {quote(body)} https://{PUBLIC}/api/auth"
+            f"curl -sk --resolve {TAILNET}:443:{ip} -H 'Content-Type: application/json' -d {quote(body)} https://{TAILNET}/api/auth"
         ))["type"]
 
     def smtp(url, sender, rcpt, opts=""):
@@ -359,11 +372,20 @@ pkgs.testers.runNixOSTest {
             get = f"curl -skv --resolve {name}:443:{ip} https://{name}/.well-known/oauth-authorization-server 2>&1"
             net.wait_until_succeeds(f"{get} | grep 'issuer: CN={issuer}'", timeout=120)
             out = net.succeed(get)
-            assert f'"authorization_endpoint":"https://{PUBLIC}/' in out, out
+            assert f'"authorization_endpoint":"https://{TAILNET}/' in out, out
 
-    with subtest("web login: the public name admits the tailnet-only admin over the tailnet alone"):
+    with subtest("web login: the tailnet-only admin gets in over the tailnet alone"):
         assert weblogin(SVC4, "boss@headscale.no", "${boss}") == "authenticated"
         assert weblogin(WAN4, "boss@headscale.no", "${boss}") == "failure"
+
+    with subtest("web login: the public name shows the page, whose login goes to the tailnet name"):
+        get = f"curl -sSk --resolve {PUBLIC}:443:{WAN4} https://{PUBLIC}"
+        out = net.succeed(f"{get}/ -o /dev/null -w '%{{http_code}} %{{redirect_url}}'")
+        print("public root:", out)
+        assert out.startswith("30") and out.strip().endswith(f"https://{PUBLIC}/account"), out
+        assert "<html" in net.succeed(f"{get}/ -L").lower()
+        out = net.succeed(f"{get}/api/discover/guest@headscale.no")
+        assert f'"authorization_endpoint":"https://{TAILNET}/login"' in out, out
 
     net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
 
@@ -375,6 +397,14 @@ pkgs.testers.runNixOSTest {
             assert rc != 0 and "< 550 " in out, out
         rc, out = smtp(f"smtps://{WAN4}", "boss@headscale.no", "a@example.org")
         assert rc != 0 and "< 503 " in out, out
+
+    with subtest("passwords: IMAP and submission work on the public address"):
+        login_as = "-u 'guest@headscale.no:${guest}'"
+        rc, out = smtp(f"smtps://{WAN4}", "guest@headscale.no", "guest@headscale.no", login_as)
+        assert rc == 0, out
+        net.wait_until_succeeds(
+            f"curl -sSk {login_as} 'imaps://{WAN4}/INBOX;MAILINDEX=1' | grep 'keep me'", timeout=60
+        )
 
     with subtest("smtp: outbound mail is signed and leaves as the public name and address"):
         net.succeed("systemctl start sink.service")
