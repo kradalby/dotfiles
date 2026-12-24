@@ -140,7 +140,6 @@
                 headscale.nixosModules.default
                 golink.nixosModules.default
                 krapage.nixosModules.default
-                hvor.nixosModules.default
                 tasmota-exporter.nixosModules.default
                 homewizard-p1-exporter.nixosModules.default
                 ghdl.nixosModules.default
@@ -253,6 +252,7 @@
               name = "web.giga";
               modules = with inputs; [
                 asparges.nixosModules.default
+                hvor.nixosModules.default
               ];
             };
 

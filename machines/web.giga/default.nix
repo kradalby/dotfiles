@@ -5,7 +5,10 @@ let
   sshKeys = import ../../metadata/ssh.nix;
 
   # Ports the apps on this host serve to gw's proxy.
-  appPorts = [ 63464 ]; # asparges
+  appPorts = [
+    56664 # hvor
+    63464 # asparges
+  ];
 in
 {
   imports = [
@@ -14,6 +17,7 @@ in
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
     ./asparges.nix
+    ./hvor.nix
     ./state.nix
   ];
 
