@@ -1,0 +1,47 @@
+# Rules that need weeks of simulated time. The minute-wise evaluation in
+# tests.yaml would make them take minutes to run.
+rule_files:
+  - "@rules@"
+
+evaluation_interval: 1h
+
+tests:
+  # h1's checks never fire (0) while its weekly prune does. h2 is a new host,
+  # so its unfired timer is not late yet.
+  - name: a restic check or prune timer that stops firing alerts
+    interval: 1h
+    input_series:
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-check-ldn.timer", instance="h1:9558", host="h1"}'
+        values: "0x340"
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-check-jotta.timer", instance="h1:9558", host="h1"}'
+        values: "0x800"
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-prune-ldn.timer", instance="h1:9558", host="h1"}'
+        values: "0x167 604800x167 1209600x167 1814400x167 2419200x167"
+      - series: 'systemd_timer_last_trigger_seconds{name="restic-prune-ldn.timer", instance="h2:9558", host="h2"}'
+        values: "_x125 0x166"
+    alert_rule_test:
+      - eval_time: 8d
+        alertname: ResticMaintenanceStale
+        exp_alerts: []
+      - eval_time: 10d
+        alertname: ResticMaintenanceStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: restic-check-ldn.timer
+              instance: h1:9558
+              host: h1
+            exp_annotations:
+              summary: "restic-check-ldn.timer on h1 has stopped firing"
+              description: "The timer missed its schedule (weekly, or monthly for the Jotta check), so the repository is no longer checked or pruned."
+      - eval_time: 33d
+        alertname: ResticMaintenanceStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: restic-check-jotta.timer
+              instance: h1:9558
+              host: h1
+            exp_annotations:
+              summary: "restic-check-jotta.timer on h1 has stopped firing"
+              description: "The timer missed its schedule (weekly, or monthly for the Jotta check), so the repository is no longer checked or pruned."
