@@ -179,9 +179,9 @@ in
             # One RSA-2048 and one Ed25519 key; manual DNS keeps them from rotating.
             dkimManagement."@type" = "Automatic";
           };
-          objects.dalby = moving "dalby.cc" false;
-          objects.kradalby = moving "kradalby.no" false;
-          objects.fap = moving "fap.no" false;
+          objects.dalby = moving "dalby.cc" true;
+          objects.kradalby = moving "kradalby.no" true;
+          objects.fap = moving "fap.no" true;
         };
         AiModel = {
           match = [ "name" ];
