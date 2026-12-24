@@ -960,6 +960,10 @@ in
               "https://www.kavik.no"
               "https://gw.giga.fap.no"
               "https://giga.fap.no"
+              webAsparges.baseURL
+              "https://www.aspargesgaarden.no"
+              "https://xn--aspargesgrden-xfb.no"
+              "https://www.xn--aspargesgrden-xfb.no"
             ];
           }
           {
