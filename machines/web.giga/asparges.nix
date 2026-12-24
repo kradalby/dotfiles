@@ -1,6 +1,6 @@
 # aspargesgaarden.no, the production node, apart from the beta on core.oracldn:
-# own data, own tailnet identity. GitHub Pages is the public site, so there is
-# no gw vhost; the admin works over the tailnet.
+# own data, own tailnet identity. gw.giga proxies the public site; the admin
+# works over the tailnet.
 {
   config,
   inputs,
@@ -10,20 +10,19 @@
 }:
 let
   cfg = config.services.asparges;
-  tskey = ../../secrets/asparges-giga-tskey.age;
 in
 {
   imports = [ ../../common/litestream.nix ];
 
-  # Inert until the join key exists (infrastructure
-  # tailscale/authkey_asparges_giga.tf).
-  config = lib.mkIf (builtins.pathExists tskey) {
+  config = {
     my.web.stateful.asparges = [
       "asparges.db"
       "image.key"
     ];
 
-    age.secrets.asparges-tskey.file = tskey;
+    # tag:asparges key from infrastructure/tailscale (authkey_asparges_giga.tf).
+    # Root-only; the module reads it via LoadCredential.
+    age.secrets.asparges-tskey.file = ../../secrets/asparges-giga-tskey.age;
 
     services.asparges = {
       enable = true;
@@ -31,11 +30,9 @@ in
       package = inputs.asparges.packages.${pkgs.stdenv.hostPlatform.system}.default;
       hostname = "asparges";
       baseURL = "https://aspargesgaarden.no";
-      # Loopback until the public name moves here.
-      listenAddr = "127.0.0.1:63464";
-      # Off, an edit would announce pages to search engines that GitHub Pages
-      # still serves.
-      noindex = true;
+      # The firewall admits gw only (appPorts).
+      listenAddr = "0.0.0.0:63464";
+      umamiSiteId = (import ../../metadata/umami.nix).asparges.id;
       tailscaleKeyPath = config.age.secrets.asparges-tskey.path;
       # The farm's booking calendar, public; read every 5 minutes.
       calendarURL = "https://calendar.google.com/calendar/ical/klatrerosen.no_hgf7kiksq8hrmilogq5nd6f4rs%40group.calendar.google.com/public/basic.ics";
@@ -72,7 +69,7 @@ in
       after = [ "asparges.service" ];
       serviceConfig = {
         UMask = "0007";
-        ExecStartPre = "${lib.getExe pkgs.curl} -s -o /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://${cfg.listenAddr}/";
+        ExecStartPre = "${lib.getExe pkgs.curl} -s -o /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:63464/";
       };
     };
     # Scraped by core.oracldn over the tailnet.
