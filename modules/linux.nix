@@ -12,6 +12,7 @@
     ./restic-jobs.nix
     ./restic-jobs-linux.nix
     ./setec-secrets.nix
+    ./zfs-setec.nix
     ./sqlite-backup
 
     ./cook-server.nix
