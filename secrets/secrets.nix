@@ -126,6 +126,8 @@ with builtins;
   # Its own tagged single-use join key (infrastructure tailscale/).
   "mail-giga-tskey.age".publicKeys = u ++ mail;
   "stalwart-admin.age".publicKeys = u ++ mail;
+  # Enterprise licence key; must be issued for kradalby.no.
+  "stalwart-license.age".publicKeys = u ++ mail;
   # Models behind the Stalwart spam filter.
   "stalwart-anthropic-key.age".publicKeys = u ++ mail;
   "restic-mail-giga-token.age".publicKeys = u ++ mail;

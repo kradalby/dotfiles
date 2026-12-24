@@ -8,6 +8,11 @@ Stalwart 1.3.2 is built from source with the Enterprise code
 (`pkgs/overlays/stalwart.nix`), with the NixOS module from a pinned nixpkgs
 PR. Bump the `mail` tack group on its own, never in a fleet-wide update.
 
+The licence key in `secrets/stalwart-license.age` must be for `kradalby.no`.
+Without a valid key Stalwart runs as the community edition and logs why.
+Restart `stalwart` after a new key. A store made without the Enterprise code
+does not open with it, or the reverse.
+
 ## Reaching it
 
 - Tailnet: `mail-giga` (`tag:mail`). `ssh root@mail-giga`.

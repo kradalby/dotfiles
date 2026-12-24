@@ -23,6 +23,7 @@ in
   documentation.nixos.enable = false;
 
   age.secrets.stalwart-admin.file = ../../secrets/stalwart-admin.age;
+  age.secrets.stalwart-license.file = ../../secrets/stalwart-license.age;
 
   services.stalwart = {
     enable = true;
@@ -37,9 +38,11 @@ in
       username = "admin";
     };
     credentials.admin = config.age.secrets.stalwart-admin.path;
+    credentials.license = config.age.secrets.stalwart-license.path;
 
     provision = {
       enable = true;
+      enterprise = true;
       package = pkgs.stalwart-mail-cli;
       urls = [ "http://[::1]:8080" ];
       singletons = {
@@ -79,6 +82,10 @@ in
         SpamSettings.spamFilterRulesUrl = "file://${
           pkgs.runCommand "spam-rules.json" { } "gunzip -c ${inputs.stalwart-spam-rules} > $out"
         }";
+        Enterprise.licenseKey = {
+          "@type" = "File";
+          filePath = "/run/credentials/stalwart.service/license";
+        };
       };
       objects = {
         NetworkListener = {
