@@ -106,12 +106,13 @@ pkgs.runCommand "prometheus-rule-tests"
     substitute ${./tests.yaml} tests.yaml \
       --subst-var-by rules ${inlineRules} \
       --subst-var-by sloth ${slothRules}
+    substitute ${./tests-long.yaml} tests-long.yaml --subst-var-by rules ${inlineRules}
     promtool check rules ${inlineRules} ${slothRules} ${aspargesRules}
-    promtool test rules tests.yaml
+    promtool test rules tests.yaml tests-long.yaml
 
     # Enforce docs/conventions/services.md: every inline alert carries a test.
     jq -r '.groups[].rules[] | select(.alert) | .alert' ${inlineRules} | sort -u >alerts.txt
-    grep -oE 'alertname: [A-Za-z0-9]+' tests.yaml | awk '{print $2}' | sort -u >tested.txt
+    grep -ohE 'alertname: [A-Za-z0-9]+' tests.yaml tests-long.yaml | awk '{print $2}' | sort -u >tested.txt
     sort -u ${grandfatheredUntested} >allow.txt
     comm -23 alerts.txt tested.txt >untested.txt
 
