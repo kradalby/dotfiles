@@ -180,7 +180,7 @@ with builtins;
   "asparges-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
   # The same for production (authkey_asparges_giga.tf).
   "asparges-giga-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
-  "leidenquiz-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "leidenquiz-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # krapage
   "krapage-tskey.age".publicKeys = u ++ [ hosts.web-giga ];

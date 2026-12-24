@@ -8,6 +8,7 @@ let
   appPorts = [
     56661 # krapage
     56664 # hvor
+    56670 # leidenquiz
     56671 # files
     63464 # asparges
   ];
@@ -22,6 +23,7 @@ in
     ./files.nix
     ./hvor.nix
     ./krapage.nix
+    ./leidenquiz.nix
     ./state.nix
   ];
 
