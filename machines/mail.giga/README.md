@@ -186,7 +186,7 @@ storage.ldn must run a config that excludes it from its own Jotta backup.
 Without the key, Stalwart and the backups wait. They do not fail, and they
 start by themselves when the key arrives; the key unit tries every 15 seconds.
 SSH works. The boot does not finish, and a deploy activates but reports the key
-unit as failed. `SystemdUnitActivatingTooLong` reports it.
+unit as failed, or waits; Ctrl-C is safe. `SystemdUnitActivatingTooLong` reports it.
 
 ```sh
 journalctl -u zfs-key-rpool-data-stalwart -n 20
@@ -229,18 +229,11 @@ setec get stalwart/giga/zfs-key |
 
 ## Move the store to a new dataset
 
-For a new key. The old snapshots stay behind. Needs free space for a second
-store; check `zfs list -o space rpool`.
+For a new key; it needs free space for a second store. Not between :05 and :15,
+when the snapshot and the backups run.
 
-1. Stop everything that uses the store, and take the last snapshot:
-
-   ```sh
-   systemctl stop sanoid.timer restic-backups-{tjoda,ldn,jotta}.{timer,service} stalwart
-   zfs snapshot rpool/data/stalwart@move
-   ```
-
-2. Make the new key, on dev.ldn. `put` alone changes nothing; `activate` with
-   the version it prints does. The old version stays, for going back:
+1. Make the key, on dev.ldn. `put` alone changes nothing on a secret that
+   exists; `activate` with the version it prints does.
 
    ```sh
    head -c 32 /dev/urandom | basenc --base16 -w0 |
@@ -248,40 +241,16 @@ store; check `zfs list -o space rpool`.
    setec activate stalwart/giga/zfs-key <version>
    ```
 
-   Then copy, on mail.giga. The key is in memory only (`/run`):
-
-   ```sh
-   set -o pipefail
-   (umask 077; secret stalwart/giga/zfs-key >/run/zfs-key)
-   zfs send rpool/data/stalwart@move | zfs receive -u \
-     -o encryption=aes-256-gcm -o keyformat=hex -o keylocation=file:///run/zfs-key \
-     -o canmount=noauto -o mountpoint=/var/lib/stalwart rpool/data/stalwart-new
-   zfs set keylocation=prompt rpool/data/stalwart-new
-   rm /run/zfs-key
-   ```
-
-3. Prove that setec has the right key. Go on only if this succeeds:
-
-   ```sh
-   secret stalwart/giga/zfs-key | zfs load-key -n -L prompt rpool/data/stalwart-new
-   ```
-
-4. Swap, and start:
-
-   ```sh
-   systemctl stop var-lib-stalwart.mount zfs-key-rpool-data-stalwart
-   zfs rename -u rpool/data/stalwart rpool/data/stalwart-old
-   zfs rename -u rpool/data/stalwart-new rpool/data/stalwart
-   systemctl start stalwart stalwart-provision
-   findmnt -no SOURCE /var/lib/stalwart   # rpool/data/stalwart
-   ```
-
-5. Check the mail and run one backup. Then start the four timers.
-   To go back before new mail arrives, swap the names again and activate the
-   old key version. After that, move the store back the same way, or the new
-   mail is lost.
-6. Destroy `rpool/data/stalwart-old` after a few days. Incus snapshots on
-   core-giga hold it longer.
+2. `ssh root@mail-giga bash -s -- copy <machines/mail.giga/move-store.sh`.
+   Mail stays up. Do not reboot from here to the end.
+3. The same with `swap`. Mail goes down for seconds and comes back from the new
+   store, closed to the internet; other servers retry.
+4. Check the mail over the tailnet. Then `open`, or `undo` for the old store.
+   After `undo`, activate the old key version again. After `open` there is no
+   undo: new mail is only in the new store.
+5. Later, `zfs destroy -r rpool/data/stalwart-old`, and delete the old key
+   version: `tag:mail` can read every version. Incus snapshots on core-giga hold
+   the old store longer.
 
 ## Restore
 
@@ -297,8 +266,10 @@ findmnt -no SOURCE /var/lib/stalwart
 systemctl stop restic-backups-{tjoda,ldn,jotta}.timer stalwart
 zfs snapshot rpool/data/stalwart@before-restore
 restic-tjoda snapshots
-restic-tjoda restore latest:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
-systemctl start stalwart
+# The newest snapshot from before the damage; `latest` may already hold it.
+restic-tjoda restore <id>:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
+# Stopping stalwart stopped stalwart-provision too, and nothing else starts it.
+systemctl start stalwart stalwart-provision
 ```
 
 Check the mail, then:
