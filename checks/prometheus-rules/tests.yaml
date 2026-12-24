@@ -1948,3 +1948,37 @@ tests:
             exp_annotations:
               summary: "Litestream on h1 has no passed restore test on record"
               description: "No restore of its replicas has been proven. Run litestream-restore-test.service on the host and check its log."
+
+  # h1 runs sanoid but lost its series; h2's series must not hide it. h3 does
+  # not run sanoid.
+  - name: a sanoid host without snapshot metrics alerts
+    interval: 1m
+    input_series:
+      - series: 'up{job="nodes", instance="h1:9100", host="h1", target="h1"}'
+        values: "1x60"
+      - series: 'up{job="nodes", instance="h2:9100", host="h2", target="h2"}'
+        values: "1x60"
+      - series: 'up{job="nodes", instance="h3:9100", host="h3", target="h3"}'
+        values: "1x60"
+      - series: 'systemd_unit_state{name="sanoid.timer", state="active", instance="h1:9558", host="h1", target="h1"}'
+        values: "1x60"
+      - series: 'systemd_unit_state{name="sanoid.timer", state="active", instance="h2:9558", host="h2", target="h2"}'
+        values: "1x60"
+      - series: 'zfs_snapshot_newest_creation_seconds{dataset="tank/data", instance="h2:9100", host="h2", target="h2"}'
+        values: "0+60x60"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: ZfsSnapshotMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: nodes
+              instance: h1:9100
+              host: h1
+              target: h1
+            exp_annotations:
+              summary: "h1 runs sanoid but zfs_snapshot_newest_creation_seconds is absent"
+              description: "ZfsSnapshotStale cannot fire for this host. Check sanoid-exporter.service and the node-exporter textfile collector."
+      - eval_time: 40m
+        alertname: ZfsSnapshotStale
+        exp_alerts: []
