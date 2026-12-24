@@ -67,6 +67,9 @@ in
           "XDG_CURRENT_DESKTOP=sway"
         ];
         ExecStart = "${pkgs.sway}/bin/sway";
+        # Else the target outlives a crashed Sway, and its units keep talking
+        # to the dead one.
+        ExecStopPost = "${pkgs.systemd}/bin/systemctl --user stop sway-session.target graphical-session.target";
         Restart = "always";
         RestartSec = 5;
       };
