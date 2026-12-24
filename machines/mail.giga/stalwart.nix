@@ -22,8 +22,8 @@ in
   # The module's manual chapter has no redirects in our nixpkgs, so the manual fails to build.
   documentation.nixos.enable = false;
 
-  age.secrets.stalwart-admin.file = ../../secrets/stalwart-admin.age;
   age.secrets.stalwart-people.file = ../../secrets/stalwart-people.age;
+  age.secrets.stalwart-admin.file = ../../secrets/stalwart-admin.age;
 
   services.stalwart = {
     enable = true;

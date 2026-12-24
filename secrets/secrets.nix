@@ -125,8 +125,8 @@ with builtins;
   # mail.giga faces the internet: like hermes, out of `hosts` and `global`.
   # Its own tagged single-use join key (infrastructure tailscale/).
   "mail-giga-tskey.age".publicKeys = u ++ mail;
-  "stalwart-admin.age".publicKeys = u ++ mail;
   "stalwart-people.age".publicKeys = u ++ mail;
+  "stalwart-admin.age".publicKeys = u ++ mail;
   "restic-mail-giga-token.age".publicKeys = u ++ mail;
   # x11vnc password; macOS Screen Sharing refuses no-auth VNC.
   "hermes-vnc.age".publicKeys = u ++ hermes;

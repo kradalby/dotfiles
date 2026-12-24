@@ -29,9 +29,9 @@ pkgs.testers.runNixOSTest {
       options.age.secrets = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
 
       config = {
-        age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
         # Written by the test, which changes it.
         age.secrets.stalwart-people.path = "/run/people";
+        age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
         age.secrets.restic-mail-giga-token.path = "${pkgs.writeText "restic" "vm-test"}";
 
         services.restic.jobs.tjoda.repository = "/srv/repo";
