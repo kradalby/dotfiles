@@ -382,6 +382,32 @@ it.
 
 Prove a restore from each site before any real domain moves.
 
+## Lost VM or lost key
+
+An empty store has no accounts. Port 25 then answers every sender with a
+permanent `550`, and that mail is lost. While the port is closed, other servers
+retry for days. So mail stays closed until the restore is checked.
+
+If the key is gone but the store is still mounted, do not reboot:
+[move the store](#move-the-store-to-a-new-dataset) to a new key. That does not
+need the old one. Else:
+
+1. Set `mail.publicListeners` and `mail.inboundSmtp` to `false` in `default.nix`,
+   and merge.
+2. Lost VM: make a new one, see
+   [core.giga](../core.giga/README.md#bringing-up-a-guest), then
+   [First deploy](#first-deploy).
+
+   Lost key: deploy first, so that the ports are closed. Then
+   `zfs rename -u rpool/data/stalwart rpool/data/stalwart-locked`, put a new key in
+   setec and activate it, and create the dataset (command in
+   [`zfs-setec.nix`](../../modules/zfs-setec.nix)). Stalwart starts on it by
+   itself. Deploy again, for the next boot.
+
+3. [Restore](#restore). The newest backups may be of the empty store.
+4. Check the mail through a tunnel, `ssh -L 8443:localhost:443 root@mail-giga`.
+5. Set both switches back to `true`, merge and deploy.
+
 ## Test
 
 `nix build .#checks.x86_64-linux.mail-giga` boots this host's network,
