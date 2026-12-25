@@ -22,6 +22,12 @@
   # next boot asks for the key on the console, forever.
   boot.zfs.requestEncryptionCredentials = [ ];
 
+  # The mount alone is no proof: ZFS may have mounted a plain dataset by itself.
+  systemd.services.zfs-key-rpool-data-stalwart = {
+    requiredBy = [ "stalwart.service" ];
+    before = [ "stalwart.service" ];
+  };
+
   # A dump would put mail on the plain root.
   systemd.services.stalwart.serviceConfig.LimitCORE = 0;
 

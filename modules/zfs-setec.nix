@@ -15,8 +15,14 @@
 #     -o keyformat=hex -o keylocation=prompt -o canmount=noauto \
 #     -o mountpoint=/var/lib/<svc> rpool/data/<svc>
 #
-# noauto leaves the mount to systemd. Without it zfs-mount.service would mount
-# a plain dataset of that name, and the service would start on it.
+# noauto leaves the mount to systemd. Without it zfs-mount.service mounts a plain
+# dataset of that name, and the mount is no proof of a key. So the service also
+# waits for the key unit itself, which the host sets on that unit:
+#
+#   systemd.services.zfs-key-rpool-data-<svc> = {
+#     requiredBy = [ "<svc>.service" ];
+#     before = [ "<svc>.service" ];
+#   };
 #
 # The dataset needs a `fileSystems` entry with `nofail`: tailscaled starts
 # after local-fs.target, so a mount that target waits for never gets its key.
