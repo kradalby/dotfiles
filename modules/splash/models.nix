@@ -145,8 +145,17 @@ pkgs.writeShellApplication {
       if verify_file "$path" "$bytes" "$sha256" "$record"; then
         return
       fi
-      if [[ ! -e "$path" && ! -L "$path" ]] && import_cached_file "$path" "$bytes" "$sha256" "$record"; then
-        return
+      local repo_dir="''${snapshot%/snapshots/*}"
+      if [[ ! -e "$path" && ! -L "$path" ]]; then
+        # Hub LFS blobs survive revision changes that leave the weights unchanged.
+        local blob="$repo_dir/blobs/$sha256"
+        if [[ ! -L "$repo_dir" && ! -L "$repo_dir/blobs" && ! -L "$blob" ]] &&
+           verify_file "$blob" "$bytes" "$sha256" "$record"; then
+          mkdir -p -- "$(dirname -- "$path")"
+          ln -sT -- "$blob" "$path"
+          return
+        fi
+        if import_cached_file "$path" "$bytes" "$sha256" "$record"; then return; fi
       fi
 
       if [[ -e "$path" && ! -f "$path" && ! -L "$path" ]]; then
@@ -155,14 +164,13 @@ pkgs.writeShellApplication {
       fi
       # Other selections may already publish this revision, even when the file is absent.
       # Keep partial transfers across retries. The sync lock gives this file one writer.
-      local stage="$cache/.repair/$sha256" staged candidate dest="$path" repo_dir
+      local stage="$cache/.repair/$sha256" staged candidate dest="$path"
       hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage"
       trap 'rm -rf -- "$stage"' EXIT
       staged="$stage/''${path#"$cache/"}"
       candidate=$(realpath -e -- "$staged")
       if [[ -L "$staged" && ( -L "$path" || ! -e "$path" ) ]]; then
         # Only replace the Hub blob named by the fresh snapshot, never an arbitrary link target.
-        repo_dir="''${snapshot%/snapshots/*}"
         dest="$repo_dir/blobs/''${candidate##*/}"
         if [[ -L "$repo_dir" || -L "$repo_dir/blobs" || -L "$dest" ]] ||
            [[ "$candidate" != "$(realpath -m -- "$stage/''${dest#"$cache/"}")" ]] ||

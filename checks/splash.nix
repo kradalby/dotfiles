@@ -83,6 +83,9 @@ let
     test ! -e "$dest" && test ! -L "$dest" || exit 3
     mkdir -p "$(dirname "$dest")"
     blob="$7/models--$repo/blobs/''${3##*/}"
+    if [[ "$3" = Q4/shard.gguf ]]; then
+      blob="$7/models--$repo/blobs/${fixture.target.files."Q4/shard.gguf".sha256}"
+    fi
     mkdir -p "$(dirname "$blob")"
     if [[ -f "$TMPDIR/interrupt" ]]; then
       printf 12 > "$blob.incomplete"
@@ -118,6 +121,16 @@ let
   proxy = pkgs.writeText "Caddyfile" (proxyFor cfg);
   systemProxy = proxyFor system.config.services.splash;
   sync = makeSync fixture;
+  nextRevision = makeSync (
+    fixture
+    // {
+      target = fixture.target // {
+        revision = lib.concatStrings (lib.replicate 40 "c");
+        projector = null;
+        files = { inherit (fixture.target.files) "Q4/shard.gguf"; };
+      };
+    }
+  );
   syncTextOnly = makeSync (
     fixture
     // {
@@ -336,6 +349,11 @@ pkgs.runCommand "splash-check" { } ''
   test "$(readlink "$target/shard.gguf")" = "$blob"
   test "$(cat "$blob")" = 12345
   test -z "$(ls -A "$TMPDIR/models/hub/.repair")"
+  # A metadata-only revision must reuse verified Hub blobs without a transfer.
+  sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe nextRevision} > sync-next
+  bash sync-next
+  test "$TMPDIR/models${lib.removePrefix "/splash-test-models" nextRevision.modelPath}/shard.gguf" -ef "$blob"
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 9
   rm "$TMPDIR/resume"
   unlink "$blob"
   bash sync
