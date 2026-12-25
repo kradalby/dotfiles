@@ -81,7 +81,10 @@ let
     esac
     repo="''${2/\//--}"
     dest="$7/models--$repo/snapshots/$5/$3"
-    test ! -e "$dest" && test ! -L "$dest" || exit 3
+    if [[ -f "$dest" ]]; then
+      touch "$TMPDIR/reused-stage"
+      exit 0
+    fi
     mkdir -p "$(dirname "$dest")"
     blob="$7/models--$repo/blobs/''${3##*/}"
     if [[ "$3" = Q4/shard.gguf ]]; then
@@ -405,6 +408,23 @@ pkgs.runCommand "splash-check" { } ''
   bash sync
   test "$(cat "$target/shard.gguf")" = 12345
   test "$(wc -l < "$TMPDIR/downloads")" -eq "$count"
+  repo="$TMPDIR/moved/hub/models--test--model"
+  mv "$repo/blobs" "$repo/weights"
+  ln -s weights "$repo/blobs"
+  unlink "$target/shard.gguf"
+  expect_sync_failure "Unexpected blob directory link must fail before transfer"
+  test "$(wc -l < "$TMPDIR/downloads")" -eq "$count"
+  unlink "$repo/blobs"
+  # Fail after transfer, then reuse the completed stage on retry.
+  touch "$repo/blobs"
+  expect_sync_failure "Expected blocked blob directory to prevent publication"
+  unlink "$repo/blobs"
+  mv "$repo/weights" "$repo/blobs"
+  unlink "$repo/blobs/${fixture.target.files."Q4/shard.gguf".sha256}"
+  bash sync
+  test -f "$TMPDIR/reused-stage"
+  test "$(cat "$target/shard.gguf")" = 12345
+  count=$(wc -l < "$TMPDIR/downloads")
   printf 'other' > "$TMPDIR/unrelated"
   ln -sfT "$TMPDIR/unrelated" "$target/shard.gguf"
   expect_sync_failure "Unexpected link target must not be overwritten"

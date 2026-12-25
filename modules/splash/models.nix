@@ -146,14 +146,15 @@ pkgs.writeShellApplication {
         return
       fi
       local repo_dir="''${snapshot%/snapshots/*}"
-      if [[ -L "$path" && "$(dirname -- "$(realpath -m -- "$path")")" != "$(realpath -m -- "$repo_dir/blobs")" ]]; then
+      if [[ -L "$repo_dir" || -L "$repo_dir/blobs" ]] ||
+         [[ -L "$path" && "$(dirname -- "$(realpath -m -- "$path")")" != "$(realpath -m -- "$repo_dir/blobs")" ]]; then
         printf 'Unexpected model link: %s\n' "$path" >&2
         return 1
       fi
       if [[ ! -e "$path" && ! -L "$path" ]]; then
         # Hub LFS blobs survive revision changes that leave the weights unchanged.
         local blob="$repo_dir/blobs/$sha256"
-        if [[ ! -L "$repo_dir" && ! -L "$repo_dir/blobs" && ! -L "$blob" ]] &&
+        if [[ ! -L "$blob" ]] &&
            verify_file "$blob" "$bytes" "$sha256" "$record"; then
           mkdir -p -- "$(dirname -- "$path")"
           ln -srT -- "$blob" "$path"
@@ -172,13 +173,12 @@ pkgs.writeShellApplication {
       mkdir -p -- "$stage"
       touch -- "$stage"
       hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage"
-      trap 'rm -rf -- "$stage"' EXIT
       staged="$stage/''${path#"$cache/"}"
       candidate=$(realpath -e -- "$staged")
       if [[ -L "$staged" && ( -L "$path" || ! -e "$path" ) ]]; then
         # Only replace the Hub blob named by the fresh snapshot, never an arbitrary link target.
         dest="$repo_dir/blobs/''${candidate##*/}"
-        if [[ -L "$repo_dir" || -L "$repo_dir/blobs" || -L "$dest" ]] ||
+        if [[ -L "$dest" ]] ||
            [[ "$candidate" != "$(realpath -m -- "$stage/''${dest#"$cache/"}")" ]] ||
            [[ -L "$path" && "$(realpath -m -- "$path")" != "$(realpath -m -- "$dest")" ]]; then
           printf 'Unexpected model link: %s\n' "$path" >&2
@@ -187,6 +187,7 @@ pkgs.writeShellApplication {
       fi
       mkdir -p -- "$(dirname -- "$dest")"
       if ! publish_file "$candidate" "$dest" "$bytes" "$sha256" "$record"; then
+        rm -rf -- "$stage"
         printf 'Model verification or publication failed for %s\n' "$file" >&2
         return 1
       fi
@@ -194,6 +195,7 @@ pkgs.writeShellApplication {
         mkdir -p -- "$(dirname -- "$path")"
         ln -srT -- "$dest" "$path"
       fi
+      rm -rf -- "$stage"
     )
 
     ${syncSource target}
