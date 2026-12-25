@@ -12,6 +12,7 @@ in
 
     ./network.nix
     ./restic.nix
+    ./restore-test.nix
     ./stalwart.nix
     ./storage.nix
   ];
