@@ -26,9 +26,15 @@ let
       "${archive}-*"
       "${copy}.new*"
     ];
-    # An archive: no snapshot is ever forgotten, so a damaged or emptied file
-    # can never push out a good copy.
-    pruneOpts = [ ];
+    # `restic-<site> tag --add final <id>` keeps the proven last archive for
+    # good, whatever happens to the file later.
+    pruneOpts = [
+      "--keep-tag final"
+      "--keep-hourly 24"
+      "--keep-daily 90"
+      "--keep-monthly 12"
+      "--keep-yearly 75"
+    ];
     # Not all at once: this guest has too little memory for three restics.
     timerConfig.OnCalendar = "*:${minute}";
   };
