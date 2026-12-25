@@ -306,13 +306,13 @@ incus exec core-giga:mail --env PATH=/run/current-system/sw/bin -- bash
 
 1. Remove the node `mail-giga` from the tailnet, at once. That cuts the key and
    the backup servers. Removing only the grant leaves the backups reachable.
-2. Was the key fetched since the copy was made? On ts1p.ldn:
+2. Was the key fetched since the copy was made? On ts1p.ldn and ts1p.giga:
    `grep stalwart/giga/zfs-key /var/lib/ts1p/audit.log`. Our own boots are in
    there too.
-   If ts1p.ldn or its 1Password token may be taken too, or you cannot get into
-   the tailnet admin, revoke setec's access to 1Password:
+   If a ts1p host or its 1Password token may be taken too, or you cannot get into
+   the tailnet admin, revoke setec's access to 1Password, for both hosts:
    [ts1p.ldn](../ts1p.ldn/README.md). That cuts off every host, not only this
-   one, and only once ts1p is stopped too: it goes on from memory.
+   one, and only once ts1p is stopped on both: it goes on from memory.
 3. Replace what the root disk holds in plain. First the VM's SSH host key, also
    in `secrets/secrets.nix`, and `ragenix --rules secrets/secrets.nix -r`: this
    repo is public, and the old key decrypts every new secret made for it. Then
