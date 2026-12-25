@@ -372,7 +372,9 @@ pkgs.testers.runNixOSTest {
     start_all()
     for unit in ("dnsmasq", "echo-25", "echo-80"):
         net.wait_for_unit(f"{unit}.service")
-    mail.wait_for_unit("multi-user.target")
+    # Not multi-user.target: the key unit holds that until the store exists.
+    mail.wait_for_unit("network-online.target")
+    mail.wait_for_unit("unbound.service")
 
     with subtest("network: NICs named by MAC, both families out through wan"):
         mail.wait_until_succeeds(f"ip -4 addr show dev dmz | grep -q {DMZ4}/24")
