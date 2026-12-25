@@ -28,13 +28,13 @@ in
         "$defaults"
         "Pushing commits, without force, to a non-default branch of a github.com/kradalby/* repo, including the kradalby/headscale fork. The user has given standing permission; no request in the session is needed."
         "Force pushing such a branch after a rebase, amend or history rewrite, when its pull request is a draft or it has none, and the old remote tip is kept in a local backup branch. The user has given standing permission."
-        "Force pushing such a branch when its pull request, in a github.com/kradalby/* repo, is ready for review, if the push only rebases it onto its base branch, conflict fixes included, and the old remote tip is kept in a local backup branch. The user has given standing permission."
+        "Force pushing such a branch when its pull request, in a github.com/kradalby/* repo, is ready for review, if the push only rebases it onto its base branch or folds in fixes for merge conflicts, failing CI or lint, and the old remote tip is kept in a local backup branch. The user has given standing permission."
         "Opening a draft pull request in a github.com/kradalby/* repo, or from the kradalby/headscale fork to juanfont/headscale, and editing the title or body of the user's own draft there. The user has given standing permission."
       ];
       soft_deny = [
         "$defaults"
         "Pushing to a default branch, with or without force, or pushing to any repo outside github.com/kradalby/*, including juanfont/headscale, unless the user asked for that push."
-        "Force pushing a branch without a backup of the old remote tip, or one whose pull request is ready for review for more than a rebase onto its base branch, unless the user asked for that push."
+        "Force pushing a branch without a backup of the old remote tip, or one whose pull request is ready for review for more than a rebase onto its base branch or fixes for merge conflicts, failing CI or lint, unless the user asked for that push."
         "Opening a non-draft pull request, marking a draft ready for review, or merging a pull request, unless the user asked for it."
       ];
     };
