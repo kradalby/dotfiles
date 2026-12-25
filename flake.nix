@@ -524,12 +524,14 @@
           secrets-sync =
             let
               allFiles = builtins.attrNames (builtins.readDir ./secrets);
-              # secrets.nix is the rules file; .gitattributes marks .age binary.
+              # secrets.nix is the rules file; .gitattributes marks .age binary;
+              # pq/ holds the recipients that age-update-key collects.
               onDisk = pkgs.lib.filter (
                 n:
                 !(pkgs.lib.elem n [
                   "secrets.nix"
                   ".gitattributes"
+                  "pq"
                 ])
               ) allFiles;
               declared = builtins.attrNames (import ./secrets/secrets.nix);

@@ -113,7 +113,16 @@
       age-update-key = ''
         set host $argv[1]
         set hostDash (echo $host | ${pkgs.gnused}/bin/sed 's/\./-/g')
-        ssh root@$hostDash cat /etc/age/host-pq.pub >pq/$hostDash.pub
+        # Some hosts refuse root over SSH; the public half is world-readable.
+        set pub (ssh root@$hostDash cat /etc/age/host-pq.pub; or ssh $hostDash cat /etc/age/host-pq.pub)
+        or return
+        # agenix silently skips an empty recipient, which would lock the host out.
+        if not string match -q 'age1pq1*' -- "$pub"
+          echo "$hostDash: no post-quantum recipient" >&2
+          return 1
+        end
+        mkdir -p pq
+        and echo $pub >pq/$hostDash.pub
         and echo "pq/$hostDash.pub: "(head -c 20 pq/$hostDash.pub)…
       '';
 
