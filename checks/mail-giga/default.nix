@@ -11,6 +11,14 @@ let
   setec = "http://127.0.0.1:8200";
   zfsKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
   acme = "${pkgs.path}/nixos/tests/common/acme/server";
+  relay = "mail-eu.smtp2go.com";
+  relayPassword = "Rly-3wGt!kNb6sHd";
+  # One trusted CA, a certificate for the relay and one for another name.
+  relayCerts = pkgs.runCommand "relay-certs" { nativeBuildInputs = [ pkgs.minica ]; } ''
+    mkdir $out && cd $out
+    minica --domains ${relay}
+    minica --domains imposter.example
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "mail-giga";
@@ -23,6 +31,7 @@ pkgs.testers.runNixOSTest {
         ../../common/firewall.nix
         ../../common/network.nix
         ../../machines/mail.giga/network.nix
+        ../../machines/mail.giga/relay.nix
         ../../machines/mail.giga/restic.nix
         ../../machines/mail.giga/storage.nix
         ../../machines/mail.giga/stalwart.nix
@@ -38,6 +47,7 @@ pkgs.testers.runNixOSTest {
         # A wrong key leaves the community edition running.
         age.secrets.stalwart-license.path = "${pkgs.writeText "license" "not-a-key"}";
         age.secrets.stalwart-anthropic-key.path = "${pkgs.writeText "anthropic" "not-a-key"}";
+        age.secrets.smtp2go.path = "${pkgs.writeText "smtp2go" relayPassword}";
         age.secrets.restic-mail-giga-token.path = "${pkgs.writeText "restic" "vm-test"}";
 
         systemd.services.setec = {
@@ -110,7 +120,10 @@ pkgs.testers.runNixOSTest {
           esac
         '';
         # Pebble on net stands in for Let's Encrypt.
-        security.pki.certificateFiles = [ "${acme}/ca.cert.pem" ];
+        security.pki.certificateFiles = [
+          "${acme}/ca.cert.pem"
+          "${relayCerts}/minica.pem"
+        ];
         networking.hosts."185.243.216.1" = [ "acme.test" ];
         services.stalwart.provision = {
           objects.AcmeProvider.objects.letsencrypt.directory = lib.mkForce "https://acme.test/dir";
@@ -129,6 +142,8 @@ pkgs.testers.runNixOSTest {
             ''"mx.example.org. AAAA 2001:db8::10"''
             # A domain still at its old provider, throughout.
             ''"dalby.cc. MX 10 mx.example.org."''
+            ''"gmail.com. MX 10 mx.example.org."''
+            ''"${relay}. A 203.0.113.10"''
           ];
         };
         # The runtime admin the README describes, limited to the tailnet.
@@ -195,6 +210,16 @@ pkgs.testers.runNixOSTest {
               ];
             };
           };
+        };
+        specialisation.relay.configuration.mail = {
+          publicListeners = true;
+          inboundSmtp = true;
+          smtp2goRelay = true;
+        };
+        specialisation.relay-off.configuration.mail = {
+          publicListeners = true;
+          inboundSmtp = true;
+          smtp2goRelay = false;
         };
         environment.systemPackages = [
           pkgs.socat
@@ -283,19 +308,19 @@ pkgs.testers.runNixOSTest {
           enable-ra = true;
         };
       };
-      # Answers with the caller's address.
-      systemd.services = {
-        # The far mail server: logs the caller and what it sends.
-        sink = {
-          conflicts = [ "echo-25.service" ];
-          serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP4-LISTEN:25,fork,reuseaddr EXEC:${pkgs.writeShellScript "sink" ''
-            echo "peer $SOCAT_PEERADDR" >>/tmp/sink
+      systemd.services =
+        let
+          # A far mail server: logs the caller and what it sends.
+          sink = pkgs.writeShellScript "sink" ''
+            echo "peer $SOCAT_PEERADDR" >>$LOG
             echo "220 mx.example.org"
             data=
             while read -r line; do
               line=''${line%$'\r'}
-              echo "$line" >>/tmp/sink
+              echo "$line" >>$LOG
               case "$data$line" in
+                EHLO*) printf '250-mx.example.org\r\n250 AUTH PLAIN\r\n' ;;
+                AUTH*) echo "235 ok" ;;
                 DATA) data=1; echo "354 go" ;;
                 1.) data=; echo "250 ok" ;;
                 1*) ;;
@@ -303,13 +328,27 @@ pkgs.testers.runNixOSTest {
                 *) echo "250 ok" ;;
               esac
             done
-          ''}";
-        };
-      }
-      // lib.genAttrs [ "echo-25" "echo-80" ] (name: {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP6-LISTEN:${lib.removePrefix "echo-" name},ipv6only=0,fork,reuseaddr EXEC:${pkgs.writeShellScript "peer" "echo $SOCAT_PEERADDR"}";
-      });
+          '';
+          smtp2go = cert: other: {
+            conflicts = [ "${other}.service" ];
+            environment.LOG = "/tmp/relay";
+            serviceConfig.ExecStart = "${pkgs.socat}/bin/socat OPENSSL-LISTEN:465,fork,reuseaddr,verify=0,cert=${relayCerts}/${cert}/cert.pem,key=${relayCerts}/${cert}/key.pem EXEC:${sink}";
+          };
+        in
+        {
+          sink = {
+            conflicts = [ "echo-25.service" ];
+            environment.LOG = "/tmp/sink";
+            serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP4-LISTEN:25,fork,reuseaddr EXEC:${sink}";
+          };
+          smtp2go = smtp2go relay "imposter";
+          imposter = smtp2go "imposter.example" "smtp2go";
+        }
+        # Answers with the caller's address.
+        // lib.genAttrs [ "echo-25" "echo-80" ] (name: {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP6-LISTEN:${lib.removePrefix "echo-" name},ipv6only=0,fork,reuseaddr EXEC:${pkgs.writeShellScript "peer" "echo $SOCAT_PEERADDR"}";
+        });
       environment.systemPackages = [
         pkgs.curl
         pkgs.netcat
@@ -317,6 +356,7 @@ pkgs.testers.runNixOSTest {
     };
 
   testScript = ''
+    import base64
     import ipaddress
     import json
     import re
@@ -610,6 +650,12 @@ pkgs.testers.runNixOSTest {
     def queue():
         return [json.loads(line)["id"] for line in mail.succeed(f"{cli} query QueuedMessage --json").splitlines()]
 
+    def retry_now():
+        # An attempt that just failed is still being saved.
+        mail.sleep(2)
+        for message in queue():
+            mail.succeed(f"{cli} update QueuedMessage {message} --field nextRetry=2020-01-01T00:00:00Z")
+
     def left(subject):
         net.wait_until_succeeds(f"grep -q 'Subject: {subject}' /tmp/sink", timeout=60)
         return net.succeed("cat /tmp/sink")
@@ -665,8 +711,7 @@ pkgs.testers.runNixOSTest {
         # The list and the catch-all outlive the deploy.
         for name in ("moving", "list", "nobody"):
             stranger(name)
-        for message in queue():
-            mail.succeed(f"{cli} update QueuedMessage {message} --field nextRetry=2020-01-01T00:00:00Z")
+        retry_now()
         retry(lambda _: here("queued-moving"), timeout_seconds=60)
         # Lists and catch-alls resolve only when a message comes in, so these two bounce.
         retry(lambda _: queue() == [], timeout_seconds=60)
@@ -689,6 +734,34 @@ pkgs.testers.runNixOSTest {
         assert rc != 0 and "< 550 5.7.1 Relay not allowed." in out, out
         # What came in while it was here stays readable.
         assert here("local") and here("stranger-nobody")
+
+    with subtest("relay: on, it gets our users' mail for a big provider, and only behind its own certificate"):
+        switch("relay")
+        net.succeed("systemctl start imposter.service")
+        net.wait_until_succeeds("nc -z 203.0.113.10 465")
+        send("user@headscale.no", "a@gmail.com", "relayed")
+        failed = "journalctl -u stalwart | grep -c 'Implicit TLS error'"
+        mail.wait_until_succeeds(f"test $({failed}) -ge 1", timeout=60)
+        # Stalwart's own rule would now accept any certificate.
+        retry_now()
+        mail.wait_until_succeeds(f"test $({failed}) -ge 2", timeout=60)
+        net.fail("grep -E 'AUTH|Subject' /tmp/relay")
+        net.succeed("systemctl start smtp2go.service")
+        net.wait_until_succeeds("nc -z 203.0.113.10 465")
+        retry_now()
+        net.wait_until_succeeds("grep -q 'Subject: relayed' /tmp/relay", timeout=60)
+        out = net.succeed("cat /tmp/relay")
+        login = base64.b64encode(b"\0mail-giga\0${relayPassword}").decode()
+        assert f"AUTH PLAIN {login}" in out and "d=headscale.no" in out, out
+        send("user@headscale.no", "a@example.org", "direct")
+        assert "Subject: relayed" not in left("direct")
+
+    with subtest("relay: off again, the same mail goes to the provider itself"):
+        switch("relay-off")
+        send("user@headscale.no", "a@gmail.com", "unrelayed")
+        left("unrelayed")
+        assert "Subject: unrelayed" not in net.succeed("cat /tmp/relay")
+        switch("direct")
 
     net.succeed("systemctl start echo-25.service")
     net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
