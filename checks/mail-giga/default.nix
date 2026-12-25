@@ -596,9 +596,19 @@ pkgs.testers.runNixOSTest {
         rc, out = smtp(f"smtps://{SVC4}", sender, rcpt, "-u 'user@headscale.no:${user}'")
         assert rc == 0, out
 
-    def outside():
-        """What a stranger gets on port 25 for the moving address."""
-        return smtp(f"smtp://{WAN4}", "a@example.org", "moving@dalby.cc")
+    def outside(name="moving"):
+        """What a stranger gets on port 25 for an address in the moving domain."""
+        return smtp(f"smtp://{WAN4}", "a@example.org", f"{name}@dalby.cc")
+
+    def stranger(name):
+        """A stranger's mail to the address reaches our user."""
+        net.succeed(f"printf 'From: a@example.org\r\nSubject: stranger-{name}\r\n\r\nhello\r\n' >/tmp/mail")
+        rc, out = outside(name)
+        assert rc == 0, out
+        retry(lambda _: here(f"stranger-{name}"), timeout_seconds=60)
+
+    def queue():
+        return [json.loads(line)["id"] for line in mail.succeed(f"{cli} query QueuedMessage --json").splitlines()]
 
     def left(subject):
         net.wait_until_succeeds(f"grep -q 'Subject: {subject}' /tmp/sink", timeout=60)
@@ -629,17 +639,39 @@ pkgs.testers.runNixOSTest {
         # Its keys do not sign before DNS has them.
         send("moving@dalby.cc", "a@example.org", "unsigned")
         assert "d=dalby.cc" not in left("unsigned")
+        # By hand, as in /admin; the plan knows neither.
+        dalby = json.loads(mail.succeed(f"{cli} query Domain --where name=dalby.cc --json"))["id"]
+        users = json.dumps({"name": "list", "domainId": dalby, "recipients": {"user@headscale.no": True}})
+        mail.succeed(
+            f"{cli} update Domain {dalby} --field catchAllAddress=user@headscale.no",
+            f"{cli} create MailingList --json {quote(users)}",
+        )
+        # The old provider is down: these wait in the queue until after the move.
+        net.succeed("systemctl stop sink.service")
+        for name in ("moving", "list", "nobody"):
+            send("user@headscale.no", f"{name}@dalby.cc", f"queued-{name}")
+        assert len(queue()) == 3
 
     with subtest("moving a domain: moved, its mail stays here while the MX is still the old one"):
+        pid = mail.succeed("systemctl show -P MainPID stalwart")
         switch("moved")
+        assert mail.succeed("systemctl show -P MainPID stalwart") == pid
         assert zone_keys("dalby.cc") == keys
+        net.succeed("systemctl start sink.service")
+        net.wait_until_succeeds("nc -z 203.0.113.10 25")
         send("user@headscale.no", "moving@dalby.cc", "local")
         retry(lambda _: here("local"), timeout_seconds=60)
         assert "Subject: local" not in net.succeed("cat /tmp/sink")
-        net.succeed("printf 'From: a@example.org\r\nSubject: stranger\r\n\r\nhello\r\n' >/tmp/mail")
-        rc, out = outside()
-        assert rc == 0, out
-        retry(lambda _: here("stranger"), timeout_seconds=60)
+        # The list and the catch-all outlive the deploy.
+        for name in ("moving", "list", "nobody"):
+            stranger(name)
+        for message in queue():
+            mail.succeed(f"{cli} update QueuedMessage {message} --field nextRetry=2020-01-01T00:00:00Z")
+        retry(lambda _: here("queued-moving"), timeout_seconds=60)
+        # Lists and catch-alls resolve only when a message comes in, so these two bounce.
+        retry(lambda _: queue() == [], timeout_seconds=60)
+        assert not here("queued-list") and not here("queued-nobody")
+        assert "Subject: queued" not in net.succeed("cat /tmp/sink")
         send("moving@dalby.cc", "a@example.org", "signed")
         assert left("signed").count("d=dalby.cc") >= 2
         net.wait_until_succeeds(
@@ -655,6 +687,8 @@ pkgs.testers.runNixOSTest {
         assert not here("back")
         rc, out = outside()
         assert rc != 0 and "< 550 5.7.1 Relay not allowed." in out, out
+        # What came in while it was here stays readable.
+        assert here("local") and here("stranger-nobody")
 
     net.succeed("systemctl start echo-25.service")
     net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
