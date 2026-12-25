@@ -18,6 +18,9 @@
 
   # Encrypted: the key is only in setec, fetched on every boot.
   services.zfs-setec."rpool/data/stalwart" = "stalwart/giga/zfs-key";
+  # The module sets this too, but only while it has an entry. Without it the
+  # next boot asks for the key on the console, forever.
+  boot.zfs.requestEncryptionCredentials = [ ];
 
   # A dump would put mail on the plain root.
   systemd.services.stalwart.serviceConfig.LimitCORE = 0;
