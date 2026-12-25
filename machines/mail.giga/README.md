@@ -260,19 +260,28 @@ move() { ssh root@mail-giga bash -s -- "$@" <machines/mail.giga/move-store.sh; }
 4. Check the mail through a tunnel, `ssh -L 8443:localhost:443 root@mail-giga`.
    Bad: `move undo`, back on the old store and the old key. What you did in the
    check is lost, nothing else.
-5. Good: `setec activate stalwart/giga/zfs-key <n>`, then `move open`. From here
-   there is no undo: new mail is only in the new store.
-6. Later, in this order: `zfs destroy -r rpool/data/stalwart-old`, the two
-   `@move-` snapshots, which sanoid never prunes, and the old key version, since
-   `tag:mail` can read every version. Incus snapshots on core-giga hold the old
-   store longer.
+5. Good: note the active version, `setec info stalwart/giga/zfs-key`. Then
+   `setec activate stalwart/giga/zfs-key <n>` and `move open`, which refuses when
+   the active key is not the store's. From here there is no undo: new mail is
+   only in the new store. If `open` fails, run it again.
+6. Later, in this order: `zfs destroy -r rpool/data/stalwart-old`; every `@move-`
+   snapshot, also from attempts that failed, since sanoid never prunes them; and
+   the old key version with `setec delete-version`, since `tag:mail` can read
+   every version. dev.ldn may not delete: do that from your own machine. Incus
+   snapshots on core-giga hold the old store longer.
 
    ```sh
    zfs list -Ho name -t snapshot rpool/data/stalwart | grep @move-
    ```
 
-A reboot after `swap`: activate `<n>`, then `move open`. `undo` refuses, because
-mail may have come in. A reboot in the middle of `swap`: `move undo`.
+After a reboot, or a lost connection once
+`flock -n /run/move-store.lock true` works on the VM, `zfs list` says how to go on:
+
+- `stalwart` and `stalwart-old`: swapped. Activate `<n>`, then `move open`. After
+  a reboot `undo` refuses, because mail may have come in. Without setec the store
+  stays locked until setec is back, as on every boot.
+- One of the two is missing: `move undo`. If you had activated `<n>`, activate
+  the old version again first.
 
 ## Restore
 
