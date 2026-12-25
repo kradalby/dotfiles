@@ -49,6 +49,8 @@
       proxy_ssl_server_name on;
       proxy_ssl_name $host;
       proxy_ssl_verify on;
+      # Let's Encrypt's chain has two intermediates, nginx allows one.
+      proxy_ssl_verify_depth 3;
       proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
     '';
   });
