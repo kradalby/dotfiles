@@ -75,6 +75,7 @@ let
                 TimeoutStartSec = lib.mkForce 10;
               };
             };
+            systemd.services.zfs-key-check-rpool-data-app.environment.SETEC_SERVER = "http://keys";
             virtualisation.fileSystems."/var/lib/app" = {
               device = "rpool/data/app";
               fsType = "zfs";
@@ -93,6 +94,7 @@ let
                 enable = false;
                 requiredBy = lib.mkForce [ ];
               };
+              systemd.services.zfs-key-check-rpool-data-app.enable = false;
             };
             specialisation.changed.configuration.systemd.services.zfs-key-rpool-data-app.environment.CHANGED =
               "1";
@@ -131,10 +133,12 @@ let
               snapshots."rpool/data/app" = [ "store" ];
             };
             # Only by hand, so the test decides when they run.
-            systemd.timers = lib.genAttrs [ "sanoid" "restic-backups-local" ] (_: {
-              wantedBy = lib.mkForce [ ];
-              timerConfig.OnCalendar = lib.mkForce "yearly";
-            });
+            systemd.timers =
+              lib.genAttrs [ "sanoid" "restic-backups-local" "zfs-key-check-rpool-data-app" ]
+                (_: {
+                  wantedBy = lib.mkForce [ ];
+                  timerConfig.OnCalendar = lib.mkForce "yearly";
+                });
           };
         };
 
@@ -197,6 +201,16 @@ in
             boot()
             up()
             assert files("/var/lib/app") == store
+
+    with subtest("the daily check: a wrong key fails the unit, the right one passes"):
+        check = "zfs-key-check-rpool-data-app"
+        keys.succeed("echo wrong >/run/setec-mode")
+        machine.fail(f"systemctl start {check}")
+        assert state(check) == "failed", state(check)
+        assert state("app") == "active", state("app")
+        keys.succeed("rm /run/setec-mode")
+        machine.succeed(f"systemctl start {check}")
+        assert state(check) == "inactive", state(check)
 
     with subtest("no file has the key"):
         def searched(_):
