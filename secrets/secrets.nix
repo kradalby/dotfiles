@@ -151,7 +151,7 @@ with builtins;
   "hermes-vnc.age".publicKeys = u ++ hermes;
   # Webapp OIDC client registered in tsidp.
   "hermes-oidc.age".publicKeys = u ++ hermes;
-  # API_SERVER_KEY for apps; read it with ragenix -d.
+  # API_SERVER_KEY for apps; read it with agenix -d.
   "hermes-api.age".publicKeys = u ++ hermes;
   # Its own restic repo password (machines/hermes/restic.nix).
   "restic-hermes-token.age".publicKeys = u ++ hermes;

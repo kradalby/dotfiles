@@ -54,4 +54,4 @@ Log style: `component: imperative summary` (`meta: move versions into one file`,
 
 ## Secrets
 
-Never commit plaintext. Edit `secrets/*.age` with `AGENIX_RULES=secrets/secrets.nix agenix -e secrets/<name>.age` (works from repo root) so recipients in `secrets/secrets.nix` stay authoritative. Collect new host keys with `ssh-keyscan -t ed25519 <host>` before adding them as recipients. New services declare their secret inputs in the target host's module. `.env` is for short-lived experiments only; persistent values belong in agenix.
+Never commit plaintext. Edit `secrets/*.age` with `AGENIX_RULES=secrets/secrets.nix agenix -e <name>.age` (from the repo root; the name must match the rule, so no `secrets/` prefix) so recipients in `secrets/secrets.nix` stay authoritative. Collect new host keys with `ssh-keyscan -t ed25519 <host>` before adding them as recipients. New services declare their secret inputs in the target host's module. `.env` is for short-lived experiments only; persistent values belong in agenix.

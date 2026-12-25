@@ -17,11 +17,11 @@ Recipients for `hosts.dev-giga`, besides `global`: `restic-dev-giga-token.age`,
 `headscale-sfiber-dev-giga-preauthkey.age`.
 
 1. Before the first closure, a fresh single-use key for each headscale network.
-   From the repo root on dev.ldn, then commit. ragenix accepts empty input, so
+   From the repo root on dev.ldn, then commit. agenix accepts empty input, so
    `put` refuses an empty key:
 
    ```sh
-   put() { [ -n "$2" ] && printf %s "$2" | ragenix --rules secrets/secrets.nix --editor - --edit "secrets/headscale-$1-dev-giga-preauthkey.age"; }
+   put() { [ -n "$2" ] && printf %s "$2" | AGENIX_RULES=secrets/secrets.nix agenix -e "headscale-$1-dev-giga-preauthkey.age"; }
    put kradalby "$(ssh root@core-oracldn headscale auth keys create kristoffer --expiry 48h)"
    put sfiber "$(cd ~/git/sfiber && nix develop --command sf-ssh -l root headscale 'headscale auth keys create kd@sandefjordfiber.no --expiry 48h')"
    ```

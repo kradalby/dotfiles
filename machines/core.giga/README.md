@@ -24,7 +24,7 @@ in='incus exec core-giga:<guest> --env PATH=/run/current-system/sw/bin --'
 1. The guest exists (infrastructure `incus/`).
 2. `$in cat /etc/ssh/ssh_host_ed25519_key.pub`: add as `<name>-giga` to
    `hosts` in `secrets/secrets.nix`, plus the recipients the guest's README
-   lists. `ragenix --rules secrets/secrets.nix -r`, then
+   lists. `AGENIX_RULES=secrets/secrets.nix agenix -r`, then
    `authkey kradalby -rotate -commit`.
 3. ZFS guests only: create each `rpool/data/<svc>` now. A dataset mounted
    after the service first ran hides what it already wrote.
