@@ -20,6 +20,9 @@
   # the initrd, on the console, and wait there forever.
   boot.zfs.requestEncryptionCredentials = [ ];
 
+  # A dump would put mail on the plain root.
+  systemd.services.stalwart.serviceConfig.LimitCORE = 0;
+
   # Every period is set, or sanoid's template adds daily and monthly ones.
   services.sanoid = {
     enable = true;
