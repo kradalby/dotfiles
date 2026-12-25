@@ -9,11 +9,6 @@
     ../../common
     ./hardware-configuration.nix
     ../../common/acme.nix
-    (import ../../common/acme-via-gw.nix [
-      "hvor.kradalby.no"
-      "kradalby.no"
-      "leidenquiz.kradalby.no"
-    ])
     ../../common/nginx.nix
     ../../common/containers.nix
 
@@ -40,19 +35,6 @@
     ./asparges.nix
     ./exporter.nix
   ];
-
-  # Moved to web.giga. Until DNS caches expire, pass their visitors on to gw.
-  services.vhost = lib.genAttrs [ "hvor.kradalby.no" "kradalby.no" "leidenquiz.kradalby.no" ] (_: {
-    proxyPass = "https://185.243.216.95";
-    extraConfig = ''
-      proxy_ssl_server_name on;
-      proxy_ssl_name $host;
-      proxy_ssl_verify on;
-      # Let's Encrypt's chain has two intermediates, nginx allows one.
-      proxy_ssl_verify_depth 3;
-      proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
-    '';
-  });
 
   my.wan = "enp0s3";
   my.lan = "enp1s0";
