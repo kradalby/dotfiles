@@ -104,21 +104,34 @@ Prepare, days ahead:
 
 3. In `/admin`, give the accounts every address the domain has at Proton, and
    `postmaster@`. A catch-all goes on the domain; a deploy does not remove it.
+   Add the addresses as aliases, with the account itself still named in
+   `headscale.no`: after a way back, an account named in the domain cannot log
+   in to its mail.
 
 Move, in this order. Never the MX first: every sender would get the `550`.
 
 1. Apply `mail_giga_discovery` and `mail_giga_srv`: the certificate needs the
    names.
-2. Set the domain to `true` and deploy. Mail between our own users now stays
-   here. Check from outside that port 25 takes an address, and refuses one that
-   does not exist:
+2. Look for mail of our users that still waits for the domain's old server:
+
+   ```sh
+   stalwart-cli query QueuedMessage --fields recipients --json
+   ```
+
+   With the `STALWART_` variables from [Public side](#public-side). After the
+   switch it is delivered here, but mail to a list or a catch-all address goes
+   back to its sender: wait until it has left.
+
+3. Set the domain to `true` and deploy. Mail between our own users now stays
+   here. Stalwart does not restart for it. Check from outside that port 25 takes
+   an address, and refuses one that does not exist, unless a catch-all is set:
 
    ```sh
    nix run nixpkgs#swaks -- --server mail.kradalby.no --quit-after RCPT \
      --from probe@example.org --to <address>
    ```
 
-3. Apply the MX (`dalby_mx`, `kradalby_mx`, `fap_mx`) and DMARC records. Old
+4. Apply the MX (`dalby_mx`, `kradalby_mx`, `fap_mx`) and DMARC records. Old
    answers live five minutes in caches, some longer: Proton gets mail for a
    while, so copy its mailbox once more a day later.
 
