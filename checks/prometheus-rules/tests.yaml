@@ -2119,3 +2119,100 @@ tests:
             exp_annotations:
               summary: "TLS cert for mail.kradalby.no:993 expires in less than 3 days"
               description: "The TLS certificate for mail.kradalby.no:993 is about to expire. ACME renewal may be broken."
+
+  - name: the mail queue alerts on age and on size, not on mail passing through
+    interval: 1m
+    input_series:
+      - series: 'stalwart_queue_messages{job="stalwart",instance="stuck:443",host="stuck",target="stuck"}'
+        values: "0x5 1x300"
+      - series: 'stalwart_queue_messages{job="stalwart",instance="busy:443",host="busy",target="busy"}'
+        values: "30x20 0 30x20 0 30x20 0 30x20 0 30x20 0 30x20 0 30x20 0 30x20 0 30x20 0 30x20 0 30x20 0 30x20 0"
+      - series: 'stalwart_queue_messages{job="stalwart",instance="flood:443",host="flood",target="flood"}'
+        values: "0x5 21x60 0x240"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: StalwartQueueBacklog
+        exp_alerts:
+          - exp_labels:
+              job: stalwart
+              instance: flood:443
+              host: flood
+              target: flood
+              severity: warning
+            exp_annotations:
+              summary: "21 messages in the mail queue on flood"
+              description: "Delivery fails widely, or an account sends spam. See the queue in /admin."
+      - eval_time: 180m
+        alertname: StalwartQueueStuck
+        exp_alerts: []
+      - eval_time: 190m
+        alertname: StalwartQueueStuck
+        exp_alerts:
+          - exp_labels:
+              job: stalwart
+              instance: stuck:443
+              host: stuck
+              target: stuck
+              severity: warning
+            exp_annotations:
+              summary: "The mail queue on stuck has not been empty for 3 hours"
+              description: "1 message(s) wait, for one bad receiver or for all. See the queue in /admin, or `journalctl -u stalwart -g rescheduled`."
+
+  # new: the counter appears with its first bounces. slow: a bounce now and then.
+  - name: a burst of bounces alerts, also as the first ones since a restart
+    interval: 1m
+    input_series:
+      - series: 'stalwart_delivery_dsn_perm_fail_total{job="stalwart",instance="new:443",host="new",target="new"}'
+        values: "_x90 8x200"
+      - series: 'stalwart_delivery_dsn_perm_fail_total{job="stalwart",instance="grows:443",host="grows",target="grows"}'
+        values: "3x90 11x200"
+      - series: 'stalwart_delivery_dsn_perm_fail_total{job="stalwart",instance="slow:443",host="slow",target="slow"}'
+        values: "100x60 101x60 102x200"
+    alert_rule_test:
+      - eval_time: 85m
+        alertname: StalwartMailBouncing
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: StalwartMailBouncing
+        exp_alerts:
+          - exp_labels:
+              job: stalwart
+              instance: new:443
+              host: new
+              target: new
+              severity: warning
+            exp_annotations:
+              summary: "More than 5 messages bounced on new within an hour"
+              description: "Receivers refuse our mail for good: a blocklist, broken SPF or DKIM, or an account that sends spam. `journalctl -u stalwart -g DSN` has their answers."
+          - exp_labels:
+              job: stalwart
+              instance: grows:443
+              host: grows
+              target: grows
+              severity: warning
+            exp_annotations:
+              summary: "More than 5 messages bounced on grows within an hour"
+              description: "Receivers refuse our mail for good: a blocklist, broken SPF or DKIM, or an account that sends spam. `journalctl -u stalwart -g DSN` has their answers."
+      - eval_time: 200m
+        alertname: StalwartMailBouncing
+        exp_alerts: []
+
+  - name: Stalwart without its queue metric alerts, a dead scrape is ExporterDown
+    interval: 1m
+    input_series:
+      - series: 'up{job="stalwart",instance="mail-giga:443",host="mail-giga",target="mail-giga"}'
+        values: "0x30 1x30"
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: StalwartMetricsMissing
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: StalwartMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              job: stalwart
+              target: mail-giga
+              severity: warning
+            exp_annotations:
+              summary: "Stalwart is up but stalwart_queue_messages is absent"
+              description: "The licence is not valid, or an upgrade renamed the metric. The queue alerts are blind until fixed."

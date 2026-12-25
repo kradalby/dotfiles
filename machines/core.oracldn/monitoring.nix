@@ -542,6 +542,12 @@ in
     owner = config.systemd.services.prometheus.serviceConfig.User;
   };
 
+  # Until the file exists Stalwart is not scraped (../mail.giga/README.md, Metrics).
+  age.secrets.stalwart-metrics = lib.mkIf (builtins.pathExists ../../secrets/stalwart-metrics.age) {
+    file = ../../secrets/stalwart-metrics.age;
+    owner = config.systemd.services.prometheus.serviceConfig.User;
+  };
+
   services.prometheus = {
     enable = true;
 
@@ -1169,9 +1175,20 @@ in
         ];
       }
     ]
-    ++ lib.optional webAsparges.enable (
-      scrapeJob webAsparges.hostname [ "${webAsparges.hostname}:80" ]
-    );
+    ++ lib.optional webAsparges.enable (scrapeJob webAsparges.hostname [ "${webAsparges.hostname}:80" ])
+    ++ lib.optional (config.age.secrets ? stalwart-metrics) {
+      job_name = "stalwart";
+      metrics_path = "/metrics/prometheus";
+      scheme = "https";
+      # Its certificate has no tailnet host name.
+      tls_config.server_name = "mail.kradalby.no";
+      basic_auth = {
+        username = "prometheus";
+        password_file = config.age.secrets.stalwart-metrics.path;
+      };
+      static_configs = [ { targets = [ "mail-giga:443" ]; } ];
+      relabel_configs = hostTargetRelabels;
+    };
 
     # Tested in the asparges repo (flake check `alerts`), beside the metrics.
     ruleFiles = [
@@ -1700,6 +1717,56 @@ in
                 annotations = {
                   summary = "Mail does not answer on {{ $labels.instance }}";
                   description = "The port is closed, does not speak its protocol, or its certificate is not valid for the name. Port 25 is mail from other servers, which wait and later bounce it; 465 and 993 are the mail apps.";
+                };
+              }
+              # Stalwart series names: crates/trc/src/event/enums_impl.rs. It leaves
+              # out a counter that is zero, so only the queue can have a canary.
+              {
+                alert = "StalwartQueueStuck";
+                # Mail normally leaves in seconds, so a queue that stays filled holds old mail.
+                expr = "stalwart_queue_messages > 0";
+                for = "3h";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "The mail queue on {{ $labels.host }} has not been empty for 3 hours";
+                  description = "{{ $value }} message(s) wait, for one bad receiver or for all. See the queue in /admin, or `journalctl -u stalwart -g rescheduled`.";
+                };
+              }
+              {
+                alert = "StalwartQueueBacklog";
+                expr = "stalwart_queue_messages > 20";
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $value }} messages in the mail queue on {{ $labels.host }}";
+                  description = "Delivery fails widely, or an account sends spam. See the queue in /admin.";
+                };
+              }
+              {
+                alert = "StalwartMailBouncing";
+                # increase() misses the first value of a counter that was not there before.
+                expr = ''
+                  increase(stalwart_delivery_dsn_perm_fail_total[1h]) > 5
+                  or (stalwart_delivery_dsn_perm_fail_total unless stalwart_delivery_dsn_perm_fail_total offset 1h) > 5
+                '';
+                labels.severity = "warning";
+                annotations = {
+                  summary = "More than 5 messages bounced on {{ $labels.host }} within an hour";
+                  description = "Receivers refuse our mail for good: a blocklist, broken SPF or DKIM, or an account that sends spam. `journalctl -u stalwart -g DSN` has their answers.";
+                };
+              }
+              {
+                alert = "StalwartMetricsMissing";
+                # Without a valid licence Stalwart does not export its queue.
+                expr = ''absent(stalwart_queue_messages{job="stalwart"}) and on() up{job="stalwart"} == 1'';
+                for = "15m";
+                labels = {
+                  severity = "warning";
+                  target = "mail-giga";
+                };
+                annotations = {
+                  summary = "Stalwart is up but stalwart_queue_messages is absent";
+                  description = "The licence is not valid, or an upgrade renamed the metric. The queue alerts are blind until fixed.";
                 };
               }
               {
