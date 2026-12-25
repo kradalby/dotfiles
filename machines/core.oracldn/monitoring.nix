@@ -212,6 +212,43 @@ let
         timeout: 5s
         tcp:
           preferred_ip_protocol: ip4
+      # The mail modules check the certificate against the name in the target.
+      smtp_starttls:
+        prober: tcp
+        timeout: 5s
+        tcp:
+          preferred_ip_protocol: ip4
+          query_response:
+            - expect: "^220 .*SMTP"
+            - send: "EHLO ${config.networking.fqdn}"
+            - expect: "^250[ -]STARTTLS"
+            - send: "STARTTLS"
+            - expect: "^220 "
+            - starttls: true
+            - send: "EHLO ${config.networking.fqdn}"
+            - expect: "^250 "
+            - send: "QUIT"
+            - expect: "^221 "
+      smtps:
+        prober: tcp
+        timeout: 5s
+        tcp:
+          preferred_ip_protocol: ip4
+          tls: true
+          query_response:
+            - expect: "^220 .*SMTP"
+            - send: "QUIT"
+            - expect: "^221 "
+      imaps:
+        prober: tcp
+        timeout: 5s
+        tcp:
+          preferred_ip_protocol: ip4
+          tls: true
+          query_response:
+            - expect: "^[*] OK"
+            - send: "a LOGOUT"
+            - expect: "^a OK"
   '';
 
   # Filesystem filter for disk alerts — excludes virtual, boot, and Incus
@@ -899,13 +936,23 @@ in
           target = "gw-giga";
           targets = [ "gw-giga:25" ];
         }
+      ])
+
+      # The label overrides the job's module.
+      (probeJobT "mail-probes" "smtp_starttls" [
         {
           target = "mail-giga";
-          targets = [
-            "mail.kradalby.no:25"
-            "mail.kradalby.no:465"
-            "mail.kradalby.no:993"
-          ];
+          targets = [ "mail.kradalby.no:25" ];
+        }
+        {
+          target = "mail-giga";
+          targets = [ "mail.kradalby.no:465" ];
+          labels.__param_module = "smtps";
+        }
+        {
+          target = "mail-giga";
+          targets = [ "mail.kradalby.no:993" ];
+          labels.__param_module = "imaps";
         }
       ])
 
@@ -1653,6 +1700,16 @@ in
                 };
               }
               {
+                alert = "MailPortDown";
+                expr = ''probe_success{job="mail-probes"} == 0'';
+                for = "5m";
+                labels.severity = "critical";
+                annotations = {
+                  summary = "Mail does not answer on {{ $labels.instance }}";
+                  description = "The port is closed, does not speak its protocol, or its certificate is not valid for the name. Port 25 is mail from other servers, which wait and later bounce it; 465 and 993 are the mail apps.";
+                };
+              }
+              {
                 alert = "TailnetServiceDown";
                 expr = ''probe_success{job=~"tailnet-probes|tcp-probes|inference-probes"} == 0'';
                 for = "10m";
@@ -1778,7 +1835,7 @@ in
               }
               {
                 alert = "TlsCertExpiringSoon";
-                expr = ''probe_ssl_earliest_cert_expiry{job="https-probes"} - time() < 14 * 86400'';
+                expr = ''probe_ssl_earliest_cert_expiry{job=~"https-probes|mail-probes"} - time() < 14 * 86400'';
                 for = "1h";
                 labels.severity = "warning";
                 annotations = {
@@ -1788,7 +1845,7 @@ in
               }
               {
                 alert = "TlsCertExpiryCritical";
-                expr = ''probe_ssl_earliest_cert_expiry{job="https-probes"} - time() < 3 * 86400'';
+                expr = ''probe_ssl_earliest_cert_expiry{job=~"https-probes|mail-probes"} - time() < 3 * 86400'';
                 for = "10m";
                 labels.severity = "critical";
                 annotations = {
