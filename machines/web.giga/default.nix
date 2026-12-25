@@ -1,6 +1,6 @@
 # VM on core.giga (IncusOS) for public web apps behind gw.giga's proxy; see
 # ./README.md.
-{ lib, ... }:
+{ config, lib, ... }:
 let
   sshKeys = import ../../metadata/ssh.nix;
 
@@ -37,9 +37,20 @@ in
     "tag:backup-client" # the restic servers and the pushgateway (state.nix)
   ];
 
+  # A forgotten replica is silent: the other databases keep the alerts green.
+  assertions = lib.concatLists (
+    lib.mapAttrsToList (
+      app: files:
+      map (file: {
+        assertion = lib.elem "/var/lib/${app}/${file}" (map (db: db.path) config.my.litestream.databases);
+        message = "${app}: ${file} is not in my.litestream.databases.";
+      }) (lib.filter (lib.hasSuffix ".db") files)
+    ) config.my.web.stateful
+  );
+
   # Apps are reached only through gw, which proxies from its internal address.
   networking.nftables.enable = true;
-  networking.firewall.extraInputRules = lib.mkIf (appPorts != [ ]) ''
+  networking.firewall.extraInputRules = ''
     ip saddr 10.60.10.1 tcp dport { ${lib.concatMapStringsSep ", " toString appPorts} } accept
   '';
 

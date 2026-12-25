@@ -33,7 +33,7 @@ in
     # Without its data it would begin empty, and ask for a new login.
     unitConfig = {
       AssertPathIsMountPoint = state;
-      AssertPathExists = [
+      AssertFileNotEmpty = [
         "${state}/leidenquiz.db"
         "${state}/tailscale/tailscaled.state"
       ];
