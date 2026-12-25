@@ -1,0 +1,19 @@
+# Builds every flake output; see kranix's README. garnix still builds x86.
+# This covers arm and mac, which garnix has no machine for.
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions: {}
+
+jobs:
+  nix:
+    uses: kradalby/kranix/.github/workflows/flake.yml@flake-ci
+    permissions:
+      contents: read
+      actions: read
+      id-token: write

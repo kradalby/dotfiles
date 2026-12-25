@@ -58,11 +58,11 @@ Never build closures locally — no `nix flake check`, `nh os build` or
 systems, and both must be green for `HEAD`:
 
     curl -s "http://garnixlogs/$(git rev-parse HEAD)"     # x86: fail=0 pend=0
-    gh run list --workflow cache-hosts.yml --limit 1 \
+    gh run list --workflow ci.yml --limit 1 \
       --json headSha,status,conclusion                    # arm64
 
 garnix has no aarch64 hardware, so `garnix.yaml` excludes the arm hosts and
-`cache-hosts.yml` builds them on GitHub runners and pushes to tsnixcache.
+`ci.yml` builds them on GitHub runners and pushes to tsnixcache.
 Until that run is `completed success` for `HEAD`, arm hosts are not
 deployable.
 
@@ -162,7 +162,7 @@ option.
    offline, and a host that has not been seen for weeks is not a deploy
    target. Check before queueing it, not after the push hangs.
 2. **arm64** — `core.oracldn`, `dev.oracfurt`, `rpisc`. Only after the
-   `cache-hosts.yml` run for `HEAD` succeeded.
+   `ci.yml` run for `HEAD` succeeded.
 3. **dev.ldn** — after approval. Last, because it is the sole builder: hosts
    get `max-jobs = 0` from `lib/box.nix` unless they set `buildOnTarget`, so
    they need it up. `dev.oracfurt` is the exception — it forces
@@ -185,7 +185,7 @@ option.
 
       ssh root@garnix "sudo -u postgres psql -d garnix -Atc \
         'select count(*) from builds where status is null'"   # 0
-      gh run list --workflow cache-hosts.yml --limit 1          # not running
+      gh run list --workflow ci.yml --limit 1          # not running
 
   The second because that workflow pushes into tsnixcache on gigabuilder. A
   garnix restart cancels pending builds rather than resuming them. Then
