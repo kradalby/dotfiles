@@ -171,8 +171,10 @@ fetches it on every boot. This is an off switch for a copy of the disk, and
 nothing more: the running VM, its host and any copy of the node's tailnet
 identity can read the mail. The rest of the root disk is plain.
 
-- Never boot a generation from before the encryption: it waits for the key on
-  the console, forever.
+- Never boot a generation from before commit `19f754f9`: it waits for the key on
+  the console, forever. One from there, but before `da2a1479`, has no key unit. It
+  reaches SSH with mail down: load the key by hand, then
+  `systemctl start stalwart stalwart-provision`.
 - Undo: sanoid keeps 48 hourly snapshots of the dataset.
 - Backup: restic copies the newest snapshot at ten past every hour to tjoda,
   ldn and jotta. Kept: hourly for 2 days, daily for 30, weekly for 90. The
@@ -186,7 +188,10 @@ storage.ldn must run a config that excludes it from its own Jotta backup.
 Without the key, Stalwart and the backups wait. They do not fail, and they
 start by themselves when the key arrives; the key unit tries every 15 seconds.
 SSH works. The boot does not finish, and a deploy activates but reports the key
-unit as failed, or waits; Ctrl-C is safe. `SystemdUnitActivatingTooLong` reports it.
+unit as failed, or waits; Ctrl-C is safe. Deploy again after the unlock: a deploy
+that did not succeed is not in the boot menu, and the next reboot takes the old
+generation. Two alerts report it: `SystemdUnitActivatingTooLong`, and
+`ServiceRestartLoop`, which calls it crash-looping.
 
 ```sh
 journalctl -u zfs-key-rpool-data-stalwart -n 20
@@ -198,15 +203,16 @@ journalctl -u zfs-key-rpool-data-stalwart -n 20
 - `access denied`: the grant is there, but not for this secret.
 - `i/o timeout`: setec is down, on ts1p.ldn.
 - `Incorrect key`: another version of the secret is active. `setec info` lists
-  them; `setec activate stalwart/giga/zfs-key <version>`.
+  them; `setec activate stalwart/giga/zfs-key <version>`. Set `SETEC_SERVER` as
+  under [Move the store](#move-the-store-to-a-new-dataset).
 - `no key of its own`: the dataset is plain. Someone replaced it.
 
-By hand, from a machine that may read the secret. The waiting unit then sees
-the key and goes on:
+By hand, from a machine that may read the secret. When setec is down, `secret`
+reads it from 1Password: use a machine where `op` is signed in. The waiting unit
+then sees the key and goes on:
 
 ```sh
-export SETEC_SERVER=https://setec.dalby.ts.net
-setec get stalwart/giga/zfs-key |
+secret stalwart/giga/zfs-key |
   ssh root@mail-giga zfs load-key -L prompt rpool/data/stalwart
 ```
 
