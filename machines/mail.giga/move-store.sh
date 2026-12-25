@@ -1,73 +1,108 @@
 #!/usr/bin/env bash
-# Moves the mail store to a new dataset, encrypted with the active version of
-# its key in setec. Used once for the plain store, and again for every new key.
-# From dev.ldn; root's own shell is fish:
+# Moves the mail store to a new dataset, encrypted with its key in setec. Used
+# once for the plain store, and again for every new key. From dev.ldn; root's
+# own shell is fish:
 #
-#   ssh root@mail-giga bash -s -- STEP <move-store.sh
+#   ssh root@mail-giga bash -s -- STEP [VERSION] <move-store.sh
 #
 #   copy   snapshot and copy. Mail stays up.
-#   swap   stop mail, copy the rest, swap names, start mail closed to the internet.
-#   open   let the internet in, start the backups. No way back with `undo` after this.
+#   swap   stop mail, copy the rest, swap names, start mail closed to everyone.
+#   open   let the world in, start the backups. Also after a reboot since swap.
+#          No way back with `undo` after this.
 #   undo   before `open`: back to the old store, whatever step failed.
 #
-# Every step stops at the first error. The old store stays, read-only, as
-# <dataset>-old; nothing here destroys data.
+# VERSION of the secret, for a key that is not active yet; else the active one.
+#
+# Closed means: only this host itself reaches the mail ports, and no mail goes
+# out. So nothing is delivered that `undo` would lose or send twice.
+#
+# Every step stops at the first error, and goes on when the connection drops.
+# The old store stays, read-only, as <dataset>-old; nothing here destroys data.
 set -Eeuo pipefail
 
-# Overridden only to rehearse on another machine.
+# Overridden only to test it elsewhere.
 : "${DS:=rpool/data/stalwart}"
-: "${KEY:=secret stalwart/giga/zfs-key}"
+: "${SECRET:=stalwart/giga/zfs-key}"
+: "${SETEC_SERVER:=https://setec.dalby.ts.net}"
 : "${UNITS:=stalwart.service stalwart-provision.service}"
 : "${JOBS:=sanoid restic-backups-tjoda restic-backups-ldn restic-backups-jotta}"
-: "${WAN:=wan}"
 : "${PORTS:=25, 443, 465, 993}"
 NEW=$DS-new OLD=$DS-old
 KEYFILE=/run/move-store.key
+TABLE=move-store
+VERSION=${2:-0}
 
-say() { echo "== $*"; }
+# A lost connection must not end a step halfway: writes to it may fail.
+trap '' PIPE HUP
+# The key passes through here.
+ulimit -c 0
+
+say() { echo "== $*" || :; }
 die() {
-  echo "STOP: $*" >&2
+  echo "STOP: $*" >&2 || :
   exit 1
 }
-has() { zfs list -Ho name "$1" >/dev/null 2>&1; }
-prop() { zfs get -Hpo value "$1" "$2"; }
-trap 'rm -f "$KEYFILE"; echo "FAILED at line $LINENO" >&2' ERR
+trap 'echo "FAILED at line $LINENO" >&2 || :' ERR
 trap 'rm -f "$KEYFILE"' EXIT
 
-# The newest snapshot of this move.
-moved() { zfs list -Hd1 -t snapshot -o name -s createtxg "$1" | sed -n "s/.*@\(move-.*\)/\1/p" | tail -1; }
+exec 9>/run/move-store.lock
+flock -n 9 || die "another step still runs"
+
+# Read once: a failed lookup stops the step instead of meaning "not there".
+DATASETS=$(zfs list -Ho name -t filesystem)
+has() { grep -qxF "$1" <<<"$DATASETS"; }
+prop() { zfs get -Hpo value "$1" "$2"; }
+
+key() {
+  curl -fsS --max-time 20 -H 'Content-Type: application/json' -H 'Sec-X-Tailscale-No-Browsers: setec' \
+    --data "{\"Name\":\"$SECRET\",\"Version\":$VERSION}" "$SETEC_SERVER/api/get" |
+    sed 's/.*"Value": *"\([^"]*\)".*/\1/' | base64 -d
+}
+snapshots() { zfs list -Hd1 -t snapshot -o name -s createtxg "$1" | sed 's/.*@//'; }
 same() {
-  [ "$(prop guid "$1@$3")" = "$(prop guid "$2@$3")" ] || die "$1@$3 and $2@$3 differ"
+  local a b
+  a=$(prop guid "$1@$3")
+  b=$(prop guid "$2@$3")
+  [ -n "$a" ] && [ "$a" = "$b" ] || die "$1@$3 and $2@$3 differ"
   say "$1@$3 and $2@$3 are the same"
 }
+
 stop_all() {
   for j in $JOBS; do systemctl stop "$j.timer" "$j.service"; done
   # shellcheck disable=SC2086
   systemctl stop $UNITS
   systemctl stop "$(systemd-escape -p --suffix=mount "$MNT")"
   if mountpoint -q "$MNT"; then die "$MNT is still mounted"; fi
-  [ -z "$(find "$MNT" -type f -print -quit)" ] || die "files on the root filesystem below $MNT"
 }
 start_service() {
   # shellcheck disable=SC2086
   systemctl start $UNITS
-  # shellcheck disable=SC2086
-  systemctl is-active $UNITS
+  for u in $UNITS; do systemctl is-active -q "$u" || die "$u does not run"; done
   [ "$(findmnt -no SOURCE "$MNT")" = "$DS" ] || die "$MNT is not $DS"
 }
-close_wan() {
-  nft list table inet move-store >/dev/null 2>&1 && return
+start_jobs() { for j in $JOBS; do systemctl start "$j.timer"; done; }
+
+closed() { nft list table inet "$TABLE" >/dev/null 2>&1; }
+# Lasts over a deploy, not over a reboot.
+close_mail() {
   nft -f - <<NFT
-table inet move-store {
+destroy table inet $TABLE
+table inet $TABLE {
   chain input {
     type filter hook input priority -10;
-    iifname "$WAN" tcp dport { $PORTS } drop
+    iifname != "lo" tcp dport { $PORTS } drop
+  }
+  chain output {
+    type filter hook output priority -10;
+    oifname != "lo" tcp dport 25 drop
   }
 }
 NFT
 }
-open_wan() { nft delete table inet move-store 2>/dev/null || true; }
-start_jobs() { for j in $JOBS; do systemctl start "$j.timer"; done; }
+open_mail() {
+  nft destroy table inet "$TABLE"
+  if closed; then die "the firewall still blocks mail"; fi
+}
 
 copy() {
   ! has "$NEW" || die "$NEW exists: a move is half done. Check it, then destroy it by hand"
@@ -76,19 +111,19 @@ copy() {
   [ "$(prop available "$DS")" -gt $((3 * $(prop used "$DS"))) ] || die "not enough free space"
   (
     umask 077
-    $KEY >"$KEYFILE"
+    key >"$KEYFILE"
   )
-  [ "$(tr -d '\n' <"$KEYFILE" | wc -c)" = 64 ] || die "no key from setec: check the grant"
+  [ "$(tr -d '\n' <"$KEYFILE" | wc -c)" = 64 ] || die "no key from setec: check the grant and the version"
 
   snap=move-$(date +%s)
   zfs snapshot "$DS@$snap"
-  # Snapshots cannot come along from an encrypted store without its old key.
-  flags=
-  [ "$(prop encryption "$DS")" != off ] || flags=-R
-  say "copying $DS@$snap"
-  # shellcheck disable=SC2086
-  zfs send $flags "$DS@$snap" | zfs receive -u -o encryption=aes-256-gcm -o keyformat=hex \
+  # Not `send -R`: that refuses an encrypted store unless it keeps its old key.
+  all=$(snapshots "$DS")
+  oldest=$(head -n 1 <<<"$all")
+  say "copying $DS, @$oldest to @$snap"
+  zfs send "$DS@$oldest" | zfs receive -u -o encryption=aes-256-gcm -o keyformat=hex \
     -o "keylocation=file://$KEYFILE" -o canmount=noauto -o "mountpoint=$MNT" "$NEW"
+  [ "$oldest" = "$snap" ] || zfs send -I "@$oldest" "$DS@$snap" | zfs receive -u "$NEW"
   zfs set keylocation=prompt "$NEW"
   same "$DS" "$NEW" "$snap"
   say "copied; mail was not touched. Next: swap"
@@ -96,15 +131,17 @@ copy() {
 
 swap() {
   has "$NEW" || die "no $NEW: run copy first"
-  first=$(moved "$NEW")
+  ! has "$OLD" || die "$OLD exists: already swapped"
+  first=$(snapshots "$NEW" | grep '^move-' | tail -n 1)
   same "$DS" "$NEW" "$first"
   [ "$(prop keystatus "$NEW")" = available ] || die "rebooted since copy: destroy $NEW and copy again"
   [ "$(prop "written@$first" "$NEW")" = 0 ] || die "$NEW was in use since: destroy it and copy again"
-  $KEY | zfs load-key -n -L prompt "$NEW"
+  key | zfs load-key -n -L prompt "$NEW"
 
   say "mail goes down"
-  close_wan
+  close_mail
   stop_all
+  [ -z "$(find "$MNT" -type f -print -quit)" ] || die "files on the root filesystem below $MNT"
   last=move-$(date +%s)
   zfs snapshot "$DS@$last"
   zfs send -I "@$first" "$DS@$last" | zfs receive -u "$NEW"
@@ -116,41 +153,49 @@ swap() {
   zfs rename -u "$DS" "$OLD"
   zfs rename -u "$NEW" "$DS"
   start_service
-  say "mail runs from the encrypted store, closed to the internet"
-  zfs list -t filesystem -o name,used,encryption,keylocation,keystatus,canmount,readonly,mounted -r "$(dirname "$DS")"
-  say "check the mail over the tailnet. Then: open, or undo"
+  say "mail runs from the new store, closed to everyone but this host"
+  say "check the mail through an SSH tunnel. Then: open, or undo"
 }
 
 open() {
-  has "$OLD" || die "no $OLD: nothing was swapped"
-  [ "$(findmnt -no SOURCE "$MNT")" = "$DS" ] || die "$MNT is not $DS"
-  [ "$(prop encryption "$DS")" = aes-256-gcm ] || die "$DS is not encrypted"
-  open_wan
+  if ! has "$DS" || ! has "$OLD"; then die "not swapped: nothing to open"; fi
+  [ "$(prop encryptionroot "$DS")" = "$DS" ] || die "$DS is not encrypted"
+  if [ "$(prop keystatus "$DS")" != available ]; then key | zfs load-key -L prompt "$DS"; fi
+  start_service
+  open_mail
   start_jobs
-  [ "$(prop keystatus "$OLD")" != available ] || zfs unload-key "$OLD"
+  if [ "$(prop keystatus "$OLD")" = available ]; then zfs unload-key "$OLD"; fi
   say "open. $OLD is the old store, read-only"
 }
 
 undo() {
-  if has "$OLD" && ! nft list table inet move-store >/dev/null 2>&1; then
-    die "the internet may have delivered mail to $DS: undo would lose it"
+  # After `open`, or after a reboot, mail may have come in. Without $DS the swap
+  # died between its renames, and nothing can have run.
+  if has "$OLD" && has "$DS" && ! closed; then
+    die "$DS may have new mail: undo would lose it. Use open"
   fi
-  close_wan
+  close_mail
   stop_all
   if has "$OLD"; then
-    # The swap may have died between its two renames.
     ! has "$DS" || zfs rename -u "$DS" "$NEW"
     zfs rename -u "$OLD" "$DS"
   fi
   zfs set readonly=off "$DS"
   start_service
-  open_wan
+  open_mail
   start_jobs
   say "back on the old store. Before another try: zfs destroy -r $NEW"
 }
 
-MNT=$(for d in "$DS" "$OLD" "$NEW"; do has "$d" && prop mountpoint "$d" && break; done)
+MNT=
+for d in "$DS" "$OLD" "$NEW"; do
+  if has "$d"; then
+    MNT=$(prop mountpoint "$d")
+    break
+  fi
+done
+[ -n "$MNT" ] || die "no $DS"
 case ${1-} in
   copy | swap | open | undo) "$1" ;;
-  *) die "usage: copy | swap | open | undo" ;;
+  *) die "usage: copy | swap | open | undo, and a version" ;;
 esac
