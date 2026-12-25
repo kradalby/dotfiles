@@ -11,6 +11,7 @@ in
     ../../common/tailscale.nix
 
     ./network.nix
+    ./relay.nix
     ./restic.nix
     ./restore-test.nix
     ./stalwart.nix

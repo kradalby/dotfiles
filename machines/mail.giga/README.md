@@ -30,6 +30,8 @@ Set in `default.nix`, declared in `network.nix`:
 
 - `mail.publicListeners`: 443, 465 and 993 on `wan`. The certificate needs 443.
 - `mail.inboundSmtp`: 25 on `wan`, only with `publicListeners`.
+- `mail.smtp2goRelay`, declared in `relay.nix`: see
+  [Relay for the big providers](#relay-for-the-big-providers).
 
 ## First deploy
 
@@ -149,6 +151,62 @@ Back, in the reverse order:
 
 When Proton is gone, drop its SPF `include`, DKIM CNAMEs and verification
 records.
+
+## Relay for the big providers
+
+Not in use. Switch it on when Gmail, Apple or Microsoft still junk normal mail
+from a real domain, sent to people who never wrote with it. Mail from our users
+to the domains in `relay.nix` then goes out through
+[SMTP2GO](https://www.smtp2go.com). All other mail stays direct: also mail that a
+filter rule or a list forwards for a stranger, because SMTP2GO refuses senders
+outside our domains.
+
+The price: SMTP2GO reads that mail. It keeps the headers of all messages, and the
+full text of one in a thousand, for 35 days. The free plan sends 1,000 messages a
+month and 200 a day, and takes five sender domains. Over the monthly limit it
+refuses mail, and the sender gets a bounce.
+
+On:
+
+1. Open the account from Europe, so that its data stays in the EU. Under Sending >
+   Verified Senders > Sender domains, add every domain our users send from,
+   `headscale.no` too: mail from a domain that is not there bounces.
+2. Add the records it shows for each domain to the infrastructure repo, `dns/`,
+   and `gigahost/dns.tf` for `headscale.no`. At Cloudflare with `proxied = false`.
+   Our own SPF, DKIM and DMARC records stay as they are.
+
+   | Name                         | CNAME to             | For                         |
+   | ---------------------------- | -------------------- | --------------------------- |
+   | `em<number>`                 | `return.smtp2go.net` | return path, SPF            |
+   | `<selector>._domainkey`      | `dkim.smtp2go.net`   | its DKIM signature          |
+   | `link`, or the name it shows | `track.smtp2go.net`  | link tracking, which is off |
+
+3. Wait until each domain shows as verified.
+4. Under Sending > SMTP Users, add the user `mail-giga`. If the name is taken,
+   change it in `relay.nix` too. Leave open tracking, click tracking and the
+   unsubscribe footer off. Turn Bounce Notifications on, to the original sender:
+   otherwise nobody hears of mail the provider refuses later.
+5. Uncomment `smtp2go.age` in `secrets/secrets.nix`. Put in the password alone:
+
+   ```sh
+   ragenix --rules secrets/secrets.nix -e secrets/smtp2go.age
+   ```
+
+6. Set `mail.smtp2goRelay = true` in `default.nix`, merge and deploy. Stalwart
+   restarts for the new secret.
+7. Send a normal mail to a Gmail mailbox and open Show original. SPF passes for
+   `em<number>.<domain>`, DKIM and DMARC pass for `<domain>`, and the
+   `Received` line by `mx.google.com` names a server of SMTP2GO, not
+   `185.243.216.96`. A mail to another provider still comes from our address.
+
+If the relay is down, its certificate is wrong or it refuses the password, mail
+waits in the queue and is tried again. It never goes out without a checked
+certificate, and never direct instead.
+
+Off: set `mail.smtp2goRelay = false` and deploy. Do not remove the line or set
+`null`: Stalwart keeps the settings it has, and the relay stays on. Mail that is
+still in the queue goes direct at its next try. Keep the DNS records for a week,
+for late bounces.
 
 ## Webmail
 
@@ -458,5 +516,6 @@ cannot log in from `wan`, a test CA issues the public certificate, Exchange
 clients find the server and log in, the webmail loads and a user logs in to
 it, port 25 relays nothing, outbound mail is DKIM-signed, the AI spam filter is
 in shadow mode (without a licence it calls no model), a domain moves here from
-its old provider and back, and a deleted store comes back from restic with its
+its old provider and back, the relay gets mail for Gmail only while it is on and
+shows its own certificate, and a deleted store comes back from restic with its
 mail.
