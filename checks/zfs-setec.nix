@@ -66,6 +66,8 @@ let
 
             services.zfs-setec."rpool/data/app" = "app/test/zfs-key";
             systemd.services.zfs-key-rpool-data-app = {
+              requiredBy = [ "app.service" ];
+              before = [ "app.service" ];
               environment.SETEC_SERVER = "http://keys";
               # Only shorter, to see several tries.
               serviceConfig = {
@@ -87,7 +89,10 @@ let
               services.zfs-setec = lib.mkForce { };
               boot.zfs.requestEncryptionCredentials = [ ];
               # Else the settings above leave a unit without a command.
-              systemd.services.zfs-key-rpool-data-app.enable = false;
+              systemd.services.zfs-key-rpool-data-app = {
+                enable = false;
+                requiredBy = lib.mkForce [ ];
+              };
             };
             specialisation.changed.configuration.systemd.services.zfs-key-rpool-data-app.environment.CHANGED =
               "1";
@@ -307,6 +312,15 @@ in
         locked("no key of its own")
         reboot()
         locked("no key of its own")
+
+    with subtest("a plain dataset that ZFS mounts by itself: the service does not write to it"):
+        machine.succeed("zfs set canmount=on rpool/data/app")
+        reboot()
+        machine.wait_until_succeeds(f"journalctl -b -u {KEY} | grep -q 'no key of its own'", timeout=60)
+        assert machine.succeed("findmnt -no SOURCE /var/lib/app").strip() == "rpool/data/app"
+        assert state("app") == "inactive", state("app")
+        machine.succeed('test -z "$(find /var/lib/app -type f)"')
+        machine.succeed("zfs set canmount=noauto rpool/data/app")
 
     with subtest("before the move: plain, without the module"):
         machine.succeed(
