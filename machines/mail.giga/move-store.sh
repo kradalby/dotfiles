@@ -8,10 +8,11 @@
 #   copy   snapshot and copy. Mail stays up.
 #   swap   stop mail, copy the rest, swap names, start mail closed to everyone.
 #   open   let the world in, start the backups. Also after a reboot since swap.
-#          No way back with `undo` after this.
+#          No way back with `undo` after this; if it fails, `open` again.
 #   undo   before `open`: back to the old store, whatever step failed.
 #
 # VERSION of the secret, for a key that is not active yet; else the active one.
+# `open` always takes the active one.
 #
 # Closed means: only this host itself reaches the mail ports, and no mail goes
 # out. So nothing is delivered that `undo` would lose or send twice.
@@ -43,14 +44,15 @@ die() {
   exit 1
 }
 trap 'echo "FAILED at line $LINENO" >&2 || :' ERR
-trap 'rm -f "$KEYFILE"' EXIT
 
 exec 9>/run/move-store.lock
 flock -n 9 || die "another step still runs"
+# After the lock: the file may belong to the step that has it.
+trap 'rm -f "$KEYFILE"' EXIT
 
 # Read once: a failed lookup stops the step instead of meaning "not there".
 DATASETS=$(zfs list -Ho name -t filesystem)
-has() { grep -qxF "$1" <<<"$DATASETS"; }
+has() { [[ $'\n'$DATASETS$'\n' == *$'\n'"$1"$'\n'* ]]; }
 prop() { zfs get -Hpo value "$1" "$2"; }
 
 key() {
@@ -75,6 +77,9 @@ stop_all() {
   if mountpoint -q "$MNT"; then die "$MNT is still mounted"; fi
 }
 start_service() {
+  # Else systemd refuses to start a unit again after a few quick tries.
+  # shellcheck disable=SC2086
+  systemctl reset-failed $UNITS || :
   # shellcheck disable=SC2086
   systemctl start $UNITS
   for u in $UNITS; do systemctl is-active -q "$u" || die "$u does not run"; done
@@ -115,7 +120,7 @@ copy() {
   )
   [ "$(tr -d '\n' <"$KEYFILE" | wc -c)" = 64 ] || die "no key from setec: check the grant and the version"
 
-  snap=move-$(date +%s)
+  snap=move-$(date +%s%N)
   zfs snapshot "$DS@$snap"
   # Not `send -R`: that refuses an encrypted store unless it keeps its old key.
   all=$(snapshots "$DS")
@@ -137,12 +142,14 @@ swap() {
   [ "$(prop keystatus "$NEW")" = available ] || die "rebooted since copy: destroy $NEW and copy again"
   [ "$(prop "written@$first" "$NEW")" = 0 ] || die "$NEW was in use since: destroy it and copy again"
   key | zfs load-key -n -L prompt "$NEW"
+  for u in $UNITS $JOBS; do systemctl cat "$u" >/dev/null; done
 
   say "mail goes down"
   close_mail
   stop_all
-  [ -z "$(find "$MNT" -type f -print -quit)" ] || die "files on the root filesystem below $MNT"
-  last=move-$(date +%s)
+  stray=$(find "$MNT" -type f -print -quit)
+  [ -z "$stray" ] || die "files on the root filesystem below $MNT"
+  last=move-$(date +%s%N)
   zfs snapshot "$DS@$last"
   zfs send -I "@$first" "$DS@$last" | zfs receive -u "$NEW"
   same "$DS" "$NEW" "$last"
@@ -160,6 +167,9 @@ swap() {
 open() {
   if ! has "$DS" || ! has "$OLD"; then die "not swapped: nothing to open"; fi
   [ "$(prop encryptionroot "$DS")" = "$DS" ] || die "$DS is not encrypted"
+  # The next boot gets the active key, whatever is loaded now.
+  VERSION=0
+  key | zfs load-key -n -L prompt "$DS" || die "the active key does not open $DS: activate its version first"
   if [ "$(prop keystatus "$DS")" != available ]; then key | zfs load-key -L prompt "$DS"; fi
   start_service
   open_mail
@@ -174,9 +184,11 @@ undo() {
   if has "$OLD" && has "$DS" && ! closed; then
     die "$DS may have new mail: undo would lose it. Use open"
   fi
-  close_mail
-  stop_all
+  # Without $OLD nothing was renamed: only start again what `swap` stopped, also
+  # when it failed because something would not stop.
   if has "$OLD"; then
+    close_mail
+    stop_all
     ! has "$DS" || zfs rename -u "$DS" "$NEW"
     zfs rename -u "$OLD" "$DS"
   fi
