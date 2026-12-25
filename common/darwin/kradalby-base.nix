@@ -52,12 +52,12 @@ in
     '';
   };
 
-  # The signed beta app owns the user's server and socket.
+  # The signed app owns the user's server and socket.
   launchd.user.agents.rex.serviceConfig = {
     ProgramArguments = [
       "/usr/bin/open"
       "-gj"
-      "/Applications/Rex Beta.app"
+      "/Applications/Rex.app"
     ];
     RunAtLoad = true;
     LimitLoadToSessionType = "Aqua";
