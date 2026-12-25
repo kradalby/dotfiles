@@ -12,6 +12,7 @@ let
   apps = "/var/cache/stalwart";
   tailnetName = "stalwart.dalby.ts.net";
   publicName = "mail.kradalby.no";
+  metrics = config.age.secrets ? stalwart-metrics;
   # A domain that moves here. Not enabled, Stalwart makes its DKIM keys but treats it as another
   # server's: our users' mail for it goes to its MX. README: Moving a domain.
   moving = name: enable: {
@@ -47,6 +48,10 @@ in
   age.secrets.stalwart-admin.file = ../../secrets/stalwart-admin.age;
   age.secrets.stalwart-license.file = ../../secrets/stalwart-license.age;
   age.secrets.stalwart-anthropic-key.file = ../../secrets/stalwart-anthropic-key.age;
+  # Until the file exists, the metrics endpoint is off (README: Metrics).
+  age.secrets.stalwart-metrics = lib.mkIf (builtins.pathExists ../../secrets/stalwart-metrics.age) {
+    file = ../../secrets/stalwart-metrics.age;
+  };
 
   services.stalwart = {
     enable = true;
@@ -63,6 +68,7 @@ in
     credentials.admin = config.age.secrets.stalwart-admin.path;
     credentials.license = config.age.secrets.stalwart-license.path;
     credentials.anthropic = config.age.secrets.stalwart-anthropic-key.path;
+    credentials.metrics = lib.mkIf metrics config.age.secrets.stalwart-metrics.path;
 
     provision = {
       enable = true;
@@ -114,6 +120,19 @@ in
           "@type" = "Enable";
           mode = "Shadow";
           tiers = [ { modelId = "#haiku"; } ];
+        };
+      }
+      // lib.optionalAttrs metrics {
+        # Served on every HTTP listener, the public one too, so never without the password.
+        Metrics = {
+          prometheus = {
+            "@type" = "Enabled";
+            authUsername = "prometheus";
+            authSecret = {
+              "@type" = "File";
+              filePath = "/run/credentials/stalwart.service/metrics";
+            };
+          };
         };
       };
       objects = {

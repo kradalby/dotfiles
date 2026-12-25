@@ -179,6 +179,21 @@ journalctl -u stalwart -g '^AI ' -o json-pretty \
   --output-fields=MESSAGE,CATEGORY,PROBABILITY,DETAILS,REASON
 ```
 
+## Metrics
+
+core.oracldn reads the queue and the bounces from `/metrics/prometheus`, over the
+tailnet. It is off until `secrets/stalwart-metrics.age` exists:
+
+1. Apply the grant from `tag:monitoring` to port 443 of `tag:mail`
+   (infrastructure, `tailscale/policy.hujson`).
+2. Uncomment `stalwart-metrics.age` in `secrets/secrets.nix`, then put one line of
+   random text in it (`openssl rand -hex 32`):
+   `ragenix --rules secrets/secrets.nix -e secrets/stalwart-metrics.age`.
+3. Deploy mail.giga, which restarts Stalwart, then core.oracldn.
+
+`StalwartMetricsMissing` means the scrape works but the queue is not in it: only a
+valid Enterprise licence exports it.
+
 ## Storage
 
 `/var/lib/stalwart` is the `rpool/data/stalwart` mount; Stalwart does not
