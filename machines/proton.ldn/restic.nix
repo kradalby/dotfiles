@@ -1,12 +1,30 @@
+{ lib, pkgs, ... }:
 let
+  # Decrypted mail: this directory is root-only.
+  directory = "/var/lib/vandelay";
+  archive = "${directory}/proton.sqlite";
+  copy = "${directory}/backup/proton.sqlite";
+
+  sites = [
+    "tjoda"
+    "ldn"
+    "jotta"
+  ];
+
   mkJob = site: minute: {
     enable = true;
     inherit site;
     secret = "restic-proton-ldn-token";
     paths = [
-      "/var/lib/vandelay"
-      # Named too, so a missing archive fails the backup.
-      "/var/lib/vandelay/proton.sqlite"
+      directory
+      # Named too, so a missing copy fails the backup.
+      copy
+    ];
+    # The live file can be mid-write.
+    extraConfig.exclude = [
+      archive
+      "${archive}-*"
+      "${copy}.new*"
     ];
     # An archive: no snapshot is ever forgotten, so a damaged or emptied file
     # can never push out a good copy.
@@ -16,6 +34,41 @@ let
   };
 in
 {
+  # Not services.sqlite-backup: its xz -9 needs more memory than this guest has.
+  systemd.services = {
+    vandelay-copy = {
+      description = "consistent copy of the mail archive";
+      path = [
+        pkgs.findutils
+        pkgs.sqlite
+      ];
+      serviceConfig = {
+        Type = "oneshot";
+        UMask = "0077";
+      };
+      script = ''
+        test -s ${archive}
+        mkdir -p ${dirOf copy}
+        # A reader can leave an empty -wal behind; only a filled one is news.
+        if [ -e ${copy} ] && [ -z "$(find ${archive} ${archive}-wal -size +0 -newer ${copy} 2>/dev/null)" ]; then
+          exit 0
+        fi
+        rm -f ${copy}.new*
+        # Dated before the read, so a write during it makes the next run copy again.
+        touch ${copy}.new-start
+        sqlite3 -batch -init /dev/null -readonly ${archive} "VACUUM INTO '${copy}.new';"
+        test "$(sqlite3 -batch -init /dev/null -readonly ${copy}.new 'PRAGMA integrity_check;')" = ok
+        touch -r ${copy}.new-start ${copy}.new
+        mv ${copy}.new ${copy}
+        rm ${copy}.new-start
+      '';
+    };
+  }
+  // lib.genAttrs (map (site: "restic-backups-${site}") sites) (_: {
+    requires = [ "vandelay-copy.service" ];
+    after = [ "vandelay-copy.service" ];
+  });
+
   services.restic.jobs = {
     tjoda = mkJob "tjoda" "05";
     ldn = mkJob "ldn" "25";
