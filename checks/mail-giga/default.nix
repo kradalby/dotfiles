@@ -399,6 +399,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("storage: on the dataset, Stalwart starts and provisions"):
         mail.succeed(
+            # It would find the key loaded between the next steps.
+            "systemctl stop zfs-key-rpool-data-stalwart",
             "zpool create -O mountpoint=none rpool /dev/vdb",
             "zfs create -o canmount=off -o mountpoint=none rpool/data",
             "echo ${zfsKey} | zfs create -u -o encryption=aes-256-gcm -o keyformat=hex -o keylocation=prompt"
