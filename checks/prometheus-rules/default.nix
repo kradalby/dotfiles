@@ -83,8 +83,6 @@ let
       "TailscaledRouteApprovalPending"
       "TimeMachineFlatline"
       "TjodaPingDown"
-      "TlsCertExpiringSoon"
-      "TlsCertExpiryCritical"
       "Ts1pOpAuthFailed"
       "TsnixcacheDiskFull"
       "TsnixcacheGCErrors"
