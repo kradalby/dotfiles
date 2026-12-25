@@ -19,21 +19,25 @@
   - `go run ./cmd/vendorhash check` gated on `go.{mod,sum}`/`flakehashes.json`
 - Exclude `^gen/`, `^testdata/`, `result/`, `.direnv/`.
 
-## GitHub Actions (current shape — wc3ts)
+## GitHub Actions
 
-- Nix install `NixOS/nix-installer-action`, cache `Mic92/hestia/action`, checkout `actions/checkout` — all pinned to a commit SHA with a trailing `# vN` comment.
-- Concurrency group cancels superseded runs.
-- Each job calls one check: `nix build -L .#checks.<sys>.<name>` (build, gotest, golangci-lint, formatting) + a `nixos-module` eval job for services. No `nix develop` needed in gate jobs.
-- Deps: dependabot (gomod + github-actions, grouped) and/or scheduled flake-lock update PRs.
-- **garnix is CI.** GitHub Actions covers only what garnix has no build machine
-  for — a hardware stopgap, reverted as soon as the machine exists, never a
-  second opinion on the same target. Its standard runners are free and unmetered
-  on public repos — macOS included; only "larger" runners are billed there. `ubuntu-24.04-arm` (4 CPU / 16 GB) for aarch64
-  linux, `macos-15` (3 CPU / 7 GB, M1) for darwin; both only 14 GB of disk,
-  which is the binding limit. Join the tailnet with `tailscale/github-action`
-  _before_ installing nix, so `http://tsnixcache` is both substituter and push
-  target; the runner node's tag needs the `kradalby.no/cap/tsnixcache` push
-  grant. One host per job. (dotfiles `.github/workflows/cache-hosts.yml`)
+- Call kranix's `flake.yml`; its README has the caller. It finds and builds every
+  flake output no cache holds, so never list checks by hand. Handwritten workflows
+  only for what a flake output cannot do.
+- Moving a repo to it deletes the workflows it replaces, in the same PR.
+- Require `nix / result` in branch rules; the other job names change.
+- Actions by version tag, with SHAs in `.github/workflows/actions.lock`
+  (`gh actions-lock`), not in the workflow.
+- Tools come from nix, never from the runner image, which changes without notice.
+  Before nix is installed: plain bash only.
+- Macs are scarce: five at once per account. Leave `aarch64-darwin` out of
+  `systems` when nothing runs on a Mac.
+- garnix builds x86 as well, and deploys dotfiles. It has no arm or Mac machine, so
+  those are built on Actions only.
+- Only pushes to `main` upload to tsnixcache. No secrets: Tailscale checks the
+  workflow's identity.
+- Deps: dependabot (gomod + github-actions, grouped) and/or scheduled flake-lock
+  update PRs.
 
 ## Testing workflow
 
@@ -43,6 +47,6 @@
 
 ## Copy from
 
-- `wc3ts` — current CI workflows (hestia + nix-installer, SHA-pinned)
+- `kranix` — `.github/workflows/flake.yml` and its README
 - `tsnixcache` — `.pre-commit-config.yaml`, `treefmt.toml`
 - `git log --author=kradalby` (e.g. in headscale) — commit voice, your commits only
