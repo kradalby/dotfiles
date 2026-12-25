@@ -1732,6 +1732,24 @@ in
                 };
               }
               {
+                alert = "MailRoundTripStale";
+                # Two missed runs of mail-roundtrip.timer, and time for a slow one.
+                expr = ''
+                  time() - mail_roundtrip_last_success_timestamp_seconds > 5400
+                  or absent(mail_roundtrip_last_success_timestamp_seconds{leg="mx"})
+                '';
+                for = "15m";
+                labels = {
+                  severity = "critical";
+                  # Measured on this host, but about that one.
+                  target = "mail-giga";
+                };
+                annotations = {
+                  summary = "Test mail does not get through mail.giga ({{ $labels.leg }})";
+                  description = "Leg mx is mail from the internet to our MX, out is our user to an outside provider, in is that provider to us. No success for 90 minutes, or the probe never ran: `journalctl -u mail-roundtrip` on core.oracldn, then the Stalwart journal.";
+                };
+              }
+              {
                 alert = "PostfixQueueBacklog";
                 expr = ''postfix_showq_message_size_bytes_count{queue="deferred"} > 100'';
                 for = "30m";
