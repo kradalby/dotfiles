@@ -2105,3 +2105,68 @@ tests:
             exp_annotations:
               summary: "Systemd exporter on h1 is up but systemd_timer_last_trigger_seconds is absent"
               description: "The backup timer staleness alerts cannot fire for this host. Check the exporter for a renamed metric or a changed collector."
+
+  - name: a mail port that fails its protocol probe pages, a restart does not
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="mail-probes",instance="mail.kradalby.no:25",target="mail-giga"}'
+        values: "1x5 0x20"
+      - series: 'probe_success{job="mail-probes",instance="mail.kradalby.no:993",target="mail-giga"}'
+        values: "1x5 0x3 1x20"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: MailPortDown
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: MailPortDown
+        exp_alerts:
+          - exp_labels:
+              job: mail-probes
+              instance: mail.kradalby.no:25
+              target: mail-giga
+              severity: critical
+            exp_annotations:
+              summary: "Mail does not answer on mail.kradalby.no:25"
+              description: "The port is closed, does not speak its protocol, or its certificate is not valid for the name. Port 25 is mail from other servers, which wait and later bounce it; 465 and 993 are the mail apps."
+
+  - name: a certificate on a mail port warns at 14 days and pages at 3
+    interval: 1m
+    input_series:
+      - series: 'probe_ssl_earliest_cert_expiry{job="mail-probes",instance="mail.kradalby.no:25",target="mail-giga"}'
+        values: "1211400x120" # 14 days and 30 minutes
+      - series: 'probe_ssl_earliest_cert_expiry{job="mail-probes",instance="mail.kradalby.no:993",target="mail-giga"}'
+        values: "261000x120" # 3 days and 30 minutes
+    alert_rule_test:
+      - eval_time: 95m
+        alertname: TlsCertExpiringSoon
+        exp_alerts:
+          - exp_labels:
+              job: mail-probes
+              instance: mail.kradalby.no:25
+              target: mail-giga
+              severity: warning
+            exp_annotations:
+              summary: "TLS cert for mail.kradalby.no:25 expires in less than 14 days"
+              description: "The TLS certificate for mail.kradalby.no:25 will expire soon. Check ACME renewal."
+          - exp_labels:
+              job: mail-probes
+              instance: mail.kradalby.no:993
+              target: mail-giga
+              severity: warning
+            exp_annotations:
+              summary: "TLS cert for mail.kradalby.no:993 expires in less than 14 days"
+              description: "The TLS certificate for mail.kradalby.no:993 will expire soon. Check ACME renewal."
+      - eval_time: 25m
+        alertname: TlsCertExpiryCritical
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: TlsCertExpiryCritical
+        exp_alerts:
+          - exp_labels:
+              job: mail-probes
+              instance: mail.kradalby.no:993
+              target: mail-giga
+              severity: critical
+            exp_annotations:
+              summary: "TLS cert for mail.kradalby.no:993 expires in less than 3 days"
+              description: "The TLS certificate for mail.kradalby.no:993 is about to expire. ACME renewal may be broken."
