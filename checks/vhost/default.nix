@@ -1,6 +1,5 @@
 # modules/vhost.nix renders on both ACME setups the fleet uses: gw.giga's
-# HTTP-01 defaults and common/acme.nix's DNS-01 (gigabuilder). gw's own
-# entries stay empty until a name moves, so its build alone tests nothing.
+# HTTP-01 defaults and common/acme.nix's DNS-01 (gigabuilder).
 { pkgs, self }:
 let
   lib = pkgs.lib;
