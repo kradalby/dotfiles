@@ -149,44 +149,36 @@ pkgs.writeShellApplication {
         return
       fi
 
-      if [[ -e "$path" || -L "$path" || -d "$published" ]]; then
-        if [[ -e "$path" && ! -f "$path" && ! -L "$path" ]]; then
-          printf 'Expected a model file at %s\n' "$path" >&2
-          return 1
-        fi
-        # A published snapshot points into the live cache. Keep rejected repairs private.
-        # Keep partial transfers across retries. The sync lock gives this file one writer.
-        local stage="$cache/.repair/$sha256" staged candidate dest="$path" repo_dir
-        hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage"
-        trap 'rm -rf -- "$stage"' EXIT
-        staged="$stage/''${path#"$cache/"}"
-        candidate=$(realpath -e -- "$staged")
-        if [[ -L "$staged" && ( -L "$path" || ! -e "$path" ) ]]; then
-          # Only replace the Hub blob named by the fresh snapshot, never an arbitrary link target.
-          repo_dir="''${snapshot%/snapshots/*}"
-          dest="$repo_dir/blobs/''${candidate##*/}"
-          if [[ -L "$repo_dir" || -L "$repo_dir/blobs" || -L "$dest" ]] ||
-             [[ "$candidate" != "$(realpath -m -- "$stage/''${dest#"$cache/"}")" ]] ||
-             [[ -L "$path" && "$(realpath -m -- "$path")" != "$(realpath -m -- "$dest")" ]]; then
-            printf 'Unexpected model link: %s\n' "$path" >&2
-            return 1
-          fi
-        fi
-        mkdir -p -- "$(dirname -- "$dest")"
-        if ! publish_file "$candidate" "$dest" "$bytes" "$sha256" "$record"; then
-          printf 'Model repair failed for %s\n' "$file" >&2
-          return 1
-        fi
-        if [[ "$dest" != "$path" && ! -L "$path" ]]; then
-          mkdir -p -- "$(dirname -- "$path")"
-          ln -sT -- "$dest" "$path"
-        fi
-        return
-      fi
-      hf download "$repo" "$file" --revision "$revision" --cache-dir "$cache"
-      if ! verify_file "$path" "$bytes" "$sha256" "$record"; then
-        printf 'Model file %s failed verification at %s (%s)\n' "$file" "$revision" "$repo" >&2
+      if [[ -e "$path" && ! -f "$path" && ! -L "$path" ]]; then
+        printf 'Expected a model file at %s\n' "$path" >&2
         return 1
+      fi
+      # Other selections may already publish this revision, even when the file is absent.
+      # Keep partial transfers across retries. The sync lock gives this file one writer.
+      local stage="$cache/.repair/$sha256" staged candidate dest="$path" repo_dir
+      hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage"
+      trap 'rm -rf -- "$stage"' EXIT
+      staged="$stage/''${path#"$cache/"}"
+      candidate=$(realpath -e -- "$staged")
+      if [[ -L "$staged" && ( -L "$path" || ! -e "$path" ) ]]; then
+        # Only replace the Hub blob named by the fresh snapshot, never an arbitrary link target.
+        repo_dir="''${snapshot%/snapshots/*}"
+        dest="$repo_dir/blobs/''${candidate##*/}"
+        if [[ -L "$repo_dir" || -L "$repo_dir/blobs" || -L "$dest" ]] ||
+           [[ "$candidate" != "$(realpath -m -- "$stage/''${dest#"$cache/"}")" ]] ||
+           [[ -L "$path" && "$(realpath -m -- "$path")" != "$(realpath -m -- "$dest")" ]]; then
+          printf 'Unexpected model link: %s\n' "$path" >&2
+          return 1
+        fi
+      fi
+      mkdir -p -- "$(dirname -- "$dest")"
+      if ! publish_file "$candidate" "$dest" "$bytes" "$sha256" "$record"; then
+        printf 'Model verification or publication failed for %s\n' "$file" >&2
+        return 1
+      fi
+      if [[ "$dest" != "$path" && ! -L "$path" ]]; then
+        mkdir -p -- "$(dirname -- "$path")"
+        ln -sT -- "$dest" "$path"
       fi
     )
 

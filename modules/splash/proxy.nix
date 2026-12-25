@@ -31,11 +31,18 @@
     }
     handle @health {
       route {
-        root * ${builtins.toJSON cfg.stateDir}
-        @idle file /paused /stopped
-        respond @idle "idle"
-        @sync file /syncing
-        respond @sync "syncing"
+        ${
+          if cfg.mode == "user" then
+            ''
+              root * ${builtins.toJSON cfg.stateDir}
+              @idle file /paused /stopped
+              respond @idle "idle"
+              @sync file /syncing
+              respond @sync "syncing"
+            ''
+          else
+            ""
+        }
         rewrite * /v1/models
         import upstream
       }

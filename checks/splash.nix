@@ -108,13 +108,15 @@ let
     stateDir = "test state";
   };
   health = import ../modules/splash/health.nix { inherit pkgs; };
-  proxy = pkgs.writeText "Caddyfile" (
+  proxyFor =
+    cfg:
     import ../modules/splash/proxy.nix {
       inherit cfg;
       vip = cfg.tailscale;
       localEndpoint = "${cfg.listenAddress}:${toString cfg.port}";
-    }
-  );
+    };
+  proxy = pkgs.writeText "Caddyfile" (proxyFor cfg);
+  systemProxy = proxyFor system.config.services.splash;
   sync = makeSync fixture;
   syncTextOnly = makeSync (
     fixture
@@ -167,6 +169,8 @@ assert
     "image"
   ];
 assert config.launchd.user.agents ? splash-proxy;
+assert !(lib.hasInfix "@idle" systemProxy) && !(lib.hasInfix "@sync" systemProxy);
+assert lib.hasInfix "rewrite * /v1/models" systemProxy;
 assert self.darwinConfigurations.krair.config.launchd.user.agents ? splash-health;
 assert
   config.services.tailscales.${cfg.tailscale.instance}.services.${cfg.tailscale.serviceName}.endpoints
@@ -337,6 +341,13 @@ pkgs.runCommand "splash-check" { } ''
   bash sync
   test "$(cat "$blob")" = 12345
   unlink "$target/shard.gguf"
+  unlink "$blob"
+  # A different selection can still share this published target revision.
+  sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe syncTextOnly} > sync-text
+  touch "$TMPDIR/bad-target"
+  if bash sync-text; then exit 1; fi
+  test ! -e "$target/shard.gguf"
+  rm "$TMPDIR/bad-target"
   bash sync
   test "$(cat "$target/shard.gguf")" = 12345
   test "$(readlink "$target/shard.gguf")" = "$blob"
