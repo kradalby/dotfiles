@@ -149,6 +149,48 @@ mail, calendars, contacts, files and filter rules.
   folder.
 - It shows only keywords that start with `$label:` as tags.
 
+## Round-trip probe
+
+`mail-roundtrip` on core.oracldn sends a mail to a probe account here every half
+hour, reads it back over IMAP and deletes it. `MailRoundTripStale` pages when a
+leg has had no success for 90 minutes.
+
+- `mx`: from another provider to port 25 on the public name, without a login. It
+  proves the listener, the certificate, that the probe address is accepted, and
+  delivery. It connects to the name directly, so it does not read the MX record,
+  and says nothing about the other domains.
+- `out` and `in`: to and from a mailbox at an outside provider. They prove that
+  mail leaves, that the provider takes it, and that it finds us through DNS. They
+  run only when that mailbox is in the secret.
+
+Junk counts as arrived: a leg is about transport, not about the spam score.
+
+Setup:
+
+1. In `/admin`, create a normal user for the probe only, in `headscale.no`, with
+   a long random password. No 2FA, no `allowedIps`, no other address.
+2. Uncomment `mail-roundtrip.age` in `secrets/secrets.nix`, then
+   `ragenix --rules secrets/secrets.nix -e secrets/mail-roundtrip.age`:
+
+   ```sh
+   PROBE_ADDRESS=<address>
+   PROBE_PASSWORD=<password>
+   ```
+
+3. Commit both files and deploy core.oracldn. Until then the alert fires.
+
+For `out` and `in`, add a mailbox used for nothing else to the same secret. The
+provider must take a plain password, SMTP on 465 and IMAP on 993:
+
+```sh
+EXTERNAL_ADDRESS=<address>
+EXTERNAL_PASSWORD=<password>
+EXTERNAL_SMTP=<server name>
+EXTERNAL_IMAP=<server name>
+```
+
+To drop a leg, also delete its `mail-roundtrip-<leg>.prom` on core.oracldn.
+
 ## AI spam filter
 
 Mail the other checks cannot decide goes to Anthropic: addresses, subject,

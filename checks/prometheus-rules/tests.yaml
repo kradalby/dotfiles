@@ -584,6 +584,46 @@ tests:
               summary: "protonmail-bridge on proton-ldn rejects IMAP login"
               description: "The bridge is signed out, broken, or its login probe stopped reporting: phone mail and the triage agents are down until someone re-runs `protonmail-bridge --cli` login as user proton."
 
+  # Mail round trip: mx keeps working while out goes stale. Without any series the probe itself is missing.
+  - interval: 1m
+    input_series:
+      - series: 'mail_roundtrip_last_success_timestamp_seconds{leg="mx", host="core-oracldn", instance="core-oracldn:9100", job="nodes", target="core-oracldn"}'
+        values: "0+60x150"
+      - series: 'mail_roundtrip_last_success_timestamp_seconds{leg="out", host="core-oracldn", instance="core-oracldn:9100", job="nodes", target="core-oracldn"}'
+        values: "0x150"
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: MailRoundTripStale
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: MailRoundTripStale
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              leg: out
+              host: core-oracldn
+              instance: core-oracldn:9100
+              job: nodes
+              target: mail-giga
+            exp_annotations:
+              summary: "Test mail does not get through mail.giga (out)"
+              description: "Leg mx is mail from the internet to our MX, out is our user to an outside provider, in is that provider to us. No success for 90 minutes, or the probe never ran: `journalctl -u mail-roundtrip` on core.oracldn, then the Stalwart journal."
+  - interval: 1m
+    input_series:
+      - series: 'up{job="nodes", instance="core-oracldn:9100"}'
+        values: "1x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MailRoundTripStale
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              leg: mx
+              target: mail-giga
+            exp_annotations:
+              summary: "Test mail does not get through mail.giga (mx)"
+              description: "Leg mx is mail from the internet to our MX, out is our user to an outside provider, in is that provider to us. No success for 90 minutes, or the probe never ran: `journalctl -u mail-roundtrip` on core.oracldn, then the Stalwart journal."
+
   # A live process is insufficient: the relay must be connected and the
   # protocol probe must keep updating its timestamp.
   - interval: 1m
