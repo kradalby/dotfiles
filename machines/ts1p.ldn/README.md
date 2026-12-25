@@ -24,35 +24,53 @@ For one lost host, remove its node from the tailnet instead.
 2. Remove the nodes `setec` and `ts1p-ldn` from the tailnet, also when you still
    have the host. Until ts1p restarts it serves what it has in memory, revoked
    token or not, and this ends that too.
-3. Revoke the tailnet auth keys that are still valid. The host's SSH key decrypts
-   `tailscale-preauthkey.age`, and the token file may hold one more.
+3. In the Tailscale admin, revoke the OAuth clients whose secrets are in the
+   vault, since they can make new keys, and every auth key that is still valid.
+   The host's SSH key decrypts `tailscale-preauthkey.age`, and the token file may
+   hold one more.
 4. See what was read and changed. The account's Item Usage Report in 1Password
    covers the token; `/var/lib/ts1p/audit.log` covers setec's own clients only,
    and whoever had the host could edit it.
 
 Then give access back, and only then replace the secrets: that needs setec.
+Meanwhile `secret` reads from 1Password with the `op` CLI and your own account.
 
 ## Give access back
 
-1. If the host was taken, reinstall it and change its key in
-   `secrets/secrets.nix`: the old one decrypts the new token. Else delete
-   `/var/lib/ts1p/tsnet`, and log the host in again with `tailscale up`, from the
-   Incus console.
-2. A new service account, for the vault `ts1p` only, read and write. Its token,
-   and `TS_AUTHKEY` with a new single-use key for the node `setec`, go in
+The order matters: this repo is public, and the old host key decrypts every new
+secret made for it.
+
+1. Unless only the token leaked, a new host key first. Reinstall the host if
+   someone was on it. Else, on the Incus console, stop `ts1p`, delete
+   `/var/lib/ts1p/tsnet`, and replace `/etc/ssh/ssh_host_ed25519_key`.
+2. Put the new public key in `secrets/secrets.nix`, and run
+   `ragenix --rules secrets/secrets.nix -r`. Nothing new may be encrypted before
+   this.
+3. Log the host in with `tailscale up`, from the console, and give the node
+   `tag:server` in the Tailscale admin. By hand, because `tofu` used the OAuth
+   client you revoked.
+4. A new service account, for the vault `ts1p` only, read and write. Its token,
+   and a new single-use auth key for the node `setec`, go in
    `ragenix --rules secrets/secrets.nix -e secrets/ts1p-op-token.age`:
-   `OP_SERVICE_ACCOUNT_TOKEN=...`.
-3. Both nodes are new to the tailnet: put their device IDs and tags in
-   `tailscale/device_tags.tf` in the infrastructure repo, `tag:secrets` for
-   `setec`. Without the tag no grant reaches it.
-4. Deploy. `setec -s https://setec.dalby.ts.net list` from dev.ldn must answer.
-   What a deploy needs meanwhile, `secret` reads from 1Password with the `op` CLI
-   and your own account.
+   `OP_SERVICE_ACCOUNT_TOKEN=...` and `TS_AUTHKEY=...`.
+5. Deploy, and `systemctl restart ts1p` on the host. Now the node `setec` exists:
+   give it `tag:secrets`. Without the tag no grant reaches it.
+6. From dev.ldn this must answer:
+
+   ```sh
+   export SETEC_SERVER=https://setec.dalby.ts.net
+   setec list
+   ```
+
+7. A new OAuth client, its ID and secret in setec. Then the new device IDs of both
+   nodes in `tailscale/device_tags.tf` in the infrastructure repo, and apply.
 
 ## Replace every secret in the vault
 
-At its source first, then `setec put <name>` and `setec activate <name> <version>`.
-Not in the 1Password app: ts1p keeps the versions in `ts1p-meta`, and an edit of
-`value` changes nothing. A ZFS key needs a new dataset too:
-[mail.giga](../mail.giga/README.md#move-the-store-to-a-new-dataset). Delete the old
-versions last. 1Password keeps its own history of an item.
+- At its source first, then `setec put <name>` and
+  `setec activate <name> <version>`. Not in the 1Password app: ts1p keeps the
+  versions in `ts1p-meta`, and an edit of `value` changes nothing.
+- Not so for a ZFS key: activated too early, it locks the store at the next
+  reboot. It needs a new dataset first:
+  [mail.giga](../mail.giga/README.md#move-the-store-to-a-new-dataset).
+- Delete the old versions last. 1Password keeps its own history of an item.
