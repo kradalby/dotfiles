@@ -99,7 +99,9 @@
 
   # tailscale 1.104.5+ turns netstack RACK off, and without it gVisor TCP reads
   # every reordered packet as loss; tsnet throughput fell 3-7x on reordering
-  # paths and 3x on clean ones. Drop once tailscale defaults RACK back on.
+  # paths and 3x on clean ones.
+  # TODO(gvisor-patches): drop once tailscale defaults RACK back on, see
+  # https://github.com/kradalby/tsnixcache/issues/14
   systemd.services.tsnixcache.environment.TS_NETSTACK_ENABLE_RACK = "true";
 
   # incus assigns 10.68.0.1 only after its daemon starts, so tsnixcache races the
