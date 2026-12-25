@@ -34,9 +34,12 @@ My repos are `github.com/kradalby/*`, including my headscale fork.
 | Push to a non-default branch in my repos                      | Yes                 |
 | Draft PR in my repos, or from my fork to `juanfont/headscale` | Yes                 |
 | Force push there, PR is a draft or absent                     | Yes, after a backup |
-| Force push, PR is ready                                       | Ask                 |
+| Same, PR in my repos is ready: only a rebase onto its base    | Yes, after a backup |
+| Any other force push to a ready PR                            | Ask                 |
 | Push to a default branch, or to other people's repos          | Ask                 |
 | Mark a PR ready, or merge                                     | Ask                 |
+
+Merge conflict? Rebase, fix, push. Do not wait for me.
 
 Backup, then push with `--force-with-lease`:
 
