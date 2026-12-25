@@ -39,7 +39,7 @@ in
     # Without its identity it would ask for a new login.
     unitConfig = {
       AssertPathIsMountPoint = cfg.dataDir;
-      AssertPathExists = "${cfg.dataDir}/${identity}";
+      AssertFileNotEmpty = "${cfg.dataDir}/${identity}";
     };
     serviceConfig = {
       StateDirectory = "krapage";

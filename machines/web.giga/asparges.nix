@@ -18,6 +18,8 @@ in
     my.web.stateful.asparges = [
       "asparges.db"
       "image.key"
+      # The join key is single-use, so a restore needs the identity.
+      "tsnet/tailscaled.state"
     ];
 
     # tag:asparges key from infrastructure/tailscale (authkey_asparges_giga.tf).
@@ -42,7 +44,7 @@ in
       # Without its data it would begin empty, as a new site.
       unitConfig = {
         AssertPathIsMountPoint = cfg.dataDir;
-        AssertPathExists = [
+        AssertFileNotEmpty = [
           "${cfg.dataDir}/asparges.db"
           "${cfg.dataDir}/image.key"
         ];
@@ -63,13 +65,26 @@ in
     };
     users.users.litestream.extraGroups = [ cfg.group ];
     systemd.services.litestream = {
-      # Only beside a running asparges, which refuses a wrong or unmounted
-      # state directory, and only once it answers: then it owns the files.
-      requires = [ "asparges.service" ];
+      # After asparges answers: then it owns the files. Neither waits for it for
+      # good, or its outage would stop the replicas of the other apps.
+      wants = [ "asparges.service" ];
       after = [ "asparges.service" ];
       serviceConfig = {
         UMask = "0007";
-        ExecStartPre = "${lib.getExe pkgs.curl} -s -o /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:63464/";
+        ExecStartPre = [
+          "-${lib.getExe pkgs.curl} -s -o /dev/null --max-time 2 --retry 60 --retry-delay 1 --retry-max-time 60 --retry-connrefused http://127.0.0.1:63464/"
+          # Litestream makes an empty file a valid database, and the app would
+          # then begin again in it. Out of the way, the app refuses to start and
+          # the other replica goes on.
+          "${pkgs.writeShellScript "litestream-set-aside-empty" ''
+            for db in ${lib.escapeShellArgs (map (db: db.path) config.my.litestream.databases)}; do
+              if [ -e "$db" ] && [ ! -s "$db" ]; then
+                echo "$db is empty, moving it to $db.empty" >&2
+                mv -f "$db" "$db.empty" || exit 1
+              fi
+            done
+          ''}"
+        ];
       };
     };
     # Scraped by core.oracldn over the tailnet.
