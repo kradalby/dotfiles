@@ -288,30 +288,66 @@ After a reboot, or a lost connection once
 
 ## Restore
 
-Any site works; the path names the site. The hand-made snapshot is the way
-back. First make sure the store is mounted, or the mail lands on the plain
-root. This must print `rpool/data/stalwart`:
+Any site works; the path names the site. In bash, from dev.ldn. Pick the newest
+snapshot from before the damage; `latest` may already hold it:
 
 ```sh
-findmnt -no SOURCE /var/lib/stalwart
+ssh root@mail-giga restic-tjoda snapshots
 ```
 
+This stops at the first error, and starts mail only after a good restore:
+
 ```sh
-systemctl stop restic-backups-{tjoda,ldn,jotta}.timer stalwart
+ssh root@mail-giga bash -s -- <id> <<'EOF'
+set -euo pipefail
+# Staying in the directory keeps it mounted.
+cd /var/lib/stalwart
+if [ "$(findmnt -no SOURCE /var/lib/stalwart)" != rpool/data/stalwart ]; then
+  echo "STOP: the store is not mounted. Nothing was changed"
+  exit 1
+fi
+if zfs list -Ho name -t snapshot rpool/data/stalwart | grep -e '-restore$'; then
+  echo "STOP: left from an earlier restore. Nothing was changed"
+  exit 1
+fi
+# No snapshot or backup of a half-restored store.
+systemctl stop sanoid.timer restic-backups-{tjoda,ldn,jotta}.timer
+systemctl stop sanoid restic-backups-{tjoda,ldn,jotta} stalwart stalwart-provision
 zfs snapshot rpool/data/stalwart@before-restore
-restic-tjoda snapshots
-# The newest snapshot from before the damage; `latest` may already hold it.
-restic-tjoda restore <id>:/run/backup/tjoda/stalwart --target /var/lib/stalwart --delete
-# Stopping stalwart stopped stalwart-provision too, and nothing else starts it.
+restic-tjoda restore "$1:/run/backup/tjoda/stalwart" --target /var/lib/stalwart --delete
 systemctl start stalwart stalwart-provision
+echo "restored"
+EOF
 ```
 
-Check the mail, then:
+After a lost connection, wait until `pgrep restic` on the VM finds nothing. No
+`restored`, or the mail is wrong: go back to the store from before. Mail that
+came in since the restore is lost. Not after a `STOP`. If there is no
+`@before-restore` yet, nothing was changed: only start what was stopped.
 
 ```sh
-zfs destroy rpool/data/stalwart@before-restore
-systemctl start restic-backups-{tjoda,ldn,jotta}.timer
+ssh root@mail-giga bash -s <<'EOF'
+set -euo pipefail
+systemctl stop stalwart stalwart-provision
+zfs rollback rpool/data/stalwart@before-restore
+systemctl start stalwart stalwart-provision
+EOF
 ```
+
+Check the mail. Then start the backups, in both cases. They take the newest
+snapshot, so make a good one first:
+
+```sh
+ssh root@mail-giga bash -s <<'EOF'
+set -euo pipefail
+zfs snapshot rpool/data/stalwart@after-restore
+systemctl start sanoid.timer restic-backups-{tjoda,ldn,jotta}.timer
+zfs destroy rpool/data/stalwart@before-restore
+EOF
+```
+
+A day later, `zfs destroy rpool/data/stalwart@after-restore`: sanoid never prunes
+it.
 
 Prove a restore from each site before any real domain moves.
 
