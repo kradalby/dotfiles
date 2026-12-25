@@ -1296,6 +1296,7 @@ in
                 alert = "PushgatewayGroupStale";
                 # Rustic laptops are excluded: they legitimately go offline for
                 # days (travel) and have their own 3-day RusticBackupStale rule.
+                # Splash also reports from a laptop and has its own freshness alert.
                 expr = ''time() - push_time_seconds{job!~"rustic|splash"} > 86400'';
                 for = "30m";
                 labels.severity = "warning";
@@ -1512,14 +1513,40 @@ in
                 # A negative value means the user paused or stopped the model.
                 expr = ''
                   splash_model_available{job="splash"} == 0
-                  or time() - push_time_seconds{job="splash"} > 3 * 86400
-                  or absent(splash_model_available{job="splash",instance="kratail2"})
+                  and on (job, instance) time() - push_time_seconds{job="splash"} < 600
                 '';
                 for = "15m";
                 labels.severity = "warning";
                 annotations = {
                   summary = "Splash health check failed on {{ $labels.instance }}";
-                  description = "The proxy did not list the configured model or the laptop stopped reporting. Check splashctl status and the splash-health agent.";
+                  description = "krair cannot see the configured model through the inference VIP. Check splashctl status and Tailscale on kratail2.";
+                };
+              }
+              {
+                alert = "SplashSyncStuck";
+                expr = ''
+                  splash_model_available{job="splash"} == 2
+                  and on (job, instance) time() - push_time_seconds{job="splash"} < 600
+                '';
+                for = "2h";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Splash model sync stalled on {{ $labels.instance }}";
+                  description = "Check model downloads in splash.log on kratail2.";
+                };
+              }
+              {
+                alert = "SplashProbeMissing";
+                expr = ''
+                  time() - push_time_seconds{job="splash"} > 3 * 86400
+                  or absent(splash_model_available{job="splash",instance="kratail2"})
+                  or absent(push_time_seconds{job="splash",instance="kratail2"})
+                '';
+                for = "6h";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "No recent Splash probe for {{ $labels.instance }}";
+                  description = "Check the personal tailnet and splash-health.log on krair.";
                 };
               }
               {

@@ -62,11 +62,9 @@ let
     umask 077
     /bin/mkdir -p ${lib.escapeShellArg cfg.stateDir}
     exec >>${lib.escapeShellArg "${cfg.stateDir}/splash.log"} 2>&1
-    ${lib.optionalString (!systemMode) ''
-      if [[ -f ${lib.escapeShellArg "${cfg.stateDir}/stopped"} ]]; then exit 0; fi
-      /bin/rm -f ${lib.escapeShellArg "${cfg.stateDir}/paused"}
-    ''}
-    ${lib.getExe cfg.model.sync}
+    state=${lib.escapeShellArg cfg.stateDir}
+    sync=${lib.escapeShellArg (lib.getExe cfg.model.sync)}
+    ${if systemMode then ''"$sync"'' else builtins.readFile ./prepare.sh}
     unset SPLASH_API_KEY
     exec ${
       lib.escapeShellArgs (
@@ -80,39 +78,9 @@ let
       )
     }
   '';
-  proxyConfig = pkgs.writeText "splash.Caddyfile" ''
-    {
-      admin off
-      auto_https off
-      persist_config off
-    }
-    (upstream) {
-      reverse_proxy ${localEndpoint} {
-        header_up Host 127.0.0.1:${toString cfg.port}
-      }
-    }
-    :${toString vip.proxyPort} {
-      bind 127.0.0.1
-
-      @models {
-        method GET HEAD
-        path /v1/models
-      }
-      @inference {
-        method POST
-        path /v1/chat/completions /v1/chat/completions/count_tokens /v1/completions /v1/messages /v1/messages/count_tokens /v1/responses
-      }
-      handle @models {
-        import upstream
-      }
-      handle @inference {
-        import upstream
-      }
-      handle {
-        respond 404
-      }
-    }
-  '';
+  proxyConfig = pkgs.writeText "splash.Caddyfile" (
+    import ./proxy.nix { inherit cfg vip localEndpoint; }
+  );
   startProxy = pkgs.writeShellScript "splash-proxy" ''
     set -eu
     umask 077
@@ -172,7 +140,7 @@ in
       type = absolutePath;
       default = "${if homeDir == null then "" else homeDir}/Library/Application Support/Splash Service";
       defaultText = lib.literalExpression ''"$SERVICE_HOME/Library/Application Support/Splash Service"'';
-      description = "Writable directory for Splash's local model assemblies, thinking key, and service logs.";
+      description = "Writable directory for Splash's local model assemblies, thinking key, service logs, and launch state markers.";
     };
     modelDir = lib.mkOption {
       type = absolutePath;

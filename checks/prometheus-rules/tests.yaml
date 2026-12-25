@@ -8,11 +8,13 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
-  - name: Splash ignores planned pauses and warns on sustained failure
+  - name: Splash only alerts on sustained fresh failures
     interval: 1m
     input_series:
       - series: 'splash_model_available{job="splash",instance="kratail2"}'
-        values: "1x5 -1x20 0x20"
+        values: "1x5 -1x20 0x20 2x130"
+      - series: 'push_time_seconds{job="splash",instance="kratail2"}'
+        values: "0+60x180"
     alert_rule_test:
       - eval_time: 25m
         alertname: SplashUnavailable
@@ -20,13 +22,65 @@ tests:
       - eval_time: 45m
         alertname: SplashUnavailable
         exp_alerts:
-          - exp_labels:
+          - exp_labels: &splash
               job: splash
               instance: kratail2
               severity: warning
             exp_annotations:
               summary: "Splash health check failed on kratail2"
-              description: "The proxy did not list the configured model or the laptop stopped reporting. Check splashctl status and the splash-health agent."
+              description: "krair cannot see the configured model through the inference VIP. Check splashctl status and Tailscale on kratail2."
+      - eval_time: 75m
+        alertname: SplashUnavailable
+        exp_alerts: []
+      - eval_time: 75m
+        alertname: SplashSyncStuck
+        exp_alerts: []
+      - eval_time: 175m
+        alertname: SplashSyncStuck
+        exp_alerts:
+          - exp_labels: *splash
+            exp_annotations:
+              summary: "Splash model sync stalled on kratail2"
+              description: "Check model downloads in splash.log on kratail2."
+  - name: Stale failures indicate a missing probe, not a model outage
+    interval: 1m
+    input_series:
+      - series: 'splash_model_available{job="splash",instance="kratail2"}'
+        values: "0x370"
+      - series: 'push_time_seconds{job="splash",instance="kratail2"}'
+        values: "-260000x370"
+      - series: 'push_time_seconds{job="backup",instance="server"}'
+        values: "-90000x370"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: SplashUnavailable
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: PushgatewayGroupStale
+        exp_alerts:
+          - exp_labels:
+              instance: server
+              job: backup
+              severity: warning
+            exp_annotations:
+              summary: "Stale pushgateway group: backup/server"
+              description: "Nothing has pushed to this pushgateway group for over a day; the producer (backup wrapper, proxy check) has gone quiet."
+      - eval_time: 365m
+        alertname: SplashProbeMissing
+        exp_alerts: &missing
+          - exp_labels: *splash
+            exp_annotations:
+              summary: "No recent Splash probe for kratail2"
+              description: "Check the personal tailnet and splash-health.log on krair."
+  - name: Allow time for the first Splash push
+    interval: 1m
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: SplashProbeMissing
+        exp_alerts: []
+      - eval_time: 365m
+        alertname: SplashProbeMissing
+        exp_alerts: *missing
   - name: rpisc SD writes ignore short updates and warn on sustained traffic
     interval: 1m
     input_series:

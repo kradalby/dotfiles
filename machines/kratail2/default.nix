@@ -129,31 +129,6 @@ in
     ];
   };
 
-  # Monitoring cannot call the inference VIP. Probe the same proxy locally
-  # and use the laptop's existing Rustic Pushgateway route.
-  launchd.user.agents.splash-health = {
-    serviceConfig = {
-      RunAtLoad = true;
-      StartInterval = 300;
-    };
-    command = toString (
-      pkgs.writeShellScript "splash-health" ''
-        set -euo pipefail
-        state=${lib.escapeShellArg config.services.splash.stateDir}
-        success=0
-        if [[ -f "$state/paused" || -f "$state/stopped" ]]; then
-          success=-1
-        elif /usr/bin/curl -fsS --max-time 10 http://127.0.0.1:${toString config.services.splash.tailscale.proxyPort}/v1/models |
-          ${lib.getExe pkgs.jq} -e --arg id ${lib.escapeShellArg client.id} 'any(.data[]; .id == $id)' >/dev/null; then
-          success=1
-        fi
-        printf 'splash_model_available %s\n' "$success" |
-          /usr/bin/curl -fsS --max-time 15 -X PUT --data-binary @- \
-            http://pushgateway/metrics/job/splash/instance/kratail2
-      ''
-    );
-  };
-
   services.splash = {
     enable = true;
     mode = "user";

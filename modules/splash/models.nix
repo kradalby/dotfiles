@@ -116,7 +116,7 @@ pkgs.writeShellApplication {
       local candidate=$1 path=$2 bytes=$3 sha256=$4 record=$5 stamp published_stamp
       stamp=$(file_stamp "$candidate" "$bytes") || return 1
       check_sha256 "$candidate" "$sha256" || return 1
-      mv -T -- "$candidate" "$path" || return 1
+      mv --no-copy -T -- "$candidate" "$path" || return 1
       # Renaming changes ctime, so compare the rest against the staged file.
       published_stamp=$(file_stamp "$path" "$bytes") || return 1
       [[ "''${published_stamp%|*}" == "''${stamp%|*}" ]] || return 1
@@ -145,7 +145,7 @@ pkgs.writeShellApplication {
       if verify_file "$path" "$bytes" "$sha256" "$record"; then
         return
       fi
-      if [[ ! -e "$path" ]] && import_cached_file "$path" "$bytes" "$sha256" "$record"; then
+      if [[ ! -e "$path" && ! -L "$path" ]] && import_cached_file "$path" "$bytes" "$sha256" "$record"; then
         return
       fi
 
@@ -155,15 +155,31 @@ pkgs.writeShellApplication {
           return 1
         fi
         # A published snapshot points into the live cache. Keep rejected repairs private.
-        local candidate
-        stage=$(mktemp -d -- "$cache.repair.XXXXXXXX")
+        # Keep partial transfers across retries. The sync lock gives this file one writer.
+        local stage="$cache/.repair/$sha256" staged candidate dest="$path" repo_dir
+        hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage"
         trap 'rm -rf -- "$stage"' EXIT
-        hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage" --force-download
-        candidate=$(realpath -e -- "$stage/''${path#"$cache/"}")
-        mkdir -p -- "$(dirname -- "$path")"
-        if ! publish_file "$candidate" "$path" "$bytes" "$sha256" "$record"; then
+        staged="$stage/''${path#"$cache/"}"
+        candidate=$(realpath -e -- "$staged")
+        if [[ -L "$staged" && ( -L "$path" || ! -e "$path" ) ]]; then
+          # Only replace the Hub blob named by the fresh snapshot, never an arbitrary link target.
+          repo_dir="''${snapshot%/snapshots/*}"
+          dest="$repo_dir/blobs/''${candidate##*/}"
+          if [[ -L "$repo_dir" || -L "$repo_dir/blobs" || -L "$dest" ]] ||
+             [[ "$candidate" != "$(realpath -m -- "$stage/''${dest#"$cache/"}")" ]] ||
+             [[ -L "$path" && "$(realpath -m -- "$path")" != "$(realpath -m -- "$dest")" ]]; then
+            printf 'Unexpected model link: %s\n' "$path" >&2
+            return 1
+          fi
+        fi
+        mkdir -p -- "$(dirname -- "$dest")"
+        if ! publish_file "$candidate" "$dest" "$bytes" "$sha256" "$record"; then
           printf 'Model repair failed for %s\n' "$file" >&2
           return 1
+        fi
+        if [[ "$dest" != "$path" && ! -L "$path" ]]; then
+          mkdir -p -- "$(dirname -- "$path")"
+          ln -sT -- "$dest" "$path"
         fi
         return
       fi
