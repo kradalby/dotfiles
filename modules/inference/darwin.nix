@@ -59,6 +59,10 @@ in
 
     assertions = [
       {
+        assertion = cfg.executable != appExecutable || config.homebrew.enable;
+        message = "inference: enable Homebrew for the Ollama app or provide an executable.";
+      }
+      {
         assertion = cfg.port != cfg.proxyPort;
         message = "inference: runner and Host-rewrite proxy need different ports.";
       }

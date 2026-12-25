@@ -55,6 +55,10 @@ let
       }
     ];
   };
+  customMac = mac.extendModules {
+    modules = [ { services.inference.executable = "/opt/ollama"; } ];
+  };
+  hasApp = host: lib.any (cask: (cask.name or cask) == "ollama-app") host.config.homebrew.casks;
 in
 assert valid base;
 assert valid health;
@@ -97,7 +101,7 @@ assert
   (change { services.inference.acceleration = "cuda"; }).config.services.ollama.package.drvPath
   == base.pkgs.ollama-cuda.drvPath;
 assert valid mac;
-assert lib.any (cask: (cask.name or cask) == "ollama-app") mac.config.homebrew.casks;
+assert hasApp mac && !(hasApp customMac);
 assert lib.all (host: lib.isString host.system.drvPath) (
   builtins.attrValues self.darwinConfigurations
 );
