@@ -361,6 +361,17 @@ in
             DROP_COPY,
         )
 
+    with subtest("a child dataset: refused with mail up"):
+        child = "zfs create -u -o canmount=off rpool/data/app/child"
+        machine.succeed(child)
+        refused("copy", "has child datasets")
+        machine.succeed("zfs destroy rpool/data/app/child")
+        move("copy")
+        machine.succeed(child)
+        refused("swap", "has child datasets")
+        machine.succeed("zfs destroy rpool/data/app/child", DROP_COPY)
+        public()
+
     with subtest("a job that does not exist: refused with mail up"):
         move("copy")
         out = machine.fail(ENV.replace("JOBS='sanoid", "JOBS='nosuch") + "swap 2>&1")

@@ -64,6 +64,10 @@ key() {
     --data "{\"Name\":\"$SECRET\",\"Version\":$VERSION}" "$SETEC_SERVER/api/get" |
     sed 's/.*"Value": *"\([^"]*\)".*/\1/' | base64 -d
 }
+# Only one dataset is copied: a child would stay behind under $OLD.
+no_children() {
+  [ "$(zfs list -Hro name -t filesystem,volume "$DS")" = "$DS" ] || die "$DS has child datasets"
+}
 snapshots() { zfs list -Hd1 -t snapshot -o name -s createtxg "$1" | sed 's/.*@//'; }
 same() {
   local a b
@@ -116,6 +120,7 @@ open_mail() {
 copy() {
   ! has "$NEW" || die "$NEW exists: a move is half done. Check it, then destroy it by hand"
   ! has "$OLD" || die "$OLD exists: the last move is not cleaned up"
+  no_children
   [ "$(findmnt -no SOURCE "$MNT")" = "$DS" ] || die "$MNT is not $DS"
   [ "$(prop available "$DS")" -gt $((3 * $(prop used "$DS"))) ] || die "not enough free space"
   (
@@ -141,6 +146,7 @@ copy() {
 swap() {
   has "$NEW" || die "no $NEW: run copy first"
   ! has "$OLD" || die "$OLD exists: already swapped"
+  no_children
   first=$(snapshots "$NEW" | grep '^move-' | tail -n 1)
   same "$DS" "$NEW" "$first"
   [ "$(prop keystatus "$NEW")" = available ] || die "rebooted since copy: destroy $NEW and copy again"
