@@ -34,7 +34,7 @@ let
       # log format has no timing fields, so no latency SLI here.
       (mkSLO {
         name = "nginx-availability";
-        description = "nginx 5xx ratio per vhost (headscale, kuma, umami, hvor, krapage, garnix edge)";
+        description = "nginx 5xx ratio per vhost (core.oracldn, gw.giga and garnix edges)";
         objective = 99.5;
         errorQuery = ''sum by (vhost) (rate(nginxlog_http_response_count_total{vhost!="catch",status=~"5.."}[{{.window}}]))'';
         totalQuery = ''sum by (vhost) (rate(nginxlog_http_response_count_total{vhost!="catch"}[{{.window}}]))'';
