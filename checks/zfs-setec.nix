@@ -4,7 +4,10 @@
 { pkgs, ... }:
 let
   inherit (pkgs) lib;
-  key = lib.concatStrings (lib.genList (_: "5e7ec0de") 8);
+  keys = map (word: lib.concatStrings (lib.genList (_: word) 8)) [
+    "5e7ec0de"
+    "0ddba115"
+  ];
 
   mkTest =
     name: script:
@@ -16,7 +19,10 @@ let
         networking.firewall.allowedTCPPorts = [ 80 ];
         systemd.services.setec = {
           wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = import ./setec-stand-in.nix { inherit pkgs key; };
+          serviceConfig.ExecStart = import ./setec-stand-in.nix {
+            inherit pkgs keys;
+            name = "app/test/zfs-key";
+          };
         };
       };
 
@@ -168,12 +174,16 @@ in
             assert files("/var/lib/app") == store
 
     with subtest("no file has the key"):
-        code, out = machine.execute("grep -rlsF ${key} /var /run /etc /root /tmp")
+        code, out = machine.execute("grep -rlsF ${lib.head keys} /var /run /etc /root /tmp")
         assert code in (1, 2) and not out, out
 
     with subtest("losing setec does not touch a running service"):
         keys.succeed("echo deny >/run/setec-mode")
-        machine.succeed(f"systemctl is-active app {KEY}")
+        machine.fail("setec get app/test/zfs-key")
+        # Longer than a retry and a timeout of the key unit.
+        machine.sleep(15)
+        for unit in ("app", KEY):
+            assert state(unit) == "active", state(unit)
 
     with subtest("no access at boot: locked, the rest of the host is up"):
         machine.shutdown()

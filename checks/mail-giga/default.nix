@@ -44,7 +44,8 @@ pkgs.testers.runNixOSTest {
           wantedBy = [ "multi-user.target" ];
           serviceConfig.ExecStart = import ../setec-stand-in.nix {
             inherit pkgs;
-            key = zfsKey;
+            name = "stalwart/giga/zfs-key";
+            keys = [ zfsKey ];
             port = 8200;
           };
         };
