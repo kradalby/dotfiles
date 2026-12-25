@@ -197,6 +197,10 @@ generation. Two alerts report it: `SystemdUnitActivatingTooLong`, and
 journalctl -u zfs-key-rpool-data-stalwart -n 20
 ```
 
+`ServiceFailed` for `zfs-key-check-rpool-data-stalwart` comes earlier: mail still
+runs, but the daily check could not open the store with the key in setec. Do not
+reboot. Its journal shows one of the causes below. After the fix, start it again.
+
 - `no such host`: this node cannot see setec. The grant for `tag:mail` in the
   infrastructure repo is gone, or the node is off the tailnet
   (`tailscale status`).

@@ -67,56 +67,81 @@ in
     # datasets that NixOS itself should unlock.
     boot.zfs.requestEncryptionCredentials = [ ];
 
-    systemd.services = lib.mapAttrs' (
-      dataset: secret:
-      let
-        units = map (fs: "${utils.escapeSystemdPath fs.mountPoint}.mount") (mounts dataset);
-      in
-      lib.nameValuePair "zfs-key-${utils.escapeSystemdPath dataset}" {
-        description = "Load the ZFS key of ${dataset} from setec";
-        requiredBy = units;
-        # A deploy to a mounted dataset starts it too, not only the next boot.
-        wantedBy = [ "multi-user.target" ];
-        before = units;
-        wants = [ "network-online.target" ];
-        after = [
-          "network-online.target"
-          "tailscaled.service"
-          "zfs-import.target"
-        ];
-        # A deploy must not stop the unit: that takes the mount and the service down.
-        restartIfChanged = false;
-        startLimitIntervalSec = 0;
-        path = [
-          config.boot.zfs.package
-          pkgs.setec
-        ];
-        environment.SETEC_SERVER = lib.mkDefault "https://setec.dalby.ts.net";
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          TimeoutStartSec = 60;
-          Restart = "on-failure";
-          RestartSec = 15;
-          # The mount and the service behind it keep waiting instead of failing,
-          # so they start by themselves once setec answers. The unit never fails:
-          # SystemdUnitActivatingTooLong is the alert.
-          RestartMode = "direct";
-          # A dump would put the key on disk.
-          LimitCORE = 0;
-        };
-        script = ''
-          set -o pipefail
-          dataset=${lib.escapeShellArg dataset}
-          root=$(zfs get -Ho value encryptionroot "$dataset")
-          if [ "$root" != "$dataset" ]; then
-            echo "$dataset has no key of its own: it is plain, or uses its parent's" >&2
-            exit 1
-          fi
-          [ "$(zfs get -Ho value keystatus "$dataset")" = available ] \
-            || setec get ${lib.escapeShellArg secret} | zfs load-key -L prompt "$dataset"
-        '';
-      }
-    ) cfg;
+    systemd.services =
+      lib.mapAttrs' (
+        dataset: secret:
+        let
+          units = map (fs: "${utils.escapeSystemdPath fs.mountPoint}.mount") (mounts dataset);
+        in
+        lib.nameValuePair "zfs-key-${utils.escapeSystemdPath dataset}" {
+          description = "Load the ZFS key of ${dataset} from setec";
+          requiredBy = units;
+          # A deploy to a mounted dataset starts it too, not only the next boot.
+          wantedBy = [ "multi-user.target" ];
+          before = units;
+          wants = [ "network-online.target" ];
+          after = [
+            "network-online.target"
+            "tailscaled.service"
+            "zfs-import.target"
+          ];
+          # A deploy must not stop the unit: that takes the mount and the service down.
+          restartIfChanged = false;
+          startLimitIntervalSec = 0;
+          path = [
+            config.boot.zfs.package
+            pkgs.setec
+          ];
+          environment.SETEC_SERVER = lib.mkDefault "https://setec.dalby.ts.net";
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            TimeoutStartSec = 60;
+            Restart = "on-failure";
+            RestartSec = 15;
+            # The mount and the service behind it keep waiting instead of failing,
+            # so they start by themselves once setec answers. The unit never fails:
+            # SystemdUnitActivatingTooLong is the alert.
+            RestartMode = "direct";
+            # A dump would put the key on disk.
+            LimitCORE = 0;
+          };
+          script = ''
+            set -o pipefail
+            dataset=${lib.escapeShellArg dataset}
+            root=$(zfs get -Ho value encryptionroot "$dataset")
+            if [ "$root" != "$dataset" ]; then
+              echo "$dataset has no key of its own: it is plain, or uses its parent's" >&2
+              exit 1
+            fi
+            [ "$(zfs get -Ho value keystatus "$dataset")" = available ] \
+              || setec get ${lib.escapeShellArg secret} | zfs load-key -L prompt "$dataset"
+          '';
+        }
+      ) cfg
+      # A key that no longer fits would else show only at the next reboot, too late
+      # to copy the data. ServiceFailed reports it.
+      // lib.mapAttrs' (
+        dataset: secret:
+        lib.nameValuePair "zfs-key-check-${utils.escapeSystemdPath dataset}" {
+          description = "Check that the key in setec opens ${dataset}";
+          startAt = "daily";
+          path = [
+            config.boot.zfs.package
+            pkgs.setec
+          ];
+          environment.SETEC_SERVER = lib.mkDefault "https://setec.dalby.ts.net";
+          serviceConfig = {
+            Type = "oneshot";
+            TimeoutStartSec = 60;
+            LimitCORE = 0;
+          };
+          # -n only checks, also while the dataset is in use.
+          script = ''
+            set -o pipefail
+            setec get ${lib.escapeShellArg secret} | zfs load-key -n -L prompt ${lib.escapeShellArg dataset}
+          '';
+        }
+      ) cfg;
   };
 }
