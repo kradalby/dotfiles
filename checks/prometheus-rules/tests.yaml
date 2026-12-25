@@ -338,6 +338,8 @@ tests:
         values: "1000x30"
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="web"}'
         values: "1000x30"
+      - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="mail"}'
+        values: "1000x30"
       # dev on core-ldn cannot stand in for dev on core-giga.
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="dev"}'
         values: "1000x30"
