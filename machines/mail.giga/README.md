@@ -205,6 +205,7 @@ By hand, from a machine that may read the secret. The waiting unit then sees
 the key and goes on:
 
 ```sh
+export SETEC_SERVER=https://setec.dalby.ts.net
 setec get stalwart/giga/zfs-key |
   ssh root@mail-giga zfs load-key -L prompt rpool/data/stalwart
 ```
@@ -216,10 +217,13 @@ setec get stalwart/giga/zfs-key |
 2. Was the key fetched since the copy was made? On ts1p.ldn:
    `grep stalwart/giga/zfs-key /var/lib/ts1p/audit.log`. Our own boots are in
    there too.
+   If ts1p.ldn or its 1Password token may be taken too, or you cannot get into
+   the tailnet admin, revoke setec's access to 1Password:
+   [ts1p.ldn](../ts1p.ldn/README.md). That cuts off every host, not only this one.
 3. Replace what the root disk holds in plain. First the recovery admin
    password: it also works from the internet. Then the restic password, the
-   Anthropic key, the licence, and the VM's SSH host key, which decrypts them
-   all. The public certificate and DKIM keys are in the store: replace them if
+   Anthropic key, the licence, the TLS key in `/var/lib/stalwart-tls`, and the
+   VM's SSH host key, which decrypts the secrets. The public certificate and DKIM keys are in the store: replace them if
    the key was fetched.
 4. If the VM is still ours, join it again with a new single-use key
    (infrastructure `tailscale/authkey_mail.tf`).
@@ -229,28 +233,46 @@ setec get stalwart/giga/zfs-key |
 
 ## Move the store to a new dataset
 
-For a new key; it needs free space for a second store. Not between :05 and :15,
-when the snapshot and the backups run.
+For a new key. It needs free space for three times the store. Not in the first
+quarter of an hour, when the snapshot and the backups run.
 
-1. Make the key, on dev.ldn. `put` alone changes nothing on a secret that
-   exists; `activate` with the version it prints does.
+`move-store.sh` stops at the first error and destroys nothing. In bash, from
+dev.ldn:
+
+```sh
+export SETEC_SERVER=https://setec.dalby.ts.net
+move() { ssh root@mail-giga bash -s -- "$@" <machines/mail.giga/move-store.sh; }
+```
+
+1. Make the key. Do not activate it yet: a reboot needs the old one until the
+   new store is in place. `put` prints the version, `<n>` below.
 
    ```sh
    head -c 32 /dev/urandom | basenc --base16 -w0 |
      setec put stalwart/giga/zfs-key
-   setec activate stalwart/giga/zfs-key <version>
    ```
 
-2. `ssh root@mail-giga bash -s -- copy <machines/mail.giga/move-store.sh`.
-   Mail stays up. Do not reboot from here to the end.
-3. The same with `swap`. Mail goes down for seconds and comes back from the new
-   store, closed to the internet; other servers retry.
-4. Check the mail over the tailnet. Then `open`, or `undo` for the old store.
-   After `undo`, activate the old key version again. After `open` there is no
-   undo: new mail is only in the new store.
-5. Later, `zfs destroy -r rpool/data/stalwart-old`, and delete the old key
-   version: `tag:mail` can read every version. Incus snapshots on core-giga hold
-   the old store longer.
+2. `move copy <n>`. Mail stays up. After a reboot, destroy
+   `rpool/data/stalwart-new` and copy again.
+3. `move swap <n>`. Mail goes down for seconds, and comes back from the new
+   store. Only the host itself reaches it and no mail goes out; other servers
+   retry.
+4. Check the mail through a tunnel, `ssh -L 8443:localhost:443 root@mail-giga`.
+   Bad: `move undo`, back on the old store and the old key. What you did in the
+   check is lost, nothing else.
+5. Good: `setec activate stalwart/giga/zfs-key <n>`, then `move open`. From here
+   there is no undo: new mail is only in the new store.
+6. Later, in this order: `zfs destroy -r rpool/data/stalwart-old`, the two
+   `@move-` snapshots, which sanoid never prunes, and the old key version, since
+   `tag:mail` can read every version. Incus snapshots on core-giga hold the old
+   store longer.
+
+   ```sh
+   zfs list -Ho name -t snapshot rpool/data/stalwart | grep @move-
+   ```
+
+A reboot after `swap`: activate `<n>`, then `move open`. `undo` refuses, because
+mail may have come in. A reboot in the middle of `swap`: `move undo`.
 
 ## Restore
 
