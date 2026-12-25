@@ -23,11 +23,15 @@ For one lost host, remove its node from the tailnet instead.
    [ends at once](https://developer.1password.com/docs/service-accounts/manage-service-accounts/).
 2. Remove the nodes `setec` and `ts1p-ldn` from the tailnet, also when you still
    have the host. Until ts1p restarts it serves what it has in memory, revoked
-   token or not, and this ends that too.
+   token or not, and this ends that too. If you cannot get into the tailnet admin,
+   stop `ts1p` or the whole VM on the Incus console, and get the admin back: a
+   copied identity stays online until then.
 3. In the Tailscale admin, revoke the OAuth clients whose secrets are in the
    vault, since they can make new keys, and every auth key that is still valid.
    The host's SSH key decrypts `tailscale-preauthkey.age`, and the token file may
-   hold one more.
+   hold one more. That does not remove devices that already joined with them: go
+   through the machines, users and the configuration audit log, and remove what
+   is not yours. Do this before setec comes back.
 4. See what was read and changed. The account's Item Usage Report in 1Password
    covers the token; `/var/lib/ts1p/audit.log` covers setec's own clients only,
    and whoever had the host could edit it.
