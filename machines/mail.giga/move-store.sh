@@ -19,6 +19,10 @@
 #
 # Every step stops at the first error, and goes on when the connection drops.
 # The old store stays, read-only, as <dataset>-old; nothing here destroys data.
+#
+# TODO(kradalby): make this generic when a second store gets encrypted: move it
+# beside modules/zfs-setec.nix, without the mail defaults, and with the blocked
+# outgoing traffic (now TCP 25) as a setting.
 set -Eeuo pipefail
 
 # Overridden only to test it elsewhere.
