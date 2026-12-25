@@ -7,6 +7,10 @@ account token, `secrets/ts1p-op-token.age`, and keeps them in memory.
 Two tailnet nodes: `ts1p-ldn` is the host, `setec` is the service. The identity
 of `setec` is in `/var/lib/ts1p/tsnet`.
 
+ts1p.giga is a second server on the same vault, with its own token in
+`secrets/ts1p-giga-env.age` and the nodes `ts1p-giga` and `setec-giga`. Clients do
+not use it yet, but its token reads the same secrets.
+
 ## Revoke setec's access to 1Password
 
 When this host, a copy of its disk or the token may be in the wrong hands. The
@@ -14,12 +18,18 @@ token reads and writes every secret in the vault, from anywhere, without the
 tailnet: no grant or audit log here covers that. A copy of the disk can also
 come up as `setec` and collect what the fleet sends it.
 
-It cuts off the whole fleet. What runs keeps running, but nothing gets a secret:
-the mail store stays locked after a reboot, and deploys that need a secret fail.
+The steps are for ts1p.ldn. If ts1p.giga leaked, do them for its token and nodes.
+If you cannot tell which, do them for both. A leak at either one means every
+secret in the vault is out.
+
+Revoked at ts1p.ldn, it cuts off the whole fleet. What runs keeps running, but
+nothing gets a secret: the mail store stays locked after a reboot, and deploys
+that need a secret fail.
 For one lost host, remove its node from the tailnet instead.
 
-1. On 1password.com: Developer, Service accounts, the account of this vault,
-   Revoke Token. Its access to the vault
+1. On 1password.com: Developer, Service accounts. Look at every account that can
+   read the vault `ts1p`: there should be one per host. Revoke Token on the one
+   that leaked; if both hosts share one, that stops both. Its access to the vault
    [ends at once](https://developer.1password.com/docs/service-accounts/manage-service-accounts/).
 2. Remove the nodes `setec` and `ts1p-ldn` from the tailnet, also when you still
    have the host. Until ts1p restarts it serves what it has in memory, revoked
