@@ -58,8 +58,8 @@ Never build closures locally — no `nix flake check`, `nh os build` or
 systems, and both must be green for `HEAD`:
 
     curl -s "http://garnixlogs/$(git rev-parse HEAD)"     # x86: fail=0 pend=0
-    gh run list --workflow ci.yml --limit 1 \
-      --json headSha,status,conclusion                    # arm64
+    gh run list --workflow ci.yml --event push --branch main \
+      --commit "$(git rev-parse HEAD)" --json status,conclusion  # arm64
 
 garnix has no aarch64 hardware, so `garnix.yaml` excludes the arm hosts and
 `ci.yml` builds them on GitHub runners and pushes to tsnixcache.
@@ -185,7 +185,8 @@ option.
 
       ssh root@garnix "sudo -u postgres psql -d garnix -Atc \
         'select count(*) from builds where status is null'"   # 0
-      gh run list --workflow ci.yml --limit 1          # not running
+      gh run list --workflow ci.yml --event push --branch main \
+        --limit 5 --json status --jq 'all(.status == "completed")'  # true
 
   The second because that workflow pushes into tsnixcache on gigabuilder. A
   garnix restart cancels pending builds rather than resuming them. Then

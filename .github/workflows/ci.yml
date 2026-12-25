@@ -1,5 +1,5 @@
-# Builds every flake output; see kranix's README. garnix still builds x86.
-# This covers arm and mac, which garnix has no machine for.
+# Arm and mac, which garnix has no machine for; garnix builds x86. The outputs
+# go to tsnixcache, so deploys only substitute. See kranix's README.
 name: ci
 
 on:
@@ -17,3 +17,9 @@ jobs:
       contents: read
       actions: read
       id-token: write
+    with:
+      systems: aarch64-linux aarch64-darwin
+      # Holds the Raspberry Pi vendor kernel.
+      nix-conf: |
+        extra-substituters = https://nixos-raspberrypi.cachix.org
+        extra-trusted-public-keys = nixos-raspberrypi.cachix.org-1:4iMO9LXa8BqhU+Rpg6LQKiGa2lsNh/j2oiYLNOQ5sPI=
