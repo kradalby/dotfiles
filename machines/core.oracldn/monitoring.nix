@@ -1395,7 +1395,7 @@ in
                 # check (TimeoutStartSec=6h, --retry-lock waits) routinely exceed
                 # 5m. They get their own long fuse (or their own timeout) instead
                 # of training alert-blindness.
-                expr = ''systemd_unit_state{state="activating",name!~"restic-backups-.*\\.service|restic-check-.*\\.service|restic-prune-.*\\.service|postgresqlBackup-.*\\.service"} == 1'';
+                expr = ''systemd_unit_state{state="activating",name!~"restic-backups-.*\\.service|restic-check-.*\\.service|restic-prune-.*\\.service|postgresqlBackup-.*\\.service|stalwart-restore-test-.*\\.service"} == 1'';
                 for = "5m";
                 labels.severity = "warning";
                 annotations = {
@@ -2333,6 +2333,46 @@ in
                 annotations = {
                   summary = "Systemd exporter on {{ $labels.host }} is up but systemd_timer_last_trigger_seconds is absent";
                   description = "The backup timer staleness alerts cannot fire for this host. Check the exporter for a renamed metric or a changed collector.";
+                };
+              }
+              {
+                alert = "StalwartRestoreTestStale";
+                # A run that fails also trips ServiceFailed. One that is skipped
+                # or never started shows only here.
+                expr = ''
+                  time() - stalwart_restore_test_last_success_seconds{repo!="jotta"} > 8 * 86400
+                  or
+                  time() - stalwart_restore_test_last_success_seconds{repo="jotta"} > 32 * 86400
+                '';
+                for = "1h";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "The mail backup on {{ $labels.repo }} has not passed its restore test in time";
+                  description = "Expected weekly, monthly for jotta. Run stalwart-restore-test-{{ $labels.repo }}.service on {{ $labels.host }} and check its log.";
+                };
+              }
+              {
+                alert = "StalwartRestoreTestMissing";
+                # Per site, so one that passes cannot hide one that never did.
+                # The labels let a dead host inhibit it.
+                expr = lib.concatMapStringsSep " or " (
+                  repo:
+                  ''absent(stalwart_restore_test_last_success_seconds{host="mail-giga",target="mail-giga",repo="${repo}"})''
+                ) (lib.attrNames inputs.self.nixosConfigurations.mail-giga.config.services.restic.jobs);
+                for = "1d";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "The mail backup on {{ $labels.repo }} has no passed restore test on record";
+                  description = "StalwartRestoreTestStale cannot fire for this site. Run stalwart-restore-test-{{ $labels.repo }}.service on {{ $labels.host }} and check its log.";
+                };
+              }
+              {
+                alert = "StalwartRestoreTestNoSpace";
+                expr = "stalwart_restore_test_space_short == 1";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "The restore test of {{ $labels.repo }} on {{ $labels.host }} found too little free space";
+                  description = "It needs room for twice the mail store and a fifth of the pool free after that. Nothing was restored.";
                 };
               }
               # Jotta proxy (rclone serve restic on core.tjoda): the whole

@@ -1951,6 +1951,26 @@ tests:
               summary: "Litestream on h1 has no passed restore test on record"
               description: "No restore of its replicas has been proven. Run litestream-restore-test.service on the host and check its log."
 
+  # The restore test has room on one site and not on the other.
+  - name: a restore test without space alerts
+    interval: 1m
+    input_series:
+      - series: 'stalwart_restore_test_space_short{repo="tjoda", host="mail-giga"}'
+        values: "0x5"
+      - series: 'stalwart_restore_test_space_short{repo="ldn", host="mail-giga"}'
+        values: "1x5"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: StalwartRestoreTestNoSpace
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              repo: ldn
+              host: mail-giga
+            exp_annotations:
+              summary: "The restore test of ldn on mail-giga found too little free space"
+              description: "It needs room for twice the mail store and a fifth of the pool free after that. Nothing was restored."
+
   # h1 runs sanoid but lost its series; h2's series must not hide it. h3 does
   # not run sanoid.
   - name: a sanoid host without snapshot metrics alerts
