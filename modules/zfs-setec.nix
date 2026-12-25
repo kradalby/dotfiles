@@ -25,8 +25,10 @@
 # in that state reports the key unit as failed. Removing an entry unmounts the
 # dataset and stops the service on it.
 #
-# Do not roll back to a generation from before this module while the dataset is
-# encrypted: its initrd asks for the key on the console and waits forever.
+# By default NixOS asks for every ZFS key at boot, for a root pool on the console
+# and forever. The setting below stops that, but goes away with the last entry.
+# So the host sets `boot.zfs.requestEncryptionCredentials = [ ]` itself, for as
+# long as the dataset is encrypted. Do not boot a generation without it.
 {
   config,
   lib,
