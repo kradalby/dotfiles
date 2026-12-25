@@ -1,6 +1,7 @@
 # web.giga backs up a sanoid snapshot, not the live dataset. Runs the
 # production module against a local repository: what restic holds must be what
-# the snapshot held, and a missing, stale or incomplete snapshot must fail the job.
+# the snapshot held, and a missing, stale or incomplete snapshot must fail the job,
+# but not stop the backup of the other apps. The files site is the second app.
 { pkgs, ... }:
 pkgs.testers.runNixOSTest {
   name = "web-giga-state";
@@ -9,6 +10,7 @@ pkgs.testers.runNixOSTest {
     { lib, ... }:
     {
       imports = [
+        ../machines/web.giga/files.nix
         ../machines/web.giga/state.nix
         ../modules/restic-jobs.nix
         ../modules/restic-jobs-linux.nix
@@ -60,6 +62,32 @@ pkgs.testers.runNixOSTest {
         "mountpoint /var/lib/app",
     )
 
+    # Not mounted yet: nginx must have refused to serve an empty directory.
+    machine.fail("systemctl is-active nginx")
+    machine.succeed(
+        "zfs create -o mountpoint=/var/lib/files rpool/data/files",
+        "mkdir -p /var/lib/files/tmp",
+        "echo public >/var/lib/files/tmp/report",
+        "echo public >/var/lib/files/.zfs-notes",
+        "echo public >/var/lib/files/..-litestream",
+        "systemctl start nginx",
+    )
+    machine.wait_for_open_port(56671)
+
+    with subtest("files site"):
+        url = "http://localhost:56671"
+        assert machine.succeed(f"curl -sf {url}/tmp/report") == "public\n"
+        machine.succeed(f"curl -sf {url}/.zfs-notes")
+        # The proxy's visitors cannot reach this port.
+        headers = machine.succeed(f"curl -sI {url}/tmp").lower()
+        assert "\nlocation: /tmp/\r" in headers, headers
+        machine.succeed("zfs snapshot rpool/data/files@public")
+        machine.succeed("test -e /var/lib/files/.zfs/snapshot/public/tmp/report")
+        for path in ["/.zfs", "/.zfs/", "/.zfs/snapshot/", "/.zfs/snapshot/public/tmp/report"]:
+            code = machine.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' {url}{path}")
+            assert code == "404", f"{path}: {code}"
+        machine.succeed("zfs destroy rpool/data/files@public")
+
     with subtest("no snapshot"):
         machine.fail("systemctl start restic-backups-tjoda")
 
@@ -68,10 +96,19 @@ pkgs.testers.runNixOSTest {
             "mkdir /var/lib/app/.app.db-litestream",
             "touch /var/lib/app/app.db",
             "zfs snapshot rpool/data/app@incomplete",
+            "zfs snapshot rpool/data/files@complete",
         )
         machine.fail("systemctl start restic-backups-tjoda")
         machine.fail("mountpoint /run/backup/tjoda/app")
-        machine.succeed("zfs destroy rpool/data/app@incomplete")
+        # The complete one is saved, whole, and without a trace of the other.
+        machine.succeed("restic-tjoda restore latest --target /tmp/partial")
+        assert machine.succeed("cat /tmp/partial/run/backup/tjoda/files/tmp/report") == "public\n"
+        machine.succeed("test -e /tmp/partial/run/backup/tjoda/files/..-litestream")
+        machine.fail("test -e /tmp/partial/run/backup/tjoda/app")
+        machine.succeed(
+            "zfs destroy rpool/data/app@incomplete",
+            "zfs destroy rpool/data/files@complete",
+        )
 
     with subtest("backs up what sanoid snapshotted"):
         machine.succeed(
@@ -79,7 +116,8 @@ pkgs.testers.runNixOSTest {
             "systemctl start sanoid",
         )
         # Type=simple: started is not done.
-        machine.wait_until_succeeds("zfs list -t snapshot rpool/data/app | grep autosnap")
+        for app in ["app", "files"]:
+            machine.wait_until_succeeds(f"zfs list -t snapshot rpool/data/{app} | grep autosnap")
         machine.succeed(
             "echo after >/var/lib/app/app.db",
             "systemctl start restic-backups-tjoda",
@@ -94,8 +132,27 @@ pkgs.testers.runNixOSTest {
         machine.succeed("systemctl start restic-backups-tjoda")
         machine.succeed("restic-tjoda snapshots --json | grep -q '\"parent\"'")
 
-    with subtest("stale snapshot"):
-        machine.succeed("date -s '+4 hours'")
+    with subtest("restore of an app the newest backup lacks"):
+        machine.succeed(
+            "truncate -s 0 /var/lib/app/app.db",
+            "zfs snapshot rpool/data/app@broken",
+        )
         machine.fail("systemctl start restic-backups-tjoda")
+        machine.succeed(
+            "restic-tjoda restore latest --path /run/backup/tjoda/app"
+            " --include /run/backup/tjoda/app --target /tmp/older"
+        )
+        assert machine.succeed("cat /tmp/older/run/backup/tjoda/app/app.db") == "before\n"
+
+    with subtest("stale snapshot"):
+        machine.succeed(
+            "zfs destroy rpool/data/app@broken",
+            "systemctl start restic-backups-tjoda",
+            "date -s '+4 hours'",
+        )
+        machine.fail("systemctl start restic-backups-tjoda")
+        machine.succeed(
+            "journalctl -u restic-backups-tjoda | grep 'rpool/data/app: no snapshot from the last 3 hours: .*@autosnap'"
+        )
   '';
 }

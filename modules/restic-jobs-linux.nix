@@ -25,9 +25,15 @@ let
   # with exit 0, so every declared source must exist before the backup starts.
   sourceGuard =
     jobName: jobCfg:
+    let
+      # mountSnapshots decides about these.
+      snapshotDirs = map (dataset: "/run/backup/${jobName}/${baseNameOf dataset}") (
+        attrNames jobCfg.snapshots
+      );
+    in
     pkgs.writeShellScript "restic-source-guard-${jobName}" ''
       status=0
-      for p in ${escapeShellArgs jobCfg.paths}; do
+      for p in ${escapeShellArgs (subtractLists snapshotDirs jobCfg.paths)}; do
         if [ -L "$p" ]; then
           echo "restic job ${jobName}: $p is a symlink ($(readlink "$p")) — back up the target instead (DynamicUser state lives in /var/lib/private/)" >&2
           status=1
@@ -55,30 +61,48 @@ let
         mkdir -p /run/backup
         exec 9</run/backup
         flock 9
-        datasets=(${escapeShellArgs (attrNames snapshots)})
-        for dataset in "''${datasets[@]}"; do
-          newest=$(zfs list -Hp -t snapshot -o creation,name -s creation -d1 "$dataset" | tail -1)
+        incomplete=/run/backup/${jobName}.incomplete
+        rm -f "$incomplete"
+        usable=0
+
+        # <dataset> <required file>...
+        mount_snapshot() {
+          local dataset=$1 newest created snapshot file
+          shift
+          newest=$(zfs list -Hp -t snapshot -o creation,name -s creation -d1 "$dataset" | tail -1) || return 1
           read -r created snapshot <<<"$newest"
           if [ -z "$snapshot" ] || [ $(($(date +%s) - created)) -gt 10800 ]; then
             echo "$dataset: no snapshot from the last 3 hours: ''${newest:-none}" >&2
-            exit 1
+            return 1
           fi
-          dir=/run/backup/${jobName}/''${dataset##*/}
+          mount -t zfs "$snapshot" "$dir" || return 1
+          for file; do
+            if [ ! -s "$dir/$file" ]; then
+              echo "$dataset: $file is missing or empty in the snapshot" >&2
+              umount -l "$dir"
+              return 1
+            fi
+          done
+        }
+
+        # One bad dataset must not stop the backup of the others, nor may a
+        # process still in its mount (umount -l). Its directory goes, so restic
+        # leaves it out, and checkSnapshots fails the job.
+        backup() {
+          dir=/run/backup/${jobName}/''${1##*/}
           mkdir -p "$dir"
-          if mountpoint -q "$dir"; then umount "$dir"; fi
-          mount -t zfs "$snapshot" "$dir"
-        done
-        required=(${
-          escapeShellArgs (
-            concatLists (mapAttrsToList (dataset: map (file: "${baseNameOf dataset}/${file}")) snapshots)
-          )
-        })
-        for file in "''${required[@]}"; do
-          if [ ! -s "/run/backup/${jobName}/$file" ]; then
-            echo "$file is missing or empty in the snapshot" >&2
-            exit 1
+          if mountpoint -q "$dir"; then umount -l "$dir"; fi
+          if mount_snapshot "$@"; then
+            usable=1
+          else
+            echo "$1" >>"$incomplete"
+            rmdir "$dir"
           fi
-        done
+        }
+        ${concatStringsSep "\n" (
+          mapAttrsToList (dataset: files: "backup ${escapeShellArgs ([ dataset ] ++ files)}") snapshots
+        )}
+        [ "$usable" = 1 ]
       '';
     };
 
@@ -98,10 +122,19 @@ let
           )
         })
         for dir in "''${dirs[@]}"; do
-          if mountpoint -q "$dir"; then umount "$dir"; fi
+          if mountpoint -q "$dir"; then umount -l "$dir"; fi
         done
       '';
     };
+
+  checkSnapshots =
+    jobName:
+    pkgs.writeShellScript "check-snapshots-${jobName}" ''
+      if [ -e /run/backup/${jobName}.incomplete ]; then
+        echo "restic job ${jobName}: not backed up: $(tr '\n' ' ' </run/backup/${jobName}.incomplete)" >&2
+        exit 1
+      fi
+    '';
 
   # After every backup unit stops, push the outcome to the pushgateway on
   # core.oracldn. The timer-staleness alerts only prove the timer fired; this
@@ -145,6 +178,8 @@ in
             serviceConfig.ExecStartPre =
               optional (jobCfg.snapshots != { }) (getExe (mountSnapshots jobName jobCfg.snapshots))
               ++ [ (sourceGuard jobName jobCfg) ];
+            # Fails after the good datasets are saved, so no success is pushed.
+            serviceConfig.ExecStartPost = optional (jobCfg.snapshots != { }) (checkSnapshots jobName);
             serviceConfig.ExecStopPost = [
               (pushSuccess jobName)
             ]

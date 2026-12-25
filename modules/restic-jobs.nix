@@ -52,7 +52,8 @@ let
         };
         description = ''
           ZFS datasets to back up from their newest snapshot, never live, each
-          with the files that snapshot must hold for the backup to count.
+          with the files that snapshot must hold for the backup to count. One
+          that falls short is left out and fails the job; the others are kept.
           Mounted at `/run/backup/<job>/<last part of the dataset name>`.
         '';
       };
