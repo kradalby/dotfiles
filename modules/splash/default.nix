@@ -14,7 +14,6 @@ let
   homeDir = if (account.home or null) == null then null else toString account.home;
   # nix-darwin can use an existing account without managing its UID.
   configuredUid = builtins.tryEval (account.uid or null);
-  localEndpoint = "${cfg.listenAddress}:${toString cfg.port}";
   proxyEndpoint = "127.0.0.1:${toString vip.proxyPort}";
   serveOptions = {
     "--model" = cfg.model.id;
@@ -62,7 +61,9 @@ let
     umask 077
     /bin/mkdir -p ${lib.escapeShellArg cfg.stateDir}
     exec >>${lib.escapeShellArg "${cfg.stateDir}/splash.log"} 2>&1
-    ${lib.getExe cfg.model.sync}
+    state=${lib.escapeShellArg cfg.stateDir}
+    sync=${lib.escapeShellArg (lib.getExe cfg.model.sync)}
+    ${if systemMode then ''"$sync"'' else builtins.readFile ./prepare.sh}
     unset SPLASH_API_KEY
     exec ${
       lib.escapeShellArgs (
@@ -76,39 +77,7 @@ let
       )
     }
   '';
-  proxyConfig = pkgs.writeText "splash.Caddyfile" ''
-    {
-      admin off
-      auto_https off
-      persist_config off
-    }
-    (upstream) {
-      reverse_proxy ${localEndpoint} {
-        header_up Host 127.0.0.1:${toString cfg.port}
-      }
-    }
-    :${toString vip.proxyPort} {
-      bind 127.0.0.1
-
-      @models {
-        method GET HEAD
-        path /v1/models
-      }
-      @inference {
-        method POST
-        path /v1/chat/completions /v1/chat/completions/count_tokens /v1/completions /v1/messages /v1/messages/count_tokens /v1/responses
-      }
-      handle @models {
-        import upstream
-      }
-      handle @inference {
-        import upstream
-      }
-      handle {
-        respond 404
-      }
-    }
-  '';
+  proxyConfig = pkgs.writeText "splash.Caddyfile" (import ./proxy.nix cfg);
   startProxy = pkgs.writeShellScript "splash-proxy" ''
     set -eu
     umask 077
@@ -168,7 +137,7 @@ in
       type = absolutePath;
       default = "${if homeDir == null then "" else homeDir}/Library/Application Support/Splash Service";
       defaultText = lib.literalExpression ''"$SERVICE_HOME/Library/Application Support/Splash Service"'';
-      description = "Writable directory for Splash's local model assemblies, thinking key, and service logs.";
+      description = "Writable directory for Splash's local model assemblies, thinking key, service logs, and launch state markers.";
     };
     modelDir = lib.mkOption {
       type = absolutePath;
@@ -320,7 +289,16 @@ in
           }
         ];
 
-        environment.systemPackages = [ cfg.model.sync ];
+        environment.systemPackages = [
+          cfg.model.sync
+        ]
+        ++ lib.optional (!systemMode) (
+          import ./control.nix {
+            inherit pkgs;
+            inherit (cfg) stateDir;
+            label = config.launchd.user.agents.splash.serviceConfig.Label;
+          }
+        );
       }
       (lib.mkIf (!systemMode) { launchd.user.agents = launchJobs; })
       (lib.mkIf systemMode { launchd.daemons = launchJobs; })

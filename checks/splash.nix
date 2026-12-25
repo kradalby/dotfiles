@@ -64,12 +64,13 @@ let
     set -eu
     test "$HF_HUB_DISABLE_XET" = 1
     test "$1 $4 $6" = 'download --revision --cache-dir'
-    printf '%s\n' "$2 $3 $5 ''${8-}" >> "$TMPDIR/downloads"
+    printf '%s\n' "$2 $3 $5" >> "$TMPDIR/downloads"
     case "$2 $3 $5" in
       "test/model Q4/shard.gguf ${targetRevision}")
         content=12345
         if [[ -f "$TMPDIR/bad-target" ]]; then content=00000; fi
         ;;
+      "test/model Q4/reusable.gguf ${targetRevision}") content=67890 ;;
       "test/model mmproj-BF16.gguf ${targetRevision}")
         test -f "$TMPDIR/allow-projector" || exit 1
         content=1234 ;;
@@ -80,9 +81,26 @@ let
     esac
     repo="''${2/\//--}"
     dest="$7/models--$repo/snapshots/$5/$3"
-    test ! -e "$dest" && test ! -L "$dest" || exit 3
+    if [[ -f "$dest" ]]; then
+      touch "$TMPDIR/reused-stage"
+      exit 0
+    fi
     mkdir -p "$(dirname "$dest")"
-    printf '%s' "$content" > "$dest"
+    blob="$7/models--$repo/blobs/''${3##*/}"
+    if [[ "$3" = Q4/shard.gguf ]]; then
+      blob="$7/models--$repo/blobs/${fixture.target.files."Q4/shard.gguf".sha256}"
+    fi
+    mkdir -p "$(dirname "$blob")"
+    if [[ -f "$TMPDIR/interrupt" ]]; then
+      printf 12 > "$blob.incomplete"
+      exit 1
+    fi
+    if [[ -f "$TMPDIR/resume" ]]; then
+      test "$(cat "$blob.incomplete")" = 12
+      test "$#" -eq 7
+    fi
+    printf '%s' "$content" > "$blob"
+    ln -s "$blob" "$dest"
   '';
   makeSync =
     manifest:
@@ -91,7 +109,34 @@ let
       modelDir = "/splash-test-models";
       hubPackage = fakeHub;
     };
+  control = import ../modules/splash/control.nix {
+    inherit pkgs;
+    label = agent.serviceConfig.Label;
+    stateDir = "test state";
+  };
+  health = import ../modules/splash/health.nix { inherit pkgs; };
+  proxyFor = import ../modules/splash/proxy.nix;
+  proxy = pkgs.writeText "Caddyfile" (
+    proxyFor (cfg // { stateDir = "test state"; })
+    + ''
+      :${toString cfg.port} {
+        bind 127.0.0.1
+        respond /v1/models "models"
+      }
+    ''
+  );
+  systemProxy = proxyFor system.config.services.splash;
   sync = makeSync fixture;
+  nextRevision = makeSync (
+    fixture
+    // {
+      target = fixture.target // {
+        revision = lib.concatStrings (lib.replicate 40 "c");
+        projector = null;
+        files = { inherit (fixture.target.files) "Q4/shard.gguf"; };
+      };
+    }
+  );
   syncTextOnly = makeSync (
     fixture
     // {
@@ -122,7 +167,7 @@ assert agent.command != resized.config.launchd.user.agents.splash.command;
 assert !(config.launchd.agents ? splash || config.launchd.daemons ? splash);
 assert !(system.config.launchd.user.agents ? splash);
 assert daemon.serviceConfig.UserName == config.system.primaryUser;
-assert daemon.command == agent.command;
+assert daemon.command != agent.command;
 assert lib.all (
   name:
   !(builtins.hasAttr name config.launchd.user.agents)
@@ -143,6 +188,9 @@ assert
     "image"
   ];
 assert config.launchd.user.agents ? splash-proxy;
+assert !(lib.hasInfix "@idle" systemProxy) && !(lib.hasInfix "@sync" systemProxy);
+assert lib.hasInfix "rewrite * /v1/models" systemProxy;
+assert self.darwinConfigurations.krair.config.launchd.user.agents ? splash-health;
 assert
   config.services.tailscales.${cfg.tailscale.instance}.services.${cfg.tailscale.serviceName}.endpoints
   == {
@@ -161,6 +209,99 @@ assert lib.all (host: !(host.config.services.splash.enable or false)) (
   builtins.attrValues (removeAttrs self.darwinConfigurations [ "kratail2" ])
 );
 pkgs.runCommand "splash-check" { } ''
+  export HOME="$TMPDIR/home"
+  mkdir -p "$HOME/Library/LaunchAgents"
+  touch "$HOME/Library/LaunchAgents/${agent.serviceConfig.Label}.plist"
+  launchctl() {
+    case "$1" in
+      print)
+        if [[ "$2" == "gui/$(id -u)" ]]; then return 0; fi
+        if [[ -f pending ]]; then rm pending loaded; return 0; fi
+        test -f loaded && echo 'state = running' ;;
+      bootout)
+        if [[ -f fail ]]; then return 1; fi
+        if [[ -f slow ]]; then
+          test -f "test state/stopped" || return 1
+          touch pending
+          return 36
+        fi
+        rm loaded ;;
+      bootstrap) test ! -f fail && test -f "$3" && touch loaded ;;
+      kickstart) test -f loaded && touch restarted ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f launchctl
+  ctl=${lib.getExe control}
+  "$ctl" invalid && exit 1 || test "$?" -eq 2
+  test "$("$ctl" status)" = unloaded
+  "$ctl" start
+  test "$("$ctl" status)" = running
+  touch fail
+  if "$ctl" stop; then exit 1; fi
+  test "$("$ctl" status)" = running
+  rm fail
+  "$ctl" pause
+  test ! -f loaded
+  test "$("$ctl" status)" = paused
+  "$ctl" resume
+  touch slow
+  "$ctl" stop
+  test ! -f loaded
+  "$ctl" pause
+  test "$("$ctl" status)" = stopped
+  touch fail
+  if "$ctl" start; then exit 1; fi
+  test "$("$ctl" status)" = stopped
+  rm fail slow
+
+  state="test state" sync=false bash -e ${../modules/splash/prepare.sh}
+  touch loaded
+  "$ctl" start
+  test -f restarted
+  test "$("$ctl" status)" = running
+  "$ctl" pause
+  state="test state" sync=true bash -e ${../modules/splash/prepare.sh}
+  test ! -e "test state/paused"
+  if state="test state" sync=false bash -e ${../modules/splash/prepare.sh}; then exit 1; fi
+  test ! -e "test state/syncing"
+
+  (
+    ${lib.getExe pkgs.caddy} run --adapter caddyfile --config ${proxy} &
+    pid=$!
+    trap 'kill "$pid"; wait "$pid" || true' EXIT
+    health_reply() {
+      ${lib.getExe pkgs.curl} -fsS --retry 5 --retry-connrefused --max-time 3 \
+        http://127.0.0.1:${toString cfg.tailscale.proxyPort}/splash-health
+    }
+    test "$(health_reply)" = models
+    touch "test state/syncing"
+    test "$(health_reply)" = syncing
+    for marker in paused stopped; do
+      touch "test state/$marker"
+      test "$(health_reply)" = idle
+      rm "test state/$marker"
+    done
+  )
+  curl() {
+    case "''${!#}" in
+      https://ollama.dalby.ts.net/splash-health)
+        test "$reply" != offline || return 1
+        printf '%s' "$reply" ;;
+      http://pushgateway.dalby.ts.net/metrics/job/splash/instance/kratail2) cat ;;
+      *) exit 2 ;;
+    esac
+  }
+  export -f curl
+  probe() {
+    test "$(reply="$1" ${lib.getExe health})" = "splash_model_available $2"
+  }
+  probe '{"data":[{"id":"${manifest.id}"}]}' 1
+  probe '{"data":[{"id":"wrong"}]}' 0
+  probe offline 0
+  probe idle -1
+  probe syncing 2
+
   # Put the declared model paths under the build's writable temp directory.
   sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe sync} > sync
   target="$TMPDIR/models${lib.removePrefix "/splash-test-models" sync.modelPath}"
@@ -191,7 +332,7 @@ pkgs.runCommand "splash-check" { } ''
   expect_sync_failure "Expected the first draft download to fail"
   test ! -e "$target"
   test ! -e "$draft"
-  grep -Fxq 'test/model Q4/shard.gguf ${targetRevision} --force-download' "$TMPDIR/downloads"
+  test -L "$TMPDIR/models/hub/models--test--model/snapshots/${targetRevision}/Q4/shard.gguf"
   touch "$TMPDIR/allow-draft"
   bash sync
   test "$(cat "$target/shard.gguf")" = 12345
@@ -211,17 +352,88 @@ pkgs.runCommand "splash-check" { } ''
   mv "$TMPDIR/verified" "$TMPDIR/models/verified"
   test "$(cat "$projector")" = 1234
   test "$(wc -l < "$TMPDIR/downloads")" -eq 6
+  blob=$(readlink -f "$target/shard.gguf")
   printf '54321' > "$target/shard.gguf"
   touch "$TMPDIR/bad-target"
   expect_sync_failure "Expected corrupt repair of a published snapshot to be rejected"
+  test "$(cat "$target/shard.gguf")" = 54321
   test "$(wc -l < "$TMPDIR/downloads")" -eq 7
   rm "$TMPDIR/bad-target"
+  touch "$TMPDIR/interrupt"
+  expect_sync_failure "Expected interrupted transfer"
+  mv "$TMPDIR/interrupt" "$TMPDIR/resume"
+  recent="$TMPDIR/models/hub/.repair/${builtins.hashString "sha256" "recent"}"
+  old="$TMPDIR/models/hub/.repair/${builtins.hashString "sha256" "old"}"
+  mkdir -p "$recent" "$old"
+  touch -d '8 days ago' "$old"
   bash sync &
   repair_pid=$!
   bash sync
   wait "$repair_pid"
   test "$(cat "$target/shard.gguf")" = 12345
-  test "$(wc -l < "$TMPDIR/downloads")" -eq 8
-  test "$(tail -n1 "$TMPDIR/downloads")" = 'test/model Q4/shard.gguf ${targetRevision} --force-download'
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 9
+  test "$(readlink -f "$target/shard.gguf")" = "$blob"
+  test "$(cat "$blob")" = 12345
+  test -d "$recent"
+  test ! -e "$old"
+  test ! -e "$TMPDIR/models/hub/.repair/${fixture.target.files."Q4/shard.gguf".sha256}"
+  # A metadata-only revision must reuse verified Hub blobs without a transfer.
+  sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe nextRevision} > sync-next
+  bash sync-next
+  test "$TMPDIR/models${lib.removePrefix "/splash-test-models" nextRevision.modelPath}/shard.gguf" -ef "$blob"
+  test "$(wc -l < "$TMPDIR/downloads")" -eq 9
+  rm "$TMPDIR/resume"
+  unlink "$blob"
+  bash sync
+  test "$(cat "$blob")" = 12345
+  unlink "$target/shard.gguf"
+  unlink "$blob"
+  # A different selection can still share this published target revision.
+  sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe syncTextOnly} > sync-text
+  touch "$TMPDIR/bad-target"
+  if bash sync-text; then exit 1; fi
+  test ! -e "$target/shard.gguf"
+  rm "$TMPDIR/bad-target"
+  bash sync
+  test "$(cat "$target/shard.gguf")" = 12345
+  test "$(readlink -f "$target/shard.gguf")" = "$blob"
+  printf 'wrong' > "$target/reusable.gguf"
+  bash sync
+  test "$(cat "$target/reusable.gguf")" = 67890
+  test ! -L "$target/reusable.gguf"
+  count=$(wc -l < "$TMPDIR/downloads")
+  mv "$TMPDIR/models" "$TMPDIR/moved"
+  sed "s@/splash-test-models@$TMPDIR/moved@g" ${lib.getExe sync} > sync
+  target="$TMPDIR/moved${lib.removePrefix "/splash-test-models" sync.modelPath}"
+  bash sync
+  test "$(cat "$target/shard.gguf")" = 12345
+  test "$(wc -l < "$TMPDIR/downloads")" -eq "$count"
+  repo="$TMPDIR/moved/hub/models--test--model"
+  mv "$repo/blobs" "$repo/weights"
+  ln -s weights "$repo/blobs"
+  unlink "$target/shard.gguf"
+  expect_sync_failure "Unexpected blob directory link must fail before transfer"
+  test "$(wc -l < "$TMPDIR/downloads")" -eq "$count"
+  unlink "$repo/blobs"
+  # Fail after transfer, then reuse the completed stage on retry.
+  touch "$repo/blobs"
+  expect_sync_failure "Expected blocked blob directory to prevent publication"
+  unlink "$repo/blobs"
+  mv "$repo/weights" "$repo/blobs"
+  blocked="$repo/blobs/${fixture.target.files."Q4/shard.gguf".sha256}"
+  unlink "$blocked"
+  mkdir "$blocked"
+  expect_sync_failure "Expected rename onto a directory to fail"
+  rm "$TMPDIR/reused-stage"
+  rmdir "$blocked"
+  bash sync
+  test -f "$TMPDIR/reused-stage"
+  test "$(cat "$target/shard.gguf")" = 12345
+  count=$(wc -l < "$TMPDIR/downloads")
+  printf 'other' > "$TMPDIR/unrelated"
+  ln -sfT "$TMPDIR/unrelated" "$target/shard.gguf"
+  expect_sync_failure "Unexpected link target must not be overwritten"
+  test "$(cat "$TMPDIR/unrelated")" = other
+  test "$(wc -l < "$TMPDIR/downloads")" -eq "$count"
   touch "$out"
 ''

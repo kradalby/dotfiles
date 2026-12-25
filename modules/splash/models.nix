@@ -73,18 +73,19 @@ pkgs.writeShellApplication {
     exec {lock_fd}>>${escapeShellArg "${modelDir}/.sync.lock"}
     flock "$lock_fd"
 
+    # Only a confirmed size or digest mismatch (status 2) invalidates staged data.
     file_stamp() {
       local stamp
       [[ -f "$1" ]] || return 1
       stamp=$(TZ=UTC0 stat -Lc '%s:%d:%i:%y|%z' -- "$1") || return 1
-      [[ "$stamp" == "$2:"* ]] || return 1
+      [[ "$stamp" == "$2:"* ]] || return 2
       printf '%s\n' "$stamp"
     }
 
     check_sha256() {
       local digest
       digest=$(sha256sum < "$1") || return 1
-      [[ "''${digest%% *}" == "$2" ]]
+      [[ "''${digest%% *}" == "$2" ]] || return 2
     }
 
     record_verification() {
@@ -112,8 +113,19 @@ pkgs.writeShellApplication {
       record_verification "$record" "$stamp" "$sha256"
     }
 
+    publish_file() {
+      local candidate=$1 path=$2 bytes=$3 sha256=$4 record=$5 stamp published_stamp
+      stamp=$(file_stamp "$candidate" "$bytes") || return
+      check_sha256 "$candidate" "$sha256" || return
+      mv --no-copy -T -- "$candidate" "$path" || return 1
+      # Renaming changes ctime, so compare the rest against the staged file.
+      published_stamp=$(file_stamp "$path" "$bytes") || return 1
+      [[ "''${published_stamp%|*}" == "''${stamp%|*}" ]] || return 1
+      record_verification "$record" "$published_stamp" "$sha256"
+    }
+
     import_cached_file() (
-      local path=$1 bytes=$2 sha256=$3 record=$4 candidate stage stamp published_stamp
+      local path=$1 bytes=$2 sha256=$3 record=$4 candidate stage
       candidate="$shared_cache/''${path#"$cache/"}"
       file_stamp "$candidate" "$bytes" >/dev/null || return 1
       candidate=$(realpath -e -- "$candidate") || return 1
@@ -124,45 +136,79 @@ pkgs.writeShellApplication {
 
       # Verify the private copy before publishing it, even if the source changes.
       ${copy} -- "$candidate" "$stage/file" || return 1
-      stamp=$(file_stamp "$stage/file" "$bytes") || return 1
-      check_sha256 "$stage/file" "$sha256" || return 1
-      mv -T -- "$stage/file" "$path" || return 1
-      # Renaming changes ctime, so compare the rest against the staged file.
-      published_stamp=$(file_stamp "$path" "$bytes") || return 1
-      [[ "''${published_stamp%|*}" == "''${stamp%|*}" ]] || return 1
-      record_verification "$record" "$published_stamp" "$sha256"
+      publish_file "$stage/file" "$path" "$bytes" "$sha256" "$record"
     )
 
-    sync_file() {
+    sync_file() (
       local repo=$1 revision=$2 snapshot=$3 file=$4 bytes=$5 sha256=$6
       local path="$snapshot/$file"
       local record="$verified/''${path#"$cache/"}"
       if verify_file "$path" "$bytes" "$sha256" "$record"; then
         return
       fi
-      if [[ ! -e "$path" ]] && import_cached_file "$path" "$bytes" "$sha256" "$record"; then
-        return
-      fi
-
-      local repair=()
-      if [[ -e "$path" ]]; then
-        if [[ ! -f "$path" && ! -L "$path" ]]; then
-          printf 'Expected a model file at %s\n' "$path" >&2
-          return 1
-        fi
-        # Hub refreshes blobs but leaves existing snapshot entries in place.
-        unlink -- "$path"
-        repair=(--force-download)
-      fi
-      hf download "$repo" "$file" --revision "$revision" --cache-dir "$cache" "''${repair[@]}"
-      if ! verify_file "$path" "$bytes" "$sha256" "$record"; then
-        printf 'Model file %s failed verification at %s (%s)\n' "$file" "$revision" "$repo" >&2
+      local repo_dir="''${snapshot%/snapshots/*}"
+      if [[ -L "$repo_dir" || -L "$repo_dir/blobs" ]] ||
+         [[ -L "$path" && "$(dirname -- "$(realpath -m -- "$path")")" != "$(realpath -m -- "$repo_dir/blobs")" ]]; then
+        printf 'Unexpected model link: %s\n' "$path" >&2
         return 1
       fi
-    }
+      if [[ ! -e "$path" && ! -L "$path" ]]; then
+        # Hub LFS blobs survive revision changes that leave the weights unchanged.
+        local blob="$repo_dir/blobs/$sha256"
+        if [[ ! -L "$blob" ]] &&
+           verify_file "$blob" "$bytes" "$sha256" "$record"; then
+          mkdir -p -- "$(dirname -- "$path")"
+          ln -srT -- "$blob" "$path"
+          return
+        fi
+        if import_cached_file "$path" "$bytes" "$sha256" "$record"; then return; fi
+      fi
+
+      if [[ -e "$path" && ! -f "$path" && ! -L "$path" ]]; then
+        printf 'Expected a model file at %s\n' "$path" >&2
+        return 1
+      fi
+      # Other selections may already publish this revision, even when the file is absent.
+      # Keep partial transfers across retries. The sync lock gives this file one writer.
+      local stage="$cache/.repair/$sha256" staged candidate dest="$path"
+      mkdir -p -- "$stage"
+      touch -- "$stage"
+      hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage"
+      staged="$stage/''${path#"$cache/"}"
+      candidate=$(realpath -e -- "$staged")
+      if [[ -L "$staged" && ( -L "$path" || ! -e "$path" ) ]]; then
+        # Only replace the Hub blob named by the fresh snapshot, never an arbitrary link target.
+        dest="$repo_dir/blobs/''${candidate##*/}"
+        if [[ -L "$dest" ]] ||
+           [[ "$candidate" != "$(realpath -m -- "$stage/''${dest#"$cache/"}")" ]] ||
+           [[ -L "$path" && "$(realpath -m -- "$path")" != "$(realpath -m -- "$dest")" ]]; then
+          printf 'Unexpected model link: %s\n' "$path" >&2
+          return 1
+        fi
+      fi
+      mkdir -p -- "$(dirname -- "$dest")"
+      publish_file "$candidate" "$dest" "$bytes" "$sha256" "$record" || {
+        if [[ $? == 2 ]]; then rm -rf -- "$stage"; fi
+        printf 'Model verification or publication failed for %s\n' "$file" >&2
+        return 1
+      }
+      if [[ "$dest" != "$path" && ! -L "$path" ]]; then
+        mkdir -p -- "$(dirname -- "$path")"
+        ln -srT -- "$dest" "$path"
+      fi
+      rm -rf -- "$stage"
+    )
 
     ${syncSource target}
     ${syncSource draft}
+    # Keep interrupted downloads across rollbacks, but bound abandoned cache use.
+    for partial in "$cache/.repair/"*; do
+      [[ -d "$partial" && ! -L "$partial" && ''${partial##*/} =~ ^[0-9a-f]{64}$ ]] || continue
+      last_attempt=$(stat -c %Y -- "$partial") || continue
+      if (( EPOCHSECONDS - last_attempt > 7 * 86400 )); then
+        rm -rf -- "$partial"
+      fi
+    done
 
     link_model() {
       if [[ -L "$2" ]]; then

@@ -67,7 +67,6 @@ let
       "PrometheusNotificationErrors"
       "PrometheusRuleEvalFailures"
       "PrometheusTSDBErrors"
-      "PushgatewayGroupStale"
       "ResticBackupStale"
       "ResticBackupStaleJotta"
       "SMARTDiskTemperature"

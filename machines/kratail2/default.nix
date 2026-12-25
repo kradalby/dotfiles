@@ -117,6 +117,8 @@ in
   # work Tailscale GUI app. kradalby.no is the default SaaS coordination
   # server, so no --login-server. No agenix on darwin → authenticate
   # interactively once with `tailscale-kradalby up`.
+  # The secondary node needs tag:kradalby and approval for svc:ollama.
+  # Check the VIP and client grants in infrastructure/tailscale on replacement.
   services.tailscales.kradalby = {
     enable = true;
     extraSetFlags = [

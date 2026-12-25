@@ -1,10 +1,23 @@
 # Personal Mac configuration
-{ pkgs, ... }: {
+{ config, pkgs, ... }:
+{
   imports = [
     ../../common/darwin/kradalby-base.nix
     ./rustic.nix
     ./claude-code.nix
   ];
+
+  # This client can reach both the personal inference VIP and Pushgateway.
+  launchd.user.agents.splash-health = {
+    command = pkgs.lib.getExe (import ../../modules/splash/health.nix { inherit pkgs; });
+    serviceConfig = {
+      RunAtLoad = true;
+      StartInterval = 300;
+      StandardErrorPath = "${
+        toString config.users.users.${config.system.primaryUser}.home
+      }/Library/Logs/splash-health.log";
+    };
+  };
 
   homebrew = {
     casks = [
