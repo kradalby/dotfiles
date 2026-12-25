@@ -11,8 +11,6 @@
       "/root"
       "/etc/nixos"
     ];
-    # Brand-new repo: create it on first run, then flip this off.
-    initialize = true;
     # Jotta egress is paid/slow: verify metadata only, monthly. (Same as the
     # other jotta jobs.)
     check = {

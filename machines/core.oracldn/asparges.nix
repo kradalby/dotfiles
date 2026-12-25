@@ -12,8 +12,7 @@ in
   # Root-only; the module reads it via LoadCredential.
   age.secrets.asparges-tskey.file = ../../secrets/asparges-tskey.age;
 
-  # Beta, laid out as production will be: going live changes hostname,
-  # baseURL and noindex, not the data dir.
+  # Beta. Production is a node of its own, with its own data, on web.giga.
   services.asparges = {
     enable = true;
     # The offline Elm packages need the compiler from the upstream package set.
