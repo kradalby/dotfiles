@@ -134,9 +134,12 @@ in
           mkIf jobCfg.enable {
             # A dataset waiting for its key (zfs-setec.nix) holds the job instead of failing it.
             unitConfig.RequiresMountsFor = map (fs: fs.mountPoint) (
-              filter (fs: hasAttr fs.device jobCfg.snapshots) (
-                filter (fs: fs.device != null) (attrValues config.fileSystems)
-              )
+              filter (
+                fs:
+                fs.device != null
+                && hasAttr fs.device jobCfg.snapshots
+                && hasAttr fs.device (config.services.zfs-setec or { })
+              ) (attrValues config.fileSystems)
             );
             # Before the source guard, which wants every path to exist.
             serviceConfig.ExecStartPre =
