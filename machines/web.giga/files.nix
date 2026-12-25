@@ -1,6 +1,7 @@
 # files.kradalby.no, a static file dump: copy files to /var/lib/files.
 # gw.giga terminates TLS and proxies here.
 {
+  # No file here is required: an empty dump is valid, and backs up as one.
   my.web.stateful.files = [ "." ];
 
   # Not common/nginx.nix, which opens port 80.
@@ -14,6 +15,10 @@
           port = 56671;
         }
       ];
+      # Or the redirect to a directory's slash names this port.
+      extraConfig = "absolute_redirect off;";
+      # The dataset's snapshots, which still hold deleted files.
+      locations."~ ^/\\.zfs(/|$)".return = "404";
       locations."/" = {
         root = "/var/lib/files";
         extraConfig = "autoindex on;";
