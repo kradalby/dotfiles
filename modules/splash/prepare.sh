@@ -6,4 +6,3 @@ touch "$state/syncing"
 trap 'rm -f "$state/syncing"' EXIT
 "${sync:?}"
 rm -f "$state/syncing"
-trap - EXIT
