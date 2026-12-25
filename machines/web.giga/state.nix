@@ -15,10 +15,19 @@ let
     inherit site;
     secret = "restic-web-giga-token";
     snapshots = lib.mapAttrs' (app: lib.nameValuePair "rpool/data/${app}") stateful;
+    # Litestream's work directory beside each database, and asparges' scratch.
+    # No wider: the files site may hold any name.
     extraConfig.exclude = [
-      "/run/backup/${site}/*/.*-litestream"
-      "/run/backup/${site}/*/tmp"
-    ];
+      "/run/backup/${site}/asparges/tmp"
+    ]
+    ++ lib.concatLists (
+      lib.mapAttrsToList (
+        app: files:
+        map (file: "/run/backup/${site}/${app}/.${file}-litestream") (
+          lib.filter (lib.hasSuffix ".db") files
+        )
+      ) stateful
+    );
   };
 in
 {
