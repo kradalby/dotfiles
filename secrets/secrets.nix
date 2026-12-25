@@ -120,7 +120,7 @@ with builtins;
 
   # Mail accounts of the round-trip probe (machines/mail.giga/README.md). Needs the
   # file: secrets-sync fails on a line without one.
-  # "mail-roundtrip.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mail-roundtrip.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   # hermes is untrusted: its key stays out of `hosts` so `global` (fleet join
   # key and friends) never includes it.
