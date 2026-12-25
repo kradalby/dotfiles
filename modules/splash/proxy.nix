@@ -1,20 +1,15 @@
-{
-  cfg,
-  vip,
-  localEndpoint,
-}:
-''
+cfg: ''
   {
     admin off
     auto_https off
     persist_config off
   }
   (upstream) {
-    reverse_proxy ${localEndpoint} {
+    reverse_proxy ${cfg.listenAddress}:${toString cfg.port} {
       header_up Host 127.0.0.1:${toString cfg.port}
     }
   }
-  :${toString vip.proxyPort} {
+  :${toString cfg.tailscale.proxyPort} {
     bind 127.0.0.1
 
     @models {

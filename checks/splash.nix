@@ -70,6 +70,7 @@ let
         content=12345
         if [[ -f "$TMPDIR/bad-target" ]]; then content=00000; fi
         ;;
+      "test/model Q4/reusable.gguf ${targetRevision}") content=67890 ;;
       "test/model mmproj-BF16.gguf ${targetRevision}")
         test -f "$TMPDIR/allow-projector" || exit 1
         content=1234 ;;
@@ -111,14 +112,16 @@ let
     stateDir = "test state";
   };
   health = import ../modules/splash/health.nix { inherit pkgs; };
-  proxyFor =
-    cfg:
-    import ../modules/splash/proxy.nix {
-      inherit cfg;
-      vip = cfg.tailscale;
-      localEndpoint = "${cfg.listenAddress}:${toString cfg.port}";
-    };
-  proxy = pkgs.writeText "Caddyfile" (proxyFor cfg);
+  proxyFor = import ../modules/splash/proxy.nix;
+  proxy = pkgs.writeText "Caddyfile" (
+    proxyFor (cfg // { stateDir = "test state"; })
+    + ''
+      :${toString cfg.port} {
+        bind 127.0.0.1
+        respond /v1/models "models"
+      }
+    ''
+  );
   systemProxy = proxyFor system.config.services.splash;
   sync = makeSync fixture;
   nextRevision = makeSync (
@@ -260,7 +263,23 @@ pkgs.runCommand "splash-check" { } ''
   if state="test state" sync=false bash -e ${../modules/splash/prepare.sh}; then exit 1; fi
   test ! -e "test state/syncing"
 
-  ${lib.getExe pkgs.caddy} validate --adapter caddyfile --config ${proxy}
+  (
+    ${lib.getExe pkgs.caddy} run --adapter caddyfile --config ${proxy} &
+    pid=$!
+    trap 'kill "$pid"; wait "$pid" || true' EXIT
+    health_reply() {
+      ${lib.getExe pkgs.curl} -fsS --retry 5 --retry-connrefused --max-time 3 \
+        http://127.0.0.1:${toString cfg.tailscale.proxyPort}/splash-health
+    }
+    test "$(health_reply)" = models
+    touch "test state/syncing"
+    test "$(health_reply)" = syncing
+    for marker in paused stopped; do
+      touch "test state/$marker"
+      test "$(health_reply)" = idle
+      rm "test state/$marker"
+    done
+  )
   curl() {
     case "''${!#}" in
       https://ollama.dalby.ts.net/splash-health)
@@ -330,7 +349,7 @@ pkgs.runCommand "splash-check" { } ''
   mv "$TMPDIR/verified" "$TMPDIR/models/verified"
   test "$(cat "$projector")" = 1234
   test "$(wc -l < "$TMPDIR/downloads")" -eq 6
-  blob=$(readlink "$target/shard.gguf")
+  blob=$(readlink -f "$target/shard.gguf")
   printf '54321' > "$target/shard.gguf"
   touch "$TMPDIR/bad-target"
   expect_sync_failure "Expected corrupt repair of a published snapshot to be rejected"
@@ -340,15 +359,16 @@ pkgs.runCommand "splash-check" { } ''
   touch "$TMPDIR/interrupt"
   expect_sync_failure "Expected interrupted transfer"
   mv "$TMPDIR/interrupt" "$TMPDIR/resume"
+  mkdir -p "$TMPDIR/models/hub/.repair/obsolete"
   bash sync &
   repair_pid=$!
   bash sync
   wait "$repair_pid"
   test "$(cat "$target/shard.gguf")" = 12345
   test "$(wc -l < "$TMPDIR/downloads")" -eq 9
-  test "$(readlink "$target/shard.gguf")" = "$blob"
+  test "$(readlink -f "$target/shard.gguf")" = "$blob"
   test "$(cat "$blob")" = 12345
-  test -z "$(ls -A "$TMPDIR/models/hub/.repair")"
+  test ! -e "$TMPDIR/models/hub/.repair"
   # A metadata-only revision must reuse verified Hub blobs without a transfer.
   sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe nextRevision} > sync-next
   bash sync-next
@@ -368,10 +388,22 @@ pkgs.runCommand "splash-check" { } ''
   rm "$TMPDIR/bad-target"
   bash sync
   test "$(cat "$target/shard.gguf")" = 12345
-  test "$(readlink "$target/shard.gguf")" = "$blob"
+  test "$(readlink -f "$target/shard.gguf")" = "$blob"
+  printf 'wrong' > "$target/reusable.gguf"
+  bash sync
+  test "$(cat "$target/reusable.gguf")" = 67890
+  test ! -L "$target/reusable.gguf"
+  count=$(wc -l < "$TMPDIR/downloads")
+  mv "$TMPDIR/models" "$TMPDIR/moved"
+  sed "s@/splash-test-models@$TMPDIR/moved@g" ${lib.getExe sync} > sync
+  target="$TMPDIR/moved${lib.removePrefix "/splash-test-models" sync.modelPath}"
+  bash sync
+  test "$(cat "$target/shard.gguf")" = 12345
+  test "$(wc -l < "$TMPDIR/downloads")" -eq "$count"
   printf 'other' > "$TMPDIR/unrelated"
   ln -sfT "$TMPDIR/unrelated" "$target/shard.gguf"
   expect_sync_failure "Unexpected link target must not be overwritten"
   test "$(cat "$TMPDIR/unrelated")" = other
+  test "$(wc -l < "$TMPDIR/downloads")" -eq "$count"
   touch "$out"
 ''

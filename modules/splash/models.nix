@@ -146,13 +146,17 @@ pkgs.writeShellApplication {
         return
       fi
       local repo_dir="''${snapshot%/snapshots/*}"
+      if [[ -L "$path" && "$(dirname -- "$(realpath -m -- "$path")")" != "$(realpath -m -- "$repo_dir/blobs")" ]]; then
+        printf 'Unexpected model link: %s\n' "$path" >&2
+        return 1
+      fi
       if [[ ! -e "$path" && ! -L "$path" ]]; then
         # Hub LFS blobs survive revision changes that leave the weights unchanged.
         local blob="$repo_dir/blobs/$sha256"
         if [[ ! -L "$repo_dir" && ! -L "$repo_dir/blobs" && ! -L "$blob" ]] &&
            verify_file "$blob" "$bytes" "$sha256" "$record"; then
           mkdir -p -- "$(dirname -- "$path")"
-          ln -sT -- "$blob" "$path"
+          ln -srT -- "$blob" "$path"
           return
         fi
         if import_cached_file "$path" "$bytes" "$sha256" "$record"; then return; fi
@@ -186,12 +190,14 @@ pkgs.writeShellApplication {
       fi
       if [[ "$dest" != "$path" && ! -L "$path" ]]; then
         mkdir -p -- "$(dirname -- "$path")"
-        ln -sT -- "$dest" "$path"
+        ln -srT -- "$dest" "$path"
       fi
     )
 
     ${syncSource target}
     ${syncSource draft}
+    # A completed selection no longer needs partial transfers from superseded pins.
+    rm -rf -- "$cache/.repair"
 
     link_model() {
       if [[ -L "$2" ]]; then

@@ -14,7 +14,6 @@ let
   homeDir = if (account.home or null) == null then null else toString account.home;
   # nix-darwin can use an existing account without managing its UID.
   configuredUid = builtins.tryEval (account.uid or null);
-  localEndpoint = "${cfg.listenAddress}:${toString cfg.port}";
   proxyEndpoint = "127.0.0.1:${toString vip.proxyPort}";
   serveOptions = {
     "--model" = cfg.model.id;
@@ -78,9 +77,7 @@ let
       )
     }
   '';
-  proxyConfig = pkgs.writeText "splash.Caddyfile" (
-    import ./proxy.nix { inherit cfg vip localEndpoint; }
-  );
+  proxyConfig = pkgs.writeText "splash.Caddyfile" (import ./proxy.nix cfg);
   startProxy = pkgs.writeShellScript "splash-proxy" ''
     set -eu
     umask 077
