@@ -67,6 +67,8 @@ in
       lib.nameValuePair "zfs-key-${utils.escapeSystemdPath dataset}" {
         description = "Load the ZFS key of ${dataset} from setec";
         requiredBy = units;
+        # A deploy to a mounted dataset starts it too, not only the next boot.
+        wantedBy = [ "multi-user.target" ];
         before = units;
         wants = [ "network-online.target" ];
         after = [
