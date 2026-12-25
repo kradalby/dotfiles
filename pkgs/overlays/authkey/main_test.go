@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -91,4 +92,28 @@ func TestParseArgs(t *testing.T) {
 			require.Equal(t, 2*time.Hour, *expiry)
 		})
 	}
+}
+
+// agenix looks FILE up verbatim in the rules, so a path there matches nothing.
+func TestRotateSecretPassesBareName(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "secrets"), 0o755))
+	for _, f := range []string{"secrets/secrets.nix", "flake.nix", ".git"} {
+		require.NoError(t, os.WriteFile(filepath.Join(root, f), nil, 0o644))
+	}
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "agenix"),
+		[]byte("#!/bin/sh\n{ echo \"$*\"; echo \"$AGENIX_RULES\"; cat; } >\"$OUT\"\n"), 0o755))
+	out := filepath.Join(bin, "out")
+	t.Setenv("OUT", out)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Chdir(root)
+	wd, err := os.Getwd()
+	require.NoError(t, err)
+
+	require.NoError(t, rotateSecret("x.age", "tskey", false))
+
+	got, err := os.ReadFile(out)
+	require.NoError(t, err)
+	require.Equal(t, "-e x.age\n"+filepath.Join(wd, "secrets/secrets.nix")+"\ntskey\n", string(got))
 }

@@ -253,8 +253,9 @@ func rotateSecret(secretFile, key string, commit bool) error {
 	keyPath := path.Join(root, "secrets", secretFile)
 
 	// agenix takes piped stdin as the new cleartext, so the key never lands in
-	// the process table. The trailing newline matches the previous `echo` payload.
-	cmd := exec.Command("agenix", "-e", keyPath)
+	// the process table. It looks FILE up verbatim in the rules, so pass the
+	// bare name, never a path. The trailing newline matches the previous `echo` payload.
+	cmd := exec.Command("agenix", "-e", secretFile)
 	cmd.Env = append(os.Environ(), "AGENIX_RULES="+rulesPath)
 	cmd.Stdin = strings.NewReader(key + "\n")
 	if out, err := cmd.CombinedOutput(); err != nil {
