@@ -220,11 +220,13 @@ setec get stalwart/giga/zfs-key |
    If ts1p.ldn or its 1Password token may be taken too, or you cannot get into
    the tailnet admin, revoke setec's access to 1Password:
    [ts1p.ldn](../ts1p.ldn/README.md). That cuts off every host, not only this one.
-3. Replace what the root disk holds in plain. First the recovery admin
-   password: it also works from the internet. Then the restic password, the
-   Anthropic key, the licence, the TLS key in `/var/lib/stalwart-tls`, and the
-   VM's SSH host key, which decrypts the secrets. The public certificate and DKIM keys are in the store: replace them if
-   the key was fetched.
+3. Replace what the root disk holds in plain. First the VM's SSH host key, also
+   in `secrets/secrets.nix`, and `ragenix --rules secrets/secrets.nix -r`: this
+   repo is public, and the old key decrypts every new secret made for it. Then
+   the recovery admin password, which also works from the internet, the restic
+   password, the Anthropic key, the licence, and the TLS key in
+   `/var/lib/stalwart-tls`. The public certificate and DKIM keys are in the
+   store: replace them if the key was fetched.
 4. If the VM is still ours, join it again with a new single-use key
    (infrastructure `tailscale/authkey_mail.tf`).
 5. If the key was fetched, or you cannot tell: move the store to a new dataset
