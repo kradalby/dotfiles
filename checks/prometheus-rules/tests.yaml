@@ -41,6 +41,9 @@ tests:
     input_series:
       - series: 'probe_ssl_earliest_cert_expiry{job="gw-probes-v6",instance="https://[2001:db8::1]",target="gw-giga"}'
         values: "174600x60" # 48h30m
+      # An ordinary certificate, not of the renewal service the alert names.
+      - series: 'probe_ssl_earliest_cert_expiry{job="gw-probes-v6",instance="https://site.example",target="gw-giga"}'
+        values: "174600x60"
     alert_rule_test:
       - eval_time: 25m
         alertname: TlsShortCertExpiring
@@ -939,6 +942,11 @@ tests:
         values: "0+1x120"
       - series: 'litestream_sync_count{db="kuma.db", instance="core-oracldn:54909", job="litestream"}'
         values: "0+2x120"
+      # Same path on a healthy host: it must not dilute the other's ratio.
+      - series: 'litestream_sync_error_count{db="kuma.db", instance="web-giga:54909", job="litestream"}'
+        values: "0x120"
+      - series: 'litestream_sync_count{db="kuma.db", instance="web-giga:54909", job="litestream"}'
+        values: "0+2x120"
     alert_rule_test:
       - eval_time: 30m
         alertname: LitestreamSyncErrors
@@ -953,10 +961,13 @@ tests:
               summary: "Litestream local sync failing for kuma.db"
               description: "Litestream cannot sync the local database kuma.db; replication is stalled."
     promql_expr_test:
-      - expr: 'sum(slo:sli_error:ratio_rate5m{sloth_slo="litestream-sync"})'
+      - expr: 'sum by (instance) (slo:sli_error:ratio_rate5m{sloth_slo="litestream-sync"})'
         eval_time: 30m
         exp_samples:
-          - value: 0.5
+          - labels: '{instance="core-oracldn:54909"}'
+            value: 0.5
+          - labels: '{instance="web-giga:54909"}'
+            value: 0
 
   # Metric-rename canary: exporter up, expected series absent → page. This is
   # the guard against the litestream_replica_lag_seconds class of dead rule.

@@ -122,7 +122,7 @@ let
     t:
     let
       afterScheme = lib.last (lib.splitString "//" t);
-      beforePath = lib.head (lib.splitString "/" afterScheme);
+      beforePath = lib.head (lib.splitString "/" (lib.head (lib.splitString "?" afterScheme)));
     in
     lib.head (lib.splitString ":" beforePath);
   targetHosts = map targetHost monitoredTargets;
@@ -158,6 +158,21 @@ let
         "${name}: services.tailscale.services VIP has no scrape/probe (add one or allowlist with a reason)"
       ]
   ) vipNames;
+
+  # --- public sites: every name gw.giga proxies must be probed from outside,
+  # over HTTPS: the site-down and certificate alerts read only this job. ---
+  probedSites = map targetHost (
+    lib.filter (lib.hasPrefix "https://") (
+      targetsOf (lib.findFirst (j: j.job_name == "https-probes") { } scrapeConfigs)
+    )
+  );
+  siteGaps = lib.concatMap (
+    name:
+    if lib.elem name probedSites then
+      [ ]
+    else
+      [ "${name}: gw.giga serves it, but https-probes does not target it" ]
+  ) (builtins.attrNames cfgs."gw-giga".config.services.vhost);
 
   # --- vipBacking sanity: every relabel that rewrites `target` to a literal
   # host must name a real host, so a typo can't silently break inhibition. ---
@@ -198,7 +213,7 @@ let
       ]
   ) literalTargetReplacements;
 
-  gaps = exporterGaps ++ hostGaps ++ vipGaps ++ backingGaps;
+  gaps = exporterGaps ++ hostGaps ++ vipGaps ++ siteGaps ++ backingGaps;
   gapReport = lib.concatMapStrings (g: "echo '  - ${g}' >&2\n") gaps;
 in
 pkgs.runCommand "monitoring-coverage" { nativeBuildInputs = [ pkgs.jq ]; } (

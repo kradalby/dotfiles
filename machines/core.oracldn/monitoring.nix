@@ -999,7 +999,14 @@ in
       (probeJobT "gw-probes-v6" "http_prometheus_v6" [
         {
           target = "gw-giga";
-          targets = [ "https://[${gwAddress gwNet.wan6.address6}]" ];
+          # The other sites are CNAMEs to gw; these have AAAA records of their own.
+          targets = [
+            "https://[${gwAddress gwNet.wan6.address6}]"
+            webAsparges.baseURL
+            "https://www.aspargesgaarden.no"
+            "https://xn--aspargesgrden-xfb.no"
+            "https://www.xn--aspargesgrden-xfb.no"
+          ];
         }
       ])
 
@@ -1772,8 +1779,9 @@ in
               }
               {
                 alert = "TlsShortCertExpiring";
-                # Renewal starts at half of the 160 h lifetime.
-                expr = ''probe_ssl_earliest_cert_expiry{job=~"gw-probes.*"} - time() < 48 * 3600'';
+                # Renewal starts at half of the 160 h lifetime. Bare addresses
+                # only: names have ordinary certificates, which https-probes watches.
+                expr = ''probe_ssl_earliest_cert_expiry{job=~"gw-probes.*",instance=~"https://[0-9[].*"} - time() < 48 * 3600'';
                 for = "10m";
                 labels.severity = "critical";
                 annotations = {
@@ -1859,7 +1867,7 @@ in
                 labels.target = "core-tjoda"; # depends on garage (s3-tjoda)
                 annotations = {
                   summary = "Litestream replica operations failing on {{ $labels.instance }}";
-                  description = "Litestream S3 replica operations have been failing for 15 minutes. Check garage reachability and the host's credentials in secrets/litestream-<site>.age (the first label of its domain: oracldn, giga, …).";
+                  description = "Litestream S3 replica operations have been failing for 15 minutes. Check garage reachability and the host's credentials in secrets/litestream-<my.litestream.location>.age (default: the first label of its domain).";
                 };
               }
               {
