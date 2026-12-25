@@ -272,9 +272,9 @@ let
       # home-ldn, …) since it switched to fqdnOrHostName. jotta rides the
       # core-tjoda proxy for every host EXCEPT storage-ldn (which uploads to
       # Jottacloud directly → leave unset); storage-bassan, gigabuilder,
-      # mail-giga, web-giga and headscale-giga use the proxy too and must be
-      # listed or their jotta alerts escape the core-tjoda inhibition.
-      regex = "jotta;((core|dev|home)-.*|storage-bassan|gigabuilder|mail-giga|web-giga|headscale-giga)";
+      # mail-giga, web-giga, headscale-giga and proton-ldn use the proxy too and
+      # must be listed or their jotta alerts escape the core-tjoda inhibition.
+      regex = "jotta;((core|dev|home)-.*|storage-bassan|gigabuilder|mail-giga|web-giga|headscale-giga|proton-ldn)";
       target_label = "target";
       replacement = "core-tjoda";
     }
