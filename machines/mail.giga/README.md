@@ -218,6 +218,13 @@ secret stalwart/giga/zfs-key |
 
 ## Disk, server or snapshot in wrong hands
 
+SSH and deploys go over the tailnet, so step 1 ends both. The way in is then
+Incus:
+
+```sh
+incus exec core-giga:mail --env PATH=/run/current-system/sw/bin -- bash
+```
+
 1. Remove the node `mail-giga` from the tailnet, at once. That cuts the key and
    the backup servers. Removing only the grant leaves the backups reachable.
 2. Was the key fetched since the copy was made? On ts1p.ldn:
@@ -232,10 +239,14 @@ secret stalwart/giga/zfs-key |
    repo is public, and the old key decrypts every new secret made for it. Then
    the recovery admin password, which also works from the internet, the restic
    password, the Anthropic key, the licence, and the TLS key in
-   `/var/lib/stalwart-tls`. The public certificate and DKIM keys are in the
-   store: replace them if the key was fetched.
+   `/var/lib/stalwart-tls`. The keys of the public certificate and DKIM are in
+   the store. Replace them if the key was fetched, or if the lost copy has the
+   store in plain: `rpool/data/stalwart-old` from before the encryption, or an
+   Incus snapshot that holds it. Then the mail is out too, whatever the audit
+   log says.
 4. If the VM is still ours, join it again with a new single-use key
-   (infrastructure `tailscale/authkey_mail.tf`).
+   (infrastructure `tailscale/authkey_mail.tf`), through Incus as in step 2 of
+   [dev.giga](../dev.giga/README.md#rebuild). Then deploy, for the new secrets.
 5. If the key was fetched, or you cannot tell: move the store to a new dataset
    with a new key, below. `zfs change-key` is not enough, because the data key
    inside stays the same.
@@ -244,6 +255,10 @@ secret stalwart/giga/zfs-key |
 
 For a new key. It needs free space for three times the store. Not in the first
 quarter of an hour, when the snapshot and the backups run.
+
+First look for leftovers of an earlier move, `zfs list -r rpool/data`. `copy`
+refuses while `stalwart-old` or `stalwart-new` exists: finish the cleanup of that
+move, step 6. Never destroy a `stalwart-old` without kradalby's word.
 
 `move-store.sh` stops at the first error and destroys nothing. In bash, from
 dev.ldn:
@@ -286,9 +301,19 @@ move() { ssh root@mail-giga bash -s -- "$@" <machines/mail.giga/move-store.sh; }
 After a reboot, or a lost connection once
 `flock -n /run/move-store.lock true` works on the VM, `zfs list` says how to go on:
 
-- `stalwart` and `stalwart-old`: swapped. Activate `<n>`, then `move open`. After
-  a reboot `undo` refuses, because mail may have come in. Without setec the store
-  stays locked until setec is back, as on every boot.
+- `stalwart` and `stalwart-old`: swapped, unless `stalwart-old` is from an earlier
+  move. Check that `<n>` opens the store:
+
+  ```sh
+  setec get --version <n> stalwart/giga/zfs-key |
+    ssh root@mail-giga zfs load-key -n -L prompt rpool/data/stalwart
+  ```
+
+  An error: do not activate `<n>`, or the next boot stays locked. Verified:
+  activate `<n>`, then `move open`. After a reboot `undo` refuses, because mail
+  may have come in. Without setec the store stays locked until setec is back, as
+  on every boot.
+
 - One of the two is missing: `move undo`. If you had activated `<n>`, activate
   the old version again first.
 
