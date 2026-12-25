@@ -7,6 +7,7 @@ let
   admin = "Adm-7hQz!pLw2nXv";
   boss = "Bss-4kTr#mZq8yWe";
   user = "Usr-9pLd#vRx3cJn";
+  metrics = "Mtr-5cVb-nHy2jWq";
   # On mail itself: net has no tailnet name to offer.
   setec = "http://127.0.0.1:8200";
   zfsKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
@@ -35,6 +36,7 @@ pkgs.testers.runNixOSTest {
 
       config = {
         age.secrets.stalwart-admin.path = "${pkgs.writeText "admin" admin}";
+        age.secrets.stalwart-metrics.path = "${pkgs.writeText "metrics" metrics}";
         # A wrong key leaves the community edition running.
         age.secrets.stalwart-license.path = "${pkgs.writeText "license" "not-a-key"}";
         age.secrets.stalwart-anthropic-key.path = "${pkgs.writeText "anthropic" "not-a-key"}";
@@ -595,6 +597,17 @@ pkgs.testers.runNixOSTest {
         net.succeed("systemctl start echo-25.service")
 
     cli = "STALWART_URL=http://[::1]:8080 STALWART_USER=admin STALWART_PASSWORD='${admin}' stalwart-cli"
+
+    # The queue gauge is not here: Stalwart exports it only with a valid licence.
+    with subtest("metrics: closed without the password; a bounce is counted under the name the alert uses"):
+        url = f"https://{PUBLIC}/metrics/prometheus"
+        for auth in ("", "-u prometheus:wrong"):
+            assert net.succeed(f"curl -sk {auth} -o /dev/null -w '%{{http_code}}' {url}").strip() == "401"
+        rc, out = smtp(f"smtps://{SVC4}", "boss@headscale.no", "a@gone.example", "-u 'boss@headscale.no:${boss}'")
+        assert rc == 0, out
+        net.wait_until_succeeds(
+            f"{get} -u prometheus:${metrics} {url} | grep '^stalwart_delivery_dsn_perm_fail_total [1-9]'", timeout=60
+        )
 
     # Without a valid licence no model is called.
     with subtest("spam: the AI filter is provisioned, in shadow mode"):
