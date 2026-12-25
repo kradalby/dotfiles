@@ -313,6 +313,7 @@ pkgs.testers.runNixOSTest {
       environment.systemPackages = [
         pkgs.curl
         pkgs.netcat
+        pkgs.python3
       ];
     };
 
@@ -556,6 +557,31 @@ pkgs.testers.runNixOSTest {
             assert rc != 0 and "< 550 " in out, out
         rc, out = smtp(f"smtps://{WAN4}", "boss@headscale.no", "a@example.org")
         assert rc != 0 and "< 503 " in out, out
+
+    with subtest("probe: the round trip works in each direction, leaves no mail, and keeps its stamp on failure"):
+        # One mailbox plays both sides: this internet has no second IMAP server.
+        def probe(password):
+            names = " ".join(
+                f"{who}_ADDRESS=user@headscale.no {who}_PASSWORD={quote(password)} {who}_SMTP={PUBLIC} {who}_IMAP={PUBLIC}"
+                for who in ("PROBE", "EXTERNAL")
+            )
+            net.succeed(
+                f"env {names} HELO=probe.example.org TEXTFILE_DIR=/tmp/probe SSL_CERT_FILE=/tmp/root.pem"
+                " python3 ${../../machines/core.oracldn/mail-roundtrip.py} >&2"
+            )
+            return dict(line.rsplit(" ", 1) for line in net.succeed("cat /tmp/probe/*.prom").splitlines())
+
+        def held(box):
+            out = net.succeed(f"curl -sSk -u 'user@headscale.no:${user}' 'imaps://{WAN4}/{box}?ALL'")
+            return re.search(r"SEARCH \d", out)
+
+        net.succeed("mkdir /tmp/probe")
+        never = probe("wrong")
+        assert len(never) == 3 and set(never.values()) == {"0"}, never
+        works = probe("${user}")
+        assert works.keys() == never.keys() and "0" not in works.values(), works
+        assert not held("INBOX") and not held("Junk%20Mail")
+        assert probe("wrong") == works
 
     with subtest("smtp: outbound mail is signed and leaves as the public name and address"):
         net.succeed("systemctl start sink.service")

@@ -28,6 +28,7 @@
     ./stirling-pdf.nix
     ./freshrss.nix
     ./litestream.nix
+    ./mail-roundtrip.nix
 
     ./headscale.nix
     ./umami.nix

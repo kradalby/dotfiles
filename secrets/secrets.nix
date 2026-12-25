@@ -117,6 +117,10 @@ with builtins;
   # bridge keeps listening; only a LOGIN proves it works) and pm-cli
   "proton-imap-check.age".publicKeys = u ++ [ hosts.proton-ldn ];
 
+  # Mail accounts of the round-trip probe (machines/mail.giga/README.md). Needs the
+  # file: secrets-sync fails on a line without one.
+  # "mail-roundtrip.age".publicKeys = u ++ [ hosts.core-oracldn ];
+
   # hermes is untrusted: its key stays out of `hosts` so `global` (fleet join
   # key and friends) never includes it.
   "hermes-env.age".publicKeys = u ++ hermes;
