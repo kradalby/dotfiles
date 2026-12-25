@@ -183,6 +183,16 @@ in
           objects.kradalby = moving "kradalby.no" false;
           objects.fap = moving "fap.no" false;
         };
+        MtaRoute = {
+          match = [ "name" ];
+          # Stalwart's own route for mail to other servers.
+          objects.mx = {
+            "@type" = "Mx";
+            name = "mx";
+            # Receivers rate each address apart; on IPv4 alone all our mail counts for one.
+            ipLookupStrategy = "v4Only";
+          };
+        };
         AiModel = {
           match = [ "name" ];
           objects.haiku = {
