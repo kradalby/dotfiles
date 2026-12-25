@@ -45,3 +45,75 @@ tests:
             exp_annotations:
               summary: "restic-check-jotta.timer on h1 has stopped firing"
               description: "The timer missed its schedule (weekly, or monthly for the Jotta check), so the repository is no longer checked or pruned."
+
+  # tjoda passes every week, ldn passed once, jotta once, and then their
+  # stamps stay. The green site must not hide the others.
+  - name: a mail restore test that stops passing alerts per site
+    interval: 1h
+    input_series:
+      - series: 'stalwart_restore_test_last_success_seconds{repo="tjoda", host="mail-giga", target="mail-giga"}'
+        values: "0+3600x800"
+      - series: 'stalwart_restore_test_last_success_seconds{repo="ldn", host="mail-giga", target="mail-giga"}'
+        values: "0x800"
+      - series: 'stalwart_restore_test_last_success_seconds{repo="jotta", host="mail-giga", target="mail-giga"}'
+        values: "0x800"
+    alert_rule_test:
+      - eval_time: 8d
+        alertname: StalwartRestoreTestStale
+        exp_alerts: []
+      - eval_time: 9d
+        alertname: StalwartRestoreTestStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              repo: ldn
+              host: mail-giga
+              target: mail-giga
+            exp_annotations:
+              summary: "The mail backup on ldn has not passed its restore test in time"
+              description: "Expected weekly, monthly for jotta. Run stalwart-restore-test-ldn.service on mail-giga and check its log."
+      - eval_time: 33d
+        alertname: StalwartRestoreTestStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              repo: ldn
+              host: mail-giga
+              target: mail-giga
+            exp_annotations:
+              summary: "The mail backup on ldn has not passed its restore test in time"
+              description: "Expected weekly, monthly for jotta. Run stalwart-restore-test-ldn.service on mail-giga and check its log."
+          - exp_labels:
+              severity: warning
+              repo: jotta
+              host: mail-giga
+              target: mail-giga
+            exp_annotations:
+              summary: "The mail backup on jotta has not passed its restore test in time"
+              description: "Expected weekly, monthly for jotta. Run stalwart-restore-test-jotta.service on mail-giga and check its log."
+      - eval_time: 33d
+        alertname: StalwartRestoreTestMissing
+        exp_alerts: []
+
+  - name: a mail restore test that never passed alerts per site
+    interval: 1h
+    input_series:
+      - series: 'stalwart_restore_test_last_success_seconds{repo="tjoda", host="mail-giga", target="mail-giga"}'
+        values: "0+3600x40"
+      - series: 'stalwart_restore_test_last_success_seconds{repo="jotta", host="mail-giga", target="mail-giga"}'
+        values: "0+3600x40"
+    alert_rule_test:
+      - eval_time: 23h
+        alertname: StalwartRestoreTestMissing
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: StalwartRestoreTestMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              repo: ldn
+              host: mail-giga
+              target: mail-giga
+            exp_annotations:
+              summary: "The mail backup on ldn has no passed restore test on record"
+              description: "StalwartRestoreTestStale cannot fire for this site. Run stalwart-restore-test-ldn.service on mail-giga and check its log."
