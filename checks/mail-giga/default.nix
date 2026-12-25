@@ -42,11 +42,15 @@ pkgs.testers.runNixOSTest {
 
         systemd.services.setec = {
           wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = import ../setec-stand-in.nix {
-            inherit pkgs;
-            name = "stalwart/giga/zfs-key";
-            keys = [ zfsKey ];
-            port = 8200;
+          serviceConfig = {
+            # To refuse from boot on: /run does not last over a reboot.
+            ExecStartPre = "-${pkgs.coreutils}/bin/cp /var/lib/setec-mode /run/setec-mode";
+            ExecStart = import ../setec-stand-in.nix {
+              inherit pkgs;
+              name = "stalwart/giga/zfs-key";
+              keys = [ zfsKey ];
+              port = 8200;
+            };
           };
         };
         systemd.services."zfs-key-rpool-data-stalwart".environment.SETEC_SERVER = setec;
@@ -90,6 +94,8 @@ pkgs.testers.runNixOSTest {
         virtualisation.emptyDiskImages = [ 1024 ];
         boot.supportedFilesystems = [ "zfs" ];
         networking.hostId = "8e7a1c00";
+        # The test disk has no by-id name.
+        boot.zfs.devNodes = "/dev";
 
         # Test VMs replace fileSystems; keep the host's mount.
         virtualisation.fileSystems."/var/lib/stalwart" =
@@ -674,5 +680,23 @@ pkgs.testers.runNixOSTest {
             "systemctl start stalwart.service",
         )
         net.wait_until_succeeds(f"{inbox}';MAILINDEX=1' | grep -q 'keep me'", timeout=60)
+
+    with subtest("storage: no key at boot, Stalwart waits, then starts by itself"):
+        mail.succeed("echo deny >/var/lib/setec-mode")
+        mail.shutdown()
+        mail.start()
+        # Two tries: the rest of the boot has had its time.
+        mail.wait_until_succeeds(
+            "test $(journalctl -b -u zfs-key-rpool-data-stalwart | grep -c 'access denied') -ge 2", timeout=180
+        )
+        for unit in ("stalwart", "stalwart-provision"):
+            found = mail.succeed(f"systemctl show -P ActiveState {unit}").strip()
+            assert found == "inactive", f"{unit} is {found}"
+        mail.fail("mountpoint /var/lib/stalwart")
+        mail.succeed('test -z "$(find /var/lib/stalwart -type f)"')
+        mail.succeed("rm /run/setec-mode")
+        mail.wait_for_unit("stalwart-provision.service", timeout=180)
+        mail.succeed("systemctl is-active stalwart.service")
+        net.wait_until_succeeds(f"{inbox}';MAILINDEX=1' | grep -q 'keep me'", timeout=120)
   '';
 }
