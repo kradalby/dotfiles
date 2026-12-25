@@ -386,6 +386,25 @@ it.
 
 Prove a restore from each site before any real domain moves.
 
+### Restore test
+
+`stalwart-restore-test-<site>` restores the newest backup of a site beside the
+store, into an encrypted dataset whose key is thrown away, and compares every
+file with the ZFS snapshot the backup was made from. tjoda runs on Saturday, ldn
+on Sunday, jotta on the 15th. The copy is destroyed in every case.
+
+It proves the bytes, not that Stalwart opens them; the `mail-giga` check does
+that with a store of its own.
+
+A run may start only between :15 and :29, not at 03 UTC, and not beside a restic
+job; else it is skipped, and the journal says why. It has 30 minutes. A store too
+big for that fails the test: then it needs another window. After the first deploy
+run all three by hand, or `StalwartRestoreTestMissing` fires a day later:
+
+```sh
+ssh root@mail-giga systemctl start stalwart-restore-test-{tjoda,ldn,jotta}
+```
+
 ## Lost VM or lost key
 
 An empty store has no accounts. Port 25 then answers every sender with a
