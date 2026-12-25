@@ -12,6 +12,9 @@ The proxy stays up. Startup checks the pinned files before serving requests.
 Check readiness with `curl -fsS http://127.0.0.1:11435/v1/models`.
 From an authorized tailnet client, use `https://ollama.dalby.ts.net/v1/models`.
 
+Interrupted downloads resume across restarts and rollbacks. After a successful
+sync, Splash removes partial downloads last attempted more than a week ago.
+
 ## Monitoring
 
 The personal Mac, `krair`, checks `https://ollama.dalby.ts.net/splash-health`

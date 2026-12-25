@@ -169,6 +169,8 @@ pkgs.writeShellApplication {
       # Other selections may already publish this revision, even when the file is absent.
       # Keep partial transfers across retries. The sync lock gives this file one writer.
       local stage="$cache/.repair/$sha256" staged candidate dest="$path"
+      mkdir -p -- "$stage"
+      touch -- "$stage"
       hf download "$repo" "$file" --revision "$revision" --cache-dir "$stage"
       trap 'rm -rf -- "$stage"' EXIT
       staged="$stage/''${path#"$cache/"}"
@@ -196,8 +198,14 @@ pkgs.writeShellApplication {
 
     ${syncSource target}
     ${syncSource draft}
-    # A completed selection no longer needs partial transfers from superseded pins.
-    rm -rf -- "$cache/.repair"
+    # Keep interrupted downloads across rollbacks, but bound abandoned cache use.
+    for partial in "$cache/.repair/"*; do
+      [[ -d "$partial" && ! -L "$partial" && ''${partial##*/} =~ ^[0-9a-f]{64}$ ]] || continue
+      last_attempt=$(stat -c %Y -- "$partial") || continue
+      if (( EPOCHSECONDS - last_attempt > 7 * 86400 )); then
+        rm -rf -- "$partial"
+      fi
+    done
 
     link_model() {
       if [[ -L "$2" ]]; then

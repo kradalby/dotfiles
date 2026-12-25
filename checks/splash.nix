@@ -359,7 +359,10 @@ pkgs.runCommand "splash-check" { } ''
   touch "$TMPDIR/interrupt"
   expect_sync_failure "Expected interrupted transfer"
   mv "$TMPDIR/interrupt" "$TMPDIR/resume"
-  mkdir -p "$TMPDIR/models/hub/.repair/obsolete"
+  recent="$TMPDIR/models/hub/.repair/${builtins.hashString "sha256" "recent"}"
+  old="$TMPDIR/models/hub/.repair/${builtins.hashString "sha256" "old"}"
+  mkdir -p "$recent" "$old"
+  touch -d '8 days ago' "$old"
   bash sync &
   repair_pid=$!
   bash sync
@@ -368,7 +371,9 @@ pkgs.runCommand "splash-check" { } ''
   test "$(wc -l < "$TMPDIR/downloads")" -eq 9
   test "$(readlink -f "$target/shard.gguf")" = "$blob"
   test "$(cat "$blob")" = 12345
-  test ! -e "$TMPDIR/models/hub/.repair"
+  test -d "$recent"
+  test ! -e "$old"
+  test ! -e "$TMPDIR/models/hub/.repair/${fixture.target.files."Q4/shard.gguf".sha256}"
   # A metadata-only revision must reuse verified Hub blobs without a transfer.
   sed "s@/splash-test-models@$TMPDIR/models@g" ${lib.getExe nextRevision} > sync-next
   bash sync-next
