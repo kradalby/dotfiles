@@ -22,8 +22,8 @@
 # after local-fs.target, so a mount that target waits for never gets its key.
 #
 # Until the key arrives the service waits and the boot does not finish; a deploy
-# in that state reports the key unit as failed. Removing an entry unmounts the dataset and stops
-# the service on it.
+# in that state reports the key unit as failed. Removing an entry unmounts the
+# dataset and stops the service on it.
 #
 # Do not roll back to a generation from before this module while the dataset is
 # encrypted: its initrd asks for the key on the console and waits forever.
