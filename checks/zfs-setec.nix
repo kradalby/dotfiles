@@ -194,8 +194,13 @@ in
             assert files("/var/lib/app") == store
 
     with subtest("no file has the key"):
-        code, out = machine.execute("grep -rlsF ${lib.head keys} /var /run /etc /root /tmp")
-        assert code in (1, 2) and not out, out
+        def searched(_):
+            code, out = machine.execute("grep -rlF ${lib.head keys} /var /run /etc /root /tmp")
+            assert not out, out
+            # 2 is an error, not "no match": a file went away meanwhile. Search again.
+            return code == 1
+
+        retry(searched, timeout_seconds=60)
 
     with subtest("losing setec does not touch a running service"):
         keys.succeed("echo deny >/run/setec-mode")
