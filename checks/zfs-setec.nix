@@ -89,6 +89,8 @@ let
               # Else the settings above leave a unit without a command.
               systemd.services.zfs-key-rpool-data-app.enable = false;
             };
+            specialisation.changed.configuration.systemd.services.zfs-key-rpool-data-app.environment.CHANGED =
+              "1";
             system.switch.enable = true;
             networking.nftables.enable = true;
             networking.firewall.allowedTCPPorts = [ 993 ];
@@ -198,10 +200,12 @@ in
     with subtest("losing setec does not touch a running service"):
         keys.succeed("echo deny >/run/setec-mode")
         machine.fail("setec get app/test/zfs-key")
-        # Longer than a retry and a timeout of the key unit.
-        machine.sleep(15)
+        pid = machine.succeed("systemctl show -P MainPID app")
+        # A deploy, with the key unit changed so that it has a reason to run.
+        machine.succeed("/run/current-system/specialisation/changed/bin/switch-to-configuration test")
         for unit in ("app", KEY):
             assert state(unit) == "active", state(unit)
+        assert machine.succeed("systemctl show -P MainPID app") == pid
 
     with subtest("no access at boot: locked, the rest of the host is up"):
         machine.shutdown()
@@ -352,6 +356,29 @@ in
             DROP_COPY,
         )
 
+    with subtest("a job that does not exist: refused with mail up"):
+        move("copy")
+        out = machine.fail(ENV.replace("JOBS='sanoid", "JOBS='nosuch") + "swap 2>&1")
+        assert "mail goes down" not in out, out
+        public()
+
+    with subtest("the store is busy: swap stops, undo still works"):
+        # Not --working-directory: systemd would stop it with the mount.
+        machine.succeed("systemd-run --unit=busy $(type -P bash) -c 'cd /var/lib/app && exec ${pkgs.coreutils}/bin/sleep 1000'")
+        machine.wait_until_succeeds("readlink /proc/$(systemctl show -P MainPID busy)/cwd | grep -x /var/lib/app", timeout=10)
+        refused("swap", "FAILED")
+        assert state("app") == "inactive"
+        move("undo")
+        up()
+        public()
+        machine.succeed("systemctl stop busy", DROP_COPY)
+
+    with subtest("a second step is refused and leaves the first one's key"):
+        machine.succeed("touch /run/move-store.key; systemd-run --unit=first $(type -P flock) /run/move-store.lock $(type -P sleep) 1000")
+        machine.wait_until_fails("flock -n /run/move-store.lock true", timeout=10)
+        refused("copy", "another step still runs")
+        machine.succeed("rm /run/move-store.key", "systemctl stop first")
+
     with subtest("the move, with the connection lost during swap"):
         move("copy")
         machine.succeed(f"rm -f /run/rc; ({ENV} swap; echo $? >/run/rc) 2>&1 | true; grep -qx 0 /run/rc")
@@ -423,6 +450,7 @@ in
         reboot()
         locked("Key load error")
         refused("undo", "may have new mail")
+        refused("open", "activate its version first")
         keys.succeed("echo 2 >/run/setec-active")
         move("open")
         up()
@@ -431,5 +459,20 @@ in
         up()
         assert files("/var/lib/app") == last
         assert snapshot_one() == first
+
+    with subtest("back to plain: the system without the module, then the store"):
+        machine.succeed("/run/current-system/specialisation/plain/bin/switch-to-configuration test")
+        assert encryption() == "aes-256-gcm"
+        machine.succeed(
+            "systemctl stop app var-lib-app.mount",
+            "zfs snapshot rpool/data/app@plain",
+            "set -o pipefail; zfs send rpool/data/app@plain |"
+            " zfs receive -u -o canmount=noauto -o mountpoint=/var/lib/app rpool/data/app-plain",
+            "zfs rename -u rpool/data/app rpool/data/app-encrypted",
+            "zfs rename -u rpool/data/app-plain rpool/data/app",
+            "systemctl start app",
+        )
+        up()
+        assert (encryption(), files("/var/lib/app")) == ("off", last)
   '';
 }
