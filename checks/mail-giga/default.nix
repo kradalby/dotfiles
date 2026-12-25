@@ -559,17 +559,6 @@ pkgs.testers.runNixOSTest {
         rc, out = smtp(f"smtps://{WAN4}", "boss@headscale.no", "a@example.org")
         assert rc != 0 and "< 503 " in out, out
 
-    # The queue gauge is not here: Stalwart exports it only with a valid licence.
-    with subtest("metrics: closed without the password; a bounce is counted under the name the alert uses"):
-        url = f"https://{PUBLIC}/metrics/prometheus"
-        for auth in ("", "-u prometheus:wrong"):
-            assert net.succeed(f"curl -sk {auth} -o /dev/null -w '%{{http_code}}' {url}").strip() == "401"
-        rc, out = smtp(f"smtps://{SVC4}", "boss@headscale.no", "a@gone.example", "-u 'boss@headscale.no:${boss}'")
-        assert rc == 0, out
-        net.wait_until_succeeds(
-            f"{get} -u prometheus:${metrics} {url} | grep '^stalwart_delivery_dsn_perm_fail_total [1-9]'", timeout=60
-        )
-
     with subtest("smtp: outbound mail is signed and leaves as the public name and address"):
         net.succeed("systemctl start sink.service")
         net.wait_until_succeeds("nc -z 203.0.113.10 25")
@@ -582,6 +571,17 @@ pkgs.testers.runNixOSTest {
         net.succeed("systemctl start echo-25.service")
 
     cli = "STALWART_URL=http://[::1]:8080 STALWART_USER=admin STALWART_PASSWORD='${admin}' stalwart-cli"
+
+    # The queue gauge is not here: Stalwart exports it only with a valid licence.
+    with subtest("metrics: closed without the password; a bounce is counted under the name the alert uses"):
+        url = f"https://{PUBLIC}/metrics/prometheus"
+        for auth in ("", "-u prometheus:wrong"):
+            assert net.succeed(f"curl -sk {auth} -o /dev/null -w '%{{http_code}}' {url}").strip() == "401"
+        rc, out = smtp(f"smtps://{SVC4}", "boss@headscale.no", "a@gone.example", "-u 'boss@headscale.no:${boss}'")
+        assert rc == 0, out
+        net.wait_until_succeeds(
+            f"{get} -u prometheus:${metrics} {url} | grep '^stalwart_delivery_dsn_perm_fail_total [1-9]'", timeout=60
+        )
 
     # Without a valid licence no model is called.
     with subtest("spam: the AI filter is provisioned, in shadow mode"):
