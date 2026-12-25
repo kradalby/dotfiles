@@ -570,6 +570,10 @@ pkgs.testers.runNixOSTest {
 
     cli = "STALWART_URL=http://[::1]:8080 STALWART_USER=admin STALWART_PASSWORD='${admin}' stalwart-cli"
 
+    with subtest("smtp: mail to other servers uses IPv4 only"):
+        route = json.loads(mail.succeed(f"{cli} query MtaRoute --where name=mx --fields ipLookupStrategy --json"))
+        assert route["ipLookupStrategy"] == "v4Only", route
+
     # Without a valid licence no model is called.
     with subtest("spam: the AI filter is provisioned, in shadow mode"):
         model = json.loads(mail.succeed(f"{cli} query AiModel --json"))
