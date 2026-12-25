@@ -54,7 +54,8 @@ adds `--use-substitutes` whenever `--target-host` is set, so the target pulls
 from tsnixcache and cachix instead of receiving the whole closure from here.
 
 Never build closures locally — no `nix flake check`, `nh os build` or
-`cache-arm`. CI builds every host; a deploy only substitutes. CI is two
+`cache-arm`. CI builds every NixOS host; a deploy only substitutes. (A Mac
+builds its own config files; CI only evaluates those.) CI is two
 systems, and both must be green for `HEAD`:
 
     curl -s "http://garnixlogs/$(git rev-parse HEAD)"     # x86: fail=0 pend=0
@@ -185,10 +186,13 @@ option.
 
       ssh root@garnix "sudo -u postgres psql -d garnix -Atc \
         'select count(*) from builds where status is null'"   # 0
-      gh run list --workflow ci.yml --event push --branch main \
-        --limit 5 --json status --jq 'all(.status == "completed")'  # true
+      for r in dotfiles hugin kranix z2m-homekit; do             # no output
+        for s in queued pending in_progress; do
+          gh run list -R kradalby/$r --branch main --status $s
+        done
+      done
 
-  The second because that workflow pushes into tsnixcache on gigabuilder. A
+  The second because those repos push into tsnixcache on gigabuilder. A
   garnix restart cancels pending builds rather than resuming them. Then
   `nh os boot` both, reboot gigabuilder once: the guest restarts with it and
   boots its armed generation, so CI goes down once, not twice. Check the

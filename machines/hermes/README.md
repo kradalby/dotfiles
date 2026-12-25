@@ -25,7 +25,7 @@ infra credentials.
 
 Tailnet: you → 22/443/5900/7443/8642 and UDP 32768-60999 (TailRemote video),
 monitoring → 9100/9558. Hermes → setec (`claude/kradalby/oauth-token` only),
-`tag:idp`, `svc:mcp` (every hub server: v1 tradeoff), plus `tag:cache` and `svc:grafana-mcp` from broad grants. Only
+`tag:idp`, `svc:mcp` (every hub server, Grafana included: v1 tradeoff), plus `tag:cache` from a broad grant. Only
 `hub-research` is `trust: full`.
 
 ## Bootstrap
