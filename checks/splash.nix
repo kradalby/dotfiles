@@ -420,7 +420,12 @@ pkgs.runCommand "splash-check" { } ''
   expect_sync_failure "Expected blocked blob directory to prevent publication"
   unlink "$repo/blobs"
   mv "$repo/weights" "$repo/blobs"
-  unlink "$repo/blobs/${fixture.target.files."Q4/shard.gguf".sha256}"
+  blocked="$repo/blobs/${fixture.target.files."Q4/shard.gguf".sha256}"
+  unlink "$blocked"
+  mkdir "$blocked"
+  expect_sync_failure "Expected rename onto a directory to fail"
+  rm "$TMPDIR/reused-stage"
+  rmdir "$blocked"
   bash sync
   test -f "$TMPDIR/reused-stage"
   test "$(cat "$target/shard.gguf")" = 12345

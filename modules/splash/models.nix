@@ -73,18 +73,19 @@ pkgs.writeShellApplication {
     exec {lock_fd}>>${escapeShellArg "${modelDir}/.sync.lock"}
     flock "$lock_fd"
 
+    # Only a confirmed size or digest mismatch (status 2) invalidates staged data.
     file_stamp() {
       local stamp
       [[ -f "$1" ]] || return 1
       stamp=$(TZ=UTC0 stat -Lc '%s:%d:%i:%y|%z' -- "$1") || return 1
-      [[ "$stamp" == "$2:"* ]] || return 1
+      [[ "$stamp" == "$2:"* ]] || return 2
       printf '%s\n' "$stamp"
     }
 
     check_sha256() {
       local digest
       digest=$(sha256sum < "$1") || return 1
-      [[ "''${digest%% *}" == "$2" ]]
+      [[ "''${digest%% *}" == "$2" ]] || return 2
     }
 
     record_verification() {
@@ -114,8 +115,8 @@ pkgs.writeShellApplication {
 
     publish_file() {
       local candidate=$1 path=$2 bytes=$3 sha256=$4 record=$5 stamp published_stamp
-      stamp=$(file_stamp "$candidate" "$bytes") || return 1
-      check_sha256 "$candidate" "$sha256" || return 1
+      stamp=$(file_stamp "$candidate" "$bytes") || return
+      check_sha256 "$candidate" "$sha256" || return
       mv --no-copy -T -- "$candidate" "$path" || return 1
       # Renaming changes ctime, so compare the rest against the staged file.
       published_stamp=$(file_stamp "$path" "$bytes") || return 1
@@ -186,11 +187,11 @@ pkgs.writeShellApplication {
         fi
       fi
       mkdir -p -- "$(dirname -- "$dest")"
-      if ! publish_file "$candidate" "$dest" "$bytes" "$sha256" "$record"; then
-        rm -rf -- "$stage"
+      publish_file "$candidate" "$dest" "$bytes" "$sha256" "$record" || {
+        if [[ $? == 2 ]]; then rm -rf -- "$stage"; fi
         printf 'Model verification or publication failed for %s\n' "$file" >&2
         return 1
-      fi
+      }
       if [[ "$dest" != "$path" && ! -L "$path" ]]; then
         mkdir -p -- "$(dirname -- "$path")"
         ln -srT -- "$dest" "$path"
