@@ -135,6 +135,9 @@ with builtins;
   "stalwart-license.age".publicKeys = u ++ mail;
   # Models behind the Stalwart spam filter.
   "stalwart-anthropic-key.age".publicKeys = u ++ mail;
+  # Password of the Stalwart metrics (machines/mail.giga/README.md). Needs the
+  # file: secrets-sync fails on a line without one.
+  # "stalwart-metrics.age".publicKeys = u ++ mail ++ [ hosts.core-oracldn ];
   "restic-mail-giga-token.age".publicKeys = u ++ mail;
   # x11vnc password; macOS Screen Sharing refuses no-auth VNC.
   "hermes-vnc.age".publicKeys = u ++ hermes;
