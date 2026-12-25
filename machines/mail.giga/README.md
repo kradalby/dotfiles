@@ -64,7 +64,12 @@ backups, never in Nix.
   mail, calendars and contacts in one account. On macOS choose Configure
   Manually, not Sign In with Microsoft. With 2FA, use an app password.
 - DNS is kept by hand in the infrastructure repo. Stalwart makes the DKIM keys
-  once and does not rotate them. All records it wants, public keys included:
+  once and does not rotate them.
+- Only the RSA keys sign: receivers do not check Ed25519 reliably. The Ed25519
+  keys are set to stage `retiring` in `/admin`; `active` turns one on again. Do
+  not change a domain's DKIM management meanwhile: Stalwart would make a new
+  Ed25519 key that is not in DNS.
+- All records Stalwart wants, public keys included:
 
 ```sh
 STALWART_URL=http://[::1]:8080 STALWART_USER=admin \
@@ -102,8 +107,9 @@ Prepare, days ahead:
    dig +short TXT <selector>._domainkey.<domain> @1.1.1.1
    ```
 
-3. In `/admin`, give the accounts every address the domain has at Proton, and
-   `postmaster@`. A catch-all goes on the domain; a deploy does not remove it.
+3. In `/admin`, give the accounts every address the domain has at Proton,
+   `postmaster@` and `abuse@`. A catch-all goes on the domain; a deploy does not
+   remove it.
 
 Move, in this order. Never the MX first: every sender would get the `550`.
 
