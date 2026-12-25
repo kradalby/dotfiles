@@ -13,21 +13,30 @@ let
   pub = "/etc/age/host-pq.pub";
 in
 {
+  # The public half doubles as the record that this host has an identity. If only
+  # the key is gone, a silent replacement would orphan every secret encrypted to
+  # it, so fail the activation instead.
   system.activationScripts.agePqKey = {
     deps = [ "specialfs" ];
     text = ''
-      if [ ! -s ${key} ]; then
-        (umask 077; mkdir -p ${dirOf key}; ${pkgs.age}/bin/age-keygen -pq -o ${key})
+      if [ ! -s ${key} ] && [ -s ${pub} ]; then
+        echo "${key} is lost: restore it, or remove ${pub} to get a new identity and rekey" >&2
+        false
+      else
+        mkdir -p ${dirOf key}
+        if [ ! -s ${key} ]; then
+          (
+            umask 077
+            rm -f ${key}.tmp
+            ${pkgs.age}/bin/age-keygen -pq -o ${key}.tmp && sync ${key}.tmp && mv -f ${key}.tmp ${key}
+          )
+        fi
+        if [ ! -s ${pub} ]; then
+          ${pkgs.age}/bin/age-keygen -y ${key} >${pub}.tmp && mv -f ${pub}.tmp ${pub}
+        fi
       fi
-      ${pkgs.age}/bin/age-keygen -y ${key} >${pub}
     '';
   };
-  # The key has to exist before agenix tries to decrypt with it. agenix only
-  # defines this script when it has secrets and sysusers is off (otherwise it
-  # is a unit that starts after activation).
-  system.activationScripts.agenixInstall = lib.mkIf (
-    config.age.enable && !config.systemd.sysusers.enable && !config.services.userborn.enable
-  ) { deps = [ "agePqKey" ]; };
 
   # The SSH keys stay until every secret is re-encrypted to PQ recipients.
   age.identityPaths = [
