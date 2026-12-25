@@ -15,6 +15,12 @@ in
     ../../common/tailscale.nix
 
     ./proton.nix
+    ./restic.nix
+  ];
+
+  # Merges with the tag:server baseline from incus-vm-ldn.nix.
+  services.tailscale.tags = [
+    "tag:backup-client" # the restic servers and the pushgateway (restic.nix)
   ];
 
   networking = {
