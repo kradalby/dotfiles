@@ -751,8 +751,8 @@ pkgs.testers.runNixOSTest {
         retry_now()
         net.wait_until_succeeds("grep -q 'Subject: relayed' /tmp/relay", timeout=60)
         out = net.succeed("cat /tmp/relay")
-        login = base64.b64encode(b"\0mail-giga\0${relayPassword}").decode()
-        assert f"AUTH PLAIN {login}" in out and "d=headscale.no" in out, out
+        plain = base64.b64encode(b"\0mail-giga\0${relayPassword}").decode()
+        assert f"AUTH PLAIN {plain}" in out and "d=headscale.no" in out, out
         send("user@headscale.no", "a@example.org", "direct")
         assert "Subject: relayed" not in left("direct")
 
