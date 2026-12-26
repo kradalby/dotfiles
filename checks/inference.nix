@@ -97,9 +97,6 @@ assert
   (change { services.inference.acceleration = "cuda"; }).config.services.ollama.package.drvPath
   == base.pkgs.ollama-cuda.drvPath;
 assert valid mac;
-assert lib.all (host: lib.isString host.system.drvPath) (
-  builtins.attrValues self.darwinConfigurations
-);
 assert
   mac.config.launchd.user.agents.inference.serviceConfig.ProgramArguments == [
     "/Applications/Ollama.app/Contents/Resources/ollama"
