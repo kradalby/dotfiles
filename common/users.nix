@@ -19,6 +19,8 @@ in
         type = lib.types.bool;
         default = false;
       };
+
+      imma = lib.mkEnableOption "Imma's Time Machine account";
     };
   };
 
@@ -95,7 +97,7 @@ in
           password = "kristine";
         };
 
-        imma = lib.mkIf config.my.users.timemachine {
+        imma = lib.mkIf (config.my.users.timemachine && config.my.users.imma) {
           isNormalUser = true;
           uid = 22502;
           group = "timemachine";

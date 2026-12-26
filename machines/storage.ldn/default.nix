@@ -58,6 +58,7 @@ in
   my.users = {
     storage = true;
     timemachine = true;
+    imma = true;
   };
   my.ddns = {
     enable = true;
