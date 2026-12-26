@@ -337,7 +337,8 @@ pkgs.testers.runNixOSTest {
     )
     machine.wait_until_succeeds("grep -q '\"name\": \"web\"' /tmp/hits", timeout=120)
     machine.wait_until_succeeds("grep -q '\"name\": \"mail\"' /tmp/hits", timeout=120)
-    # dev exists on both hypervisors: only core-giga's may arrive.
+    # dev and ts1p exist on both hypervisors: only core-giga's may arrive.
+    machine.wait_until_succeeds("grep -q '\"name\": \"ts1p\"' /tmp/hits", timeout=120)
     machine.wait_until_succeeds("grep -q '\"name\": \"dev\"' /tmp/hits", timeout=120)
     hits = [json.loads(line) for line in machine.succeed("cat /tmp/hits").splitlines()]
     guests = {
@@ -353,6 +354,7 @@ pkgs.testers.runNixOSTest {
         ("web", "core-giga"),
         ("mail", "core-giga"),
         ("dev", "core-giga"),
+        ("ts1p", "core-giga"),
     }, guests
     daemon = [
         (a["labels"]["alertname"], hit["path"])
