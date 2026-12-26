@@ -49,7 +49,7 @@ in
     inboundSmtp = true;
   };
 
-  # Fleet mail goes through smtp.fap.no, which must never trust this host.
+  # Fleet mail goes through gw.giga, which trusts this host only while the relay is on (relay.nix).
   services.nullmailer.enable = lib.mkForce false;
   services.rex.loginServer.enable = false;
   # LLDP frames bypass the inet firewall, and there is no trusted LAN to

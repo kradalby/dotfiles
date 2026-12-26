@@ -131,9 +131,6 @@ with builtins;
   "stalwart-license.age".publicKeys = u ++ mail;
   # Models behind the Stalwart spam filter.
   "stalwart-anthropic-key.age".publicKeys = u ++ mail;
-  # SMTP2GO password (machines/mail.giga/relay.nix). Needs the file: secrets-sync
-  # fails on a line without one.
-  # "smtp2go.age".publicKeys = u ++ mail;
   "restic-mail-giga-token.age".publicKeys = u ++ mail;
   # x11vnc password; macOS Screen Sharing refuses no-auth VNC.
   "hermes-vnc.age".publicKeys = u ++ hermes;

@@ -30,7 +30,7 @@ Set in `default.nix`, declared in `network.nix`:
 
 - `mail.publicListeners`: 443, 465 and 993 on `wan`. The certificate needs 443.
 - `mail.inboundSmtp`: 25 on `wan`, only with `publicListeners`.
-- `mail.smtp2goRelay`, declared in `relay.nix`: see
+- `mail.gigahostRelay`, declared in `relay.nix`: see
   [Relay for the big providers](#relay-for-the-big-providers).
 
 ## First deploy
@@ -156,58 +156,54 @@ records.
 
 Not in use. Switch it on when Gmail, Apple or Microsoft still junk normal mail
 from a real domain, sent to people who never wrote with it. Mail from our users
-to the domains in `relay.nix` then goes out through
-[SMTP2GO](https://www.smtp2go.com). All other mail stays direct: also mail that a
-filter rule or a list forwards for a stranger, because SMTP2GO refuses senders
-outside our domains.
+to the domains in `relay.nix` then goes over the tailnet to
+[`gw.giga`](../gw.giga/mail.nix), and from there through Gigahost's mail filter,
+the way of all fleet mail. Other mail stays direct: also mail that a filter rule
+or a list forwards for a stranger, and mail over 10 MB, the filter's limit.
 
-The price: SMTP2GO reads that mail. It keeps the headers of all messages, and the
-full text of one in a thousand, for 35 days. The free plan sends 1,000 messages a
-month and 200 a day, and takes five sender domains. Over the monthly limit it
-refuses mail, and the sender gets a bounce.
+The price:
+
+- The filter is a Proxmox Mail Gateway, and Gigahost can read that mail there.
+  It scans after it has said yes, so what it holds back is lost without a bounce.
+- It can break our DKIM signature on some mail, such as HTML with an attachment
+  ([bug 4675](https://bugzilla.proxmox.com/show_bug.cgi?id=4675)). DMARC then
+  passes by SPF alone, so the SPF records must name the filter.
+- Other Gigahost customers send from the same address. It takes any sender
+  without a login, so with those SPF records they can send as our domains and pass.
+- A taken-over mail VM can send as anyone through `gw.giga`, and spoil the way
+  that alert mail takes.
+- `gw.giga` encrypts to the filter when it can. The filter's certificate is
+  self-signed, so nobody checks it. MTA-STS and DANE of the provider do not
+  apply on this way.
 
 On:
 
-1. Open the account from Europe, so that its data stays in the EU. Under Sending >
-   Verified Senders > Sender domains, add every domain our users send from,
-   `headscale.no` too: mail from a domain that is not there bounces.
-2. Add the records it shows for each domain to the infrastructure repo, `dns/`,
-   and `gigahost/dns.tf` for `headscale.no`. At Cloudflare with `proxied = false`.
-   Our own SPF, DKIM and DMARC records stay as they are.
-
-   | Name                         | CNAME to             | For                         |
-   | ---------------------------- | -------------------- | --------------------------- |
-   | `em<number>`                 | `return.smtp2go.net` | return path, SPF            |
-   | `<selector>._domainkey`      | `dkim.smtp2go.net`   | its DKIM signature          |
-   | `link`, or the name it shows | `track.smtp2go.net`  | link tracking, which is off |
-
-3. Wait until each domain shows as verified.
-4. Under Sending > SMTP Users, add the user `mail-giga`. If the name is taken,
-   change it in `relay.nix` too. Leave open tracking, click tracking and the
-   unsubscribe footer off. Turn Bounce Notifications on, to the original sender:
-   otherwise nobody hears of mail the provider refuses later.
-5. Uncomment `smtp2go.age` in `secrets/secrets.nix`. Put in the password alone:
+1. In the infrastructure repo, grant `tag:mail` port 25 on `tag:smtp`.
+2. There, add `ip4:185.125.171.5` before the `all` of the SPF record of every
+   domain our users send from: `dns/`, and `gigahost/dns.tf` for `headscale.no`.
+   Wait out the TTL.
+3. Test the way before it gets real mail, from this host:
 
    ```sh
-   ragenix --rules secrets/secrets.nix -e secrets/smtp2go.age
+   curl -sv smtp://100.88.67.70 --mail-from postmaster@headscale.no \
+     --mail-rcpt <outside mailbox> -T message.eml
    ```
 
-6. Set `mail.smtp2goRelay = true` in `default.nix`, merge and deploy. Stalwart
-   restarts for the new secret.
-7. Send a normal mail to a Gmail mailbox and open Show original. SPF passes for
-   `em<number>.<domain>`, DKIM and DMARC pass for `<domain>`, and the
-   `Received` line by `mx.google.com` names a server of SMTP2GO, not
-   `185.243.216.96`. A mail to another provider still comes from our address.
+   In the outside mailbox, open Show original. SPF and DMARC pass for
+   `headscale.no`, from `185.125.171.5`. The message has no DKIM signature.
 
-If the relay is down, its certificate is wrong or it refuses the password, mail
-waits in the queue and is tried again. It never goes out without a checked
-certificate, and never direct instead.
+4. Set `mail.gigahostRelay = true` in `default.nix`, merge and deploy.
+5. Send two normal mails to a Gmail mailbox, one of them HTML with an attachment.
+   SPF and DMARC pass for both, from `185.125.171.5`. A mail to another provider
+   still comes from `185.243.216.96`.
 
-Off: set `mail.smtp2goRelay = false` and deploy. Mail that is still in the queue
+If `gw.giga` is down or refuses, mail waits in the queue and is tried again. It
+never goes direct instead.
+
+Off: set `mail.gigahostRelay = false` and deploy. Mail that is still in the queue
 goes direct at its next try. Only after that deploy may the line go: Stalwart
-keeps the settings it has, so without `false` first the relay stays on and the
-deploy fails on the missing secret. Keep the DNS records for a week, for late
-bounces.
+keeps the settings it has, so without `false` first the relay stays on. Then
+take back the grant and the SPF change.
 
 ## Webmail
 
@@ -517,6 +513,5 @@ cannot log in from `wan`, a test CA issues the public certificate, Exchange
 clients find the server and log in, the webmail loads and a user logs in to
 it, port 25 relays nothing, outbound mail is DKIM-signed, the AI spam filter is
 in shadow mode (without a licence it calls no model), a domain moves here from
-its old provider and back, the relay gets mail for Gmail only while it is on and
-shows its own certificate, and a deleted store comes back from restic with its
-mail.
+its old provider and back, the relay gets mail for Gmail only while it is on, and a
+deleted store comes back from restic with its mail.
