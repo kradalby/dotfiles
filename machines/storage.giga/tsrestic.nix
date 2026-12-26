@@ -1,5 +1,4 @@
-# Append-only restic server for Jottacloud, on a tailnet node of its own. The
-# relay on core.tjoda (restic-jotta.nix) serves the same folders.
+# Append-only restic server for Jottacloud, on a tailnet node of its own.
 { config, ... }:
 {
   # Both work once, for the first login.
@@ -22,7 +21,7 @@
     authKeyFiles.home = config.age.secrets.tsrestic-giga-tskey.path;
     loginTokenFiles.Jotta = config.age.secrets.tsrestic-giga-jotta.path;
 
-    # For acceptance tests (./README.md); no host's data.
+    # Test repository, which monitoring reads. No host's data.
     prune.probe = {
       tailnet = "home";
       store = "jotta";
