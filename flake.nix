@@ -232,6 +232,15 @@
               ];
             };
 
+            # Second ts1p, on core.giga (IncusOS).
+            "ts1p.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "ts1p.giga";
+              modules = with inputs; [
+                ts1p.nixosModules.default
+              ];
+            };
+
             # Gateway VM on core.giga (IncusOS); routes IPv4. Interfaces, NAT and DHCP
             # come from machines/gw.giga/network.json.
             "gw.giga" = box.nixosBox {
