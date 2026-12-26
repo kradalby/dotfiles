@@ -960,9 +960,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsnixcache",
-    "rev": "f64f5d8919decc97b7ac2f08c9f7b0903e7db5eb",
-    "narHash": "sha256-99U/fplqI1E5vq6U8FJeCsOOPMblcldR3Uju9xqTJ+8=",
-    "lastModified": 1798285365,
+    "rev": "2e635ee367ff443580e8a003b90ae4592b14ad1c",
+    "narHash": "sha256-8suPmwvURlQfkk6bKt4Tk7iamU4pgGeWHrhkPeNFvJw=",
+    "lastModified": 1798293385,
     "public": true
   },
   "unifi-mcp": {
