@@ -20,7 +20,6 @@ in
         # This would preferrably be SMB3, but iOS Files.app does not
         # support authing/handshaking over SMB3.
         "min protocol" = "SMB2";
-        "encrypt passwords" = true;
 
         "wins support" = true;
         "local master" = true;
@@ -33,11 +32,9 @@ in
         "fruit:aapl" = true;
         "fruit:metadata" = "stream";
         "fruit:model" = "MacPro7,1";
-        "fruit:posix_rename" = true;
         "fruit:veto_appledouble" = false;
         "fruit:wipe_intentionally_left_blank_rfork" = true;
         "fruit:delete_empty_adfiles" = true;
-        "fruit:advertise_fullsync" = true;
       };
     };
   };

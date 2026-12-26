@@ -1,4 +1,4 @@
-{ ... }:
+{ pkgs, ... }:
 let
   # Files land as storage:storage so whatever serves hugin can read them.
   pictureShare = path: {
@@ -24,13 +24,15 @@ in
 
   services.samba = {
     settings = {
-      TimeMachineTjoda = {
-        path = "/storage/timemachine/%U";
-        "valid users" = "%U";
+      TimeMachineKristine = {
+        path = "/srv/tm-kristine";
+        "valid users" = "kristine";
         browsable = "yes";
         writeable = "yes";
         "fruit:time machine" = "yes";
-        "fruit:time machine max size" = "1200G";
+        # ZFS reports the live quota directly. Refuse the boot disk if the mount is missing.
+        preexec = "${pkgs.util-linux}/bin/findmnt -rn -S storage/timemachine-kristine -M /srv/tm-kristine";
+        "preexec close" = "yes";
       };
 
       # Ownership is set by hand: a tmpfiles rule would recreate these on the
