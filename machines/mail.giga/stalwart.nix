@@ -202,6 +202,7 @@ in
           objects.kradalby = moving "kradalby.no" true;
           objects.fap = moving "fap.no" true;
           objects.kavik = moving "kavik.no" true;
+          objects.klatrerosen = moving "klatrerosen.no" false;
         };
         AiModel = {
           match = [ "name" ];
