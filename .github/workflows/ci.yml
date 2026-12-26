@@ -12,7 +12,7 @@ permissions: {}
 
 jobs:
   nix:
-    uses: kradalby/kranix/.github/workflows/flake.yml@flake-ci
+    uses: kradalby/kranix/.github/workflows/flake.yml@main
     permissions:
       contents: read
       actions: read
