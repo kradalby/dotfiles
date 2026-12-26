@@ -30,6 +30,8 @@ Set in `default.nix`, declared in `network.nix`:
 
 - `mail.publicListeners`: 443, 465 and 993 on `wan`. The certificate needs 443.
 - `mail.inboundSmtp`: 25 on `wan`, only with `publicListeners`.
+- `mail.gigahostRelay`, declared in `relay.nix`: see
+  [Relay for the big providers](#relay-for-the-big-providers).
 
 ## First deploy
 
@@ -149,6 +151,59 @@ Back, in the reverse order:
 
 When Proton is gone, drop its SPF `include`, DKIM CNAMEs and verification
 records.
+
+## Relay for the big providers
+
+Not in use. Switch it on when Gmail, Apple or Microsoft still junk normal mail
+from a real domain, sent to people who never wrote with it. Mail from our users
+to the domains in `relay.nix` then goes over the tailnet to
+[`gw.giga`](../gw.giga/mail.nix), and from there through Gigahost's mail filter,
+the way of all fleet mail. Other mail stays direct: also mail that a filter rule
+or a list forwards for a stranger, and mail over 10 MB, the filter's limit.
+
+The price:
+
+- The filter is a Proxmox Mail Gateway, and Gigahost can read that mail there.
+  It scans after it has said yes, so what it holds back is lost without a bounce.
+- It can break our DKIM signature on some mail, such as HTML with an attachment
+  ([bug 4675](https://bugzilla.proxmox.com/show_bug.cgi?id=4675)). DMARC then
+  passes by SPF alone, so the SPF records must name the filter.
+- Other Gigahost customers send from the same address. It takes any sender
+  without a login, so with those SPF records they can send as our domains and pass.
+- A taken-over mail VM can send as anyone through `gw.giga`, and spoil the way
+  that alert mail takes.
+- `gw.giga` encrypts to the filter when it can. The filter's certificate is
+  self-signed, so nobody checks it. MTA-STS and DANE of the provider do not
+  apply on this way.
+
+On:
+
+1. In the infrastructure repo, grant `tag:mail` port 25 on `tag:smtp`.
+2. There, add `ip4:185.125.171.5` before the `all` of the SPF record of every
+   domain our users send from: `dns/`, and `gigahost/dns.tf` for `headscale.no`.
+   Wait out the TTL.
+3. Test the way before it gets real mail, from this host:
+
+   ```sh
+   curl -sv smtp://100.88.67.70 --mail-from postmaster@headscale.no \
+     --mail-rcpt <outside mailbox> -T message.eml
+   ```
+
+   In the outside mailbox, open Show original. SPF and DMARC pass for
+   `headscale.no`, from `185.125.171.5`. The message has no DKIM signature.
+
+4. Set `mail.gigahostRelay = true` in `default.nix`, merge and deploy.
+5. Send two normal mails to a Gmail mailbox, one of them HTML with an attachment.
+   SPF and DMARC pass for both, from `185.125.171.5`. A mail to another provider
+   still comes from `185.243.216.96`.
+
+If `gw.giga` is down or refuses, mail waits in the queue and is tried again. It
+never goes direct instead.
+
+Off: set `mail.gigahostRelay = false` and deploy. Mail that is still in the queue
+goes direct at its next try. Only after that deploy may the line go: Stalwart
+keeps the settings it has, so without `false` first the relay stays on. Then
+take back the grant and the SPF change.
 
 ## Webmail
 
@@ -458,5 +513,5 @@ cannot log in from `wan`, a test CA issues the public certificate, Exchange
 clients find the server and log in, the webmail loads and a user logs in to
 it, port 25 relays nothing, outbound mail is DKIM-signed, the AI spam filter is
 in shadow mode (without a licence it calls no model), a domain moves here from
-its old provider and back, and a deleted store comes back from restic with its
-mail.
+its old provider and back, the relay gets mail for Gmail only while it is on, and a
+deleted store comes back from restic with its mail.

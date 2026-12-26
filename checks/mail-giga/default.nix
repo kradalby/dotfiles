@@ -11,6 +11,8 @@ let
   setec = "http://127.0.0.1:8200";
   zfsKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
   acme = "${pkgs.path}/nixos/tests/common/acme/server";
+  # gw.giga on the tailnet.
+  relay = "100.88.67.70";
 in
 pkgs.testers.runNixOSTest {
   name = "mail-giga";
@@ -23,6 +25,7 @@ pkgs.testers.runNixOSTest {
         ../../common/firewall.nix
         ../../common/network.nix
         ../../machines/mail.giga/network.nix
+        ../../machines/mail.giga/relay.nix
         ../../machines/mail.giga/restic.nix
         ../../machines/mail.giga/storage.nix
         ../../machines/mail.giga/stalwart.nix
@@ -129,6 +132,7 @@ pkgs.testers.runNixOSTest {
             ''"mx.example.org. AAAA 2001:db8::10"''
             # A domain still at its old provider, throughout.
             ''"dalby.cc. MX 10 mx.example.org."''
+            ''"gmail.com. MX 10 mx.example.org."''
           ];
         };
         # The runtime admin the README describes, limited to the tailnet.
@@ -196,6 +200,16 @@ pkgs.testers.runNixOSTest {
             };
           };
         };
+        specialisation.relay.configuration.mail = {
+          publicListeners = true;
+          inboundSmtp = true;
+          gigahostRelay = true;
+        };
+        specialisation.relay-off.configuration.mail = {
+          publicListeners = true;
+          inboundSmtp = true;
+          gigahostRelay = false;
+        };
         environment.systemPackages = [
           pkgs.socat
         ];
@@ -251,6 +265,10 @@ pkgs.testers.runNixOSTest {
             address = "100.64.0.1";
             prefixLength = 10;
           }
+          {
+            address = relay;
+            prefixLength = 10;
+          }
         ];
       };
       boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
@@ -285,16 +303,19 @@ pkgs.testers.runNixOSTest {
       };
       # Answers with the caller's address.
       systemd.services = {
-        # The far mail server: logs the caller and what it sends.
+        # The far mail server, and the relay on its own address: logs the caller
+        # and what it sends.
         sink = {
           conflicts = [ "echo-25.service" ];
           serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP4-LISTEN:25,fork,reuseaddr EXEC:${pkgs.writeShellScript "sink" ''
-            echo "peer $SOCAT_PEERADDR" >>/tmp/sink
+            log=/tmp/sink
+            [ "$SOCAT_SOCKADDR" != ${relay} ] || log=/tmp/relay
+            echo "peer $SOCAT_PEERADDR" >>$log
             echo "220 mx.example.org"
             data=
             while read -r line; do
               line=''${line%$'\r'}
-              echo "$line" >>/tmp/sink
+              echo "$line" >>$log
               case "$data$line" in
                 DATA) data=1; echo "354 go" ;;
                 1.) data=; echo "250 ok" ;;
@@ -610,6 +631,12 @@ pkgs.testers.runNixOSTest {
     def queue():
         return [json.loads(line)["id"] for line in mail.succeed(f"{cli} query QueuedMessage --json").splitlines()]
 
+    def retry_now():
+        # An attempt that just failed is still being saved.
+        mail.sleep(2)
+        for message in queue():
+            mail.succeed(f"{cli} update QueuedMessage {message} --field nextRetry=2020-01-01T00:00:00Z")
+
     def left(subject):
         net.wait_until_succeeds(f"grep -q 'Subject: {subject}' /tmp/sink", timeout=60)
         return net.succeed("cat /tmp/sink")
@@ -665,8 +692,7 @@ pkgs.testers.runNixOSTest {
         # The list and the catch-all outlive the deploy.
         for name in ("moving", "list", "nobody"):
             stranger(name)
-        for message in queue():
-            mail.succeed(f"{cli} update QueuedMessage {message} --field nextRetry=2020-01-01T00:00:00Z")
+        retry_now()
         retry(lambda _: here("queued-moving"), timeout_seconds=60)
         # Lists and catch-alls resolve only when a message comes in, so these two bounce.
         retry(lambda _: queue() == [], timeout_seconds=60)
@@ -689,6 +715,40 @@ pkgs.testers.runNixOSTest {
         assert rc != 0 and "< 550 5.7.1 Relay not allowed." in out, out
         # What came in while it was here stays readable.
         assert here("local") and here("stranger-nobody")
+
+    with subtest("relay: on, it gets our users' mail for a big provider, over the tailnet"):
+        switch("relay")
+        net.succeed("systemctl stop sink.service")
+        send("user@headscale.no", "a@gmail.com", "relayed")
+        retry(lambda _: len(queue()) == 1, timeout_seconds=60)
+        net.succeed("systemctl start sink.service")
+        net.wait_until_succeeds("nc -z 203.0.113.10 25")
+        retry_now()
+        net.wait_until_succeeds("grep -q 'Subject: relayed' /tmp/relay", timeout=60)
+        out = net.succeed("cat /tmp/relay")
+        assert "peer 100.64.0.2" in out and "d=headscale.no" in out, out
+        send("user@headscale.no", "a@example.org", "direct")
+        assert "Subject: relayed" not in left("direct")
+
+    with subtest("relay: on, mail over its size limit goes to the provider itself"):
+        net.succeed(
+            "{ printf 'From: user@headscale.no\r\nTo: a@gmail.com\r\nSubject: large\r\n\r\n';"
+            " head -c 10500000 /dev/zero | tr '\\0' x | fold -w 900 | sed 's/$/\r/'; printf '\r\n'; } >/tmp/mail"
+        )
+        rc, out = smtp(f"smtps://{SVC4}", "user@headscale.no", "a@gmail.com", "-u 'user@headscale.no:${user}'")
+        assert rc == 0, out[-2000:]
+        net.wait_until_succeeds("grep -q 'Subject: large' /tmp/sink", timeout=120)
+        net.fail("grep -q 'Subject: large' /tmp/relay")
+        # The stand-in reads slowly, and later subtests read its log.
+        retry(lambda _: queue() == [], timeout_seconds=300)
+        net.succeed(": >/tmp/sink")
+
+    with subtest("relay: off again, the same mail goes to the provider itself"):
+        switch("relay-off")
+        send("user@headscale.no", "a@gmail.com", "unrelayed")
+        left("unrelayed")
+        net.fail("grep -q 'Subject: unrelayed' /tmp/relay")
+        switch("direct")
 
     net.succeed("systemctl start echo-25.service")
     net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
