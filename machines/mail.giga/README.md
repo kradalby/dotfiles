@@ -203,10 +203,11 @@ If the relay is down, its certificate is wrong or it refuses the password, mail
 waits in the queue and is tried again. It never goes out without a checked
 certificate, and never direct instead.
 
-Off: set `mail.smtp2goRelay = false` and deploy. Do not remove the line or set
-`null`: Stalwart keeps the settings it has, and the relay stays on. Mail that is
-still in the queue goes direct at its next try. Keep the DNS records for a week,
-for late bounces.
+Off: set `mail.smtp2goRelay = false` and deploy. Mail that is still in the queue
+goes direct at its next try. Only after that deploy may the line go: Stalwart
+keeps the settings it has, so without `false` first the relay stays on and the
+deploy fails on the missing secret. Keep the DNS records for a week, for late
+bounces.
 
 ## Webmail
 

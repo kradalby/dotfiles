@@ -30,9 +30,9 @@ in
   };
 
   config = lib.mkIf (relay != null) {
-    age.secrets.smtp2go.file = ../../secrets/smtp2go.age;
+    age.secrets = lib.mkIf relay { smtp2go.file = ../../secrets/smtp2go.age; };
     services.stalwart = {
-      credentials.smtp2go = config.age.secrets.smtp2go.path;
+      credentials = lib.mkIf relay { smtp2go = config.age.secrets.smtp2go.path; };
       provision.objects.MtaRoute = {
         match = [ "name" ];
         objects.smtp2go = {
@@ -41,14 +41,19 @@ in
           inherit host;
           port = 465;
           implicitTls = true;
-          auth = {
-            "@type" = "Basic";
-            username = "mail-giga";
-            secret = {
-              "@type" = "File";
-              filePath = "/run/credentials/stalwart.service/smtp2go";
-            };
-          };
+          # A stored route whose secret file is gone fails every later deploy.
+          auth =
+            if relay then
+              {
+                "@type" = "Basic";
+                username = "mail-giga";
+                secret = {
+                  "@type" = "File";
+                  filePath = "/run/credentials/stalwart.service/smtp2go";
+                };
+              }
+            else
+              { "@type" = "None"; };
         };
       };
       # Stalwart's defaults, plus the first `tls` rule and the relay rule.
