@@ -77,6 +77,7 @@ let
     "web-giga"
     "mail-giga"
     "ts1p-giga"
+    "storage-giga"
   ];
 
   # SMART-monitored disks per host — the same source the exporters read, so the
@@ -327,6 +328,7 @@ let
     "s3-tjoda" = "core-tjoda";
     "restic-tjoda" = "core-tjoda";
     "restic-ldn" = "storage-ldn";
+    "restic-giga" = "storage-giga";
     "syncthing-tjoda" = "core-tjoda";
     "syncthing-ldn" = "storage-ldn";
     "syncthing-bassan" = "storage-bassan";
@@ -376,6 +378,7 @@ let
     "dev-giga" = "core-giga";
     "mail-giga" = "core-giga";
     "ts1p-giga" = "core-giga";
+    "storage-giga" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's
@@ -631,6 +634,9 @@ in
       # is covered by the generic up==0 alert; the traffic cross-check and
       # metric-rename canary live in the backup rules below.
       (scrapeJob "rclone-jotta" [ "core-tjoda:56901" ])
+
+      # tsrestic (Jotta, on storage.giga): tsnet node, /metrics on :80.
+      (scrapeJob "tsrestic" [ "restic-giga:80" ])
 
       # Pushgateway: backup success timestamps, sfiber proxy state, rustic
       # laptops — anything Prometheus has no route into pushes here.
@@ -934,6 +940,21 @@ in
           targets = [ "http://restic-jotta.dalby.ts.net" ];
         }
       ])
+
+      # tsrestic's test repository, so through grant, server, Jotta login and
+      # Jotta. Only 200 will do: 403 is no grant, 502 and 503 are no Jotta. Its
+      # own interval, because each probe asks Jotta.
+      (
+        (probeJobT "tsrestic-probe" "http_inference" [
+          {
+            target = "storage-giga";
+            targets = [ "http://restic-giga.dalby.ts.net/jotta/probe/config" ];
+          }
+        ])
+        // {
+          scrape_interval = "2m";
+        }
+      )
 
       # proton-bridge (IMAPS) is NOT tcp-probed here: it is a tailnet VIP
       # that doesn't resolve from this host, and a signed-out bridge passes a
@@ -2576,6 +2597,63 @@ in
                 annotations = {
                   summary = "Jotta proxy scrape is up but rclone_bytes_transferred_total is absent";
                   description = "The rclone metric names have changed (version bump?); ResticJottaProxyNoTraffic is blind until the rules are updated.";
+                };
+              }
+              # tsrestic on storage.giga; ExporterDown has the scrape itself.
+              {
+                alert = "TsresticProbeDown";
+                expr = ''probe_success{job="tsrestic-probe"} == 0'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "tsrestic does not serve its test repository from Jottacloud";
+                  description = "The server on {{ $labels.target }} is down, its Jotta login is dead, or the grant changed. journalctl -u tsrestic there has the cause; machines/storage.giga/README.md has the new login.";
+                };
+              }
+              {
+                alert = "TsresticStoreErrors";
+                # The probe only reads, so it misses failing uploads. The limit
+                # is above what the probe alone adds while it fails.
+                expr = ''sum by (host, target, reason) (increase(tsrestic_rejects_total{reason=~"storage|cut_short"}[1h])) > 40'';
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Jottacloud keeps failing requests to {{ $labels.host }} ({{ $labels.reason }})";
+                  description = "Clients retry for a while, then their backup fails. journalctl -u tsrestic on {{ $labels.target }} has Jotta's answer.";
+                };
+              }
+              {
+                alert = "TsresticRefusals";
+                # restic tries to delete a file after a failed upload, so a few
+                # of reason="rule" are normal.
+                expr = ''
+                  sum by (host, target, reason) (increase(tsrestic_rejects_total{reason=~"cap|damaged"}[1h])) > 0
+                  or sum by (host, target, reason) (increase(tsrestic_rejects_total{reason="rule"}[1h])) > 20
+                '';
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $labels.host }} refuses requests ({{ $labels.reason }})";
+                  description = "cap: a client asks for a repository it has no grant for. rule: a client tries to delete or overwrite. damaged: a stored object does not match its name. journalctl -u tsrestic on {{ $labels.target }} names the client.";
+                };
+              }
+              {
+                alert = "TsresticPruneFailed";
+                # A restart of the server forgets the series, hence the range.
+                expr = "last_over_time(tsrestic_prune_success[14d]) == 0";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "The last prune of {{ $labels.store }}/{{ $labels.repo }} on {{ $labels.host }} failed";
+                  description = "It stops before it deletes anything it is not sure of. The client's log and journalctl -u tsrestic on {{ $labels.target }} name the step.";
+                };
+              }
+              {
+                alert = "TsresticMetricsMissing";
+                # Every series of the rejects exists from the start.
+                expr = ''up{job="tsrestic"} == 1 unless on (instance) tsrestic_rejects_total'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "tsrestic scrape of {{ $labels.host }} is up but tsrestic_rejects_total is absent";
+                  description = "The metric names have changed; TsresticStoreErrors and TsresticRefusals are blind until the rules are updated.";
                 };
               }
               {
