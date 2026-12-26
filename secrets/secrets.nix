@@ -42,6 +42,9 @@ let
     # web and dev VMs on core.giga (IncusOS)
     web-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII3fAZmCbSt0orvpo2FW1+YCy0nXr44yHmw8eSUaLj1d";
     dev-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFzTwNLIRjl90BqijOOBYqNugfoDXFKJgnRtDVxOgeV";
+
+    # storage VM on core.giga (IncusOS)
+    storage-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB/sHnRQdEKJGjpn9tnh0XZQ6XhedxtvAhYtUAamMi/H";
   };
 
   global = (attrValues users) ++ (attrValues hosts);
@@ -208,6 +211,10 @@ with builtins;
   # restic-tjoda's sfiber tsnet node (tag:tjoda, single-use); own key for the
   # same reason as tsnixcache-sfiber-tskey.
   "restic-sfiber-tskey.age".publicKeys = u ++ [ hosts.core-tjoda ];
+  # tsrestic's node restic-giga (tag:tsrestic, single-use).
+  "tsrestic-giga-tskey.age".publicKeys = u ++ [ hosts.storage-giga ];
+  # Jottacloud personal login token, works once.
+  "tsrestic-giga-jotta.age".publicKeys = u ++ [ hosts.storage-giga ];
   "krapage-env.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # WIFI
