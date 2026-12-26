@@ -45,7 +45,7 @@ Apply these first; the named lists below are illustrations, not the rule.
 
 These categories are always deleted:
 
-- **GitHub notifications**: PR reviews, bot updates (github-actions, Copilot, merge-queue), flake.lock updates, issue threads. Exception: security vulnerability reports and personally directed messages
+- **GitHub notifications**: always deleted, but never before the **GitHub digest** (below) is in the plan. Exception: security vulnerability reports and personally directed messages -> keep.
 - **Recurring search alerts**: FINN, Funda, Marktplaats
 - **Marketing/newsletters**: meetup invitations, product announcements, event newsletters, streaming/ticket promotions, Songkick, TodayTix, UGREEN, ESA, loyalty programs (Aeroplan, Flying Blue), Komplett Club, Oslo Bysykkel, Hollen door de Bollen, Vanguard, Bonjour RATP
 - **Sign-in/security alerts**: new login notifications, iCloud storage, Google Sikkerhetsvarsel, Steam access, account security, FBTO
@@ -65,6 +65,31 @@ These categories are always deleted:
 - **Picnic**: both "Bedankt voor je bestelling" order confirmations and "Je bonnetje" receipts
 - **Apple invoices**, **American Express monthly**, **eFaktura notifications**: just links, not useful
 - **Fiken marketing**: feature announcements, tips newsletters. Exception: actionable tax deadline reminders -> keep in inbox as action item
+
+## GitHub digest
+
+Run it before presenting the plan. Group mails per thread (repo + number), not per mail.
+Read `X-GitHub-Reason` and `X-GitHub-Sender` from `pm-cli mail read uid:X --raw`;
+the subject and body footer do not give the reason reliably.
+
+Projects I work on: juanfont/headscale, kradalby/*. Add to this list when told.
+
+Tiers:
+
+- **ATTENTION**: reason is mention, team_mention, assign, review_requested or
+  security_alert; or a human wrote real content (not just "approved"/"LGTM"/"merged")
+  on a thread of mine in a project I work on; or a bug report/test report on my PRs.
+  One line each: `repo#N title | who | what they say or ask of me | link`.
+  If it asks something of me, propose a reminder like any other action item.
+- **FYI**: outcomes on my own PRs (approved, merged, closed, pushes). One line
+  each, grouped per thread, with link.
+- **Noise**: bot-only threads (bump pinned versions, VOUCHED list, github-actions),
+  and third-party repos where I am only subscribed (reason `manual`/`subscribed`).
+  Counts only.
+
+Show ATTENTION and FYI in the plan before the DELETE list. All three tiers are still
+deleted after approval; the digest is the record. Mail that arrives mid-session
+needs a fresh digest.
 
 ## High-volume automated senders
 
