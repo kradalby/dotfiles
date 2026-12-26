@@ -145,6 +145,11 @@ url = "kra:leidenquiz"
 [inputs.services.headscale]
 url = "gh:juanfont/headscale/release-branch/0.30"
 
+# Append-only restic server on storage.giga. A branch until its pull requests
+# merge, so a plain `tack update` moves it to unmerged code.
+[inputs.services.tsrestic]
+url = "kra:tsrestic/patched-gvisor"
+
 [inputs.services.golink]
 url = "ts:golink"
 
