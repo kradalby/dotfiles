@@ -156,7 +156,7 @@ option.
 
 ### Order
 
-1. **x86** — `home.ldn`, `storage.ldn`, `ts1p.ldn`, `core.tjoda`,
+1. **x86** — `home.ldn`, `storage.ldn`, `ts1p.ldn`, `ts1p.giga`, `core.tjoda`,
    `storage.bassan`, `gigabuilder`, `garnix`, `proton.ldn`. A host can be in this list and
    still be unreachable; `tailscale status` reports how long one has been
    offline, and a host that has not been seen for weeks is not a deploy
@@ -200,6 +200,11 @@ option.
   different Incus server, `ldn` (10.65.0.15), which is not a host in this
   repo. Deploying gigabuilder does not touch them. Confirm with
   `incus list ldn:` and `incus list gigabuilder:` rather than assuming.
+- **`ts1p.giga`, `ts1p.ldn`** both run ts1p. Deploys and boots read secrets from
+  `setec`, which is ts1p.ldn; ts1p.giga is `setec-giga`. Finish one and verify
+  it before you touch the other: name the node in `SETEC_SERVER` and require
+  `loaded from setec`, as in `machines/ts1p.giga/README.md`. A plain `secret`
+  falls back to 1Password and hides a dead node.
 - **darwin** (`kratail2`, `krair`): nh has no `--target-host` for darwin;
   deploy on the machine itself with `nh darwin switch . -H <host>`.
   `kradalby-llm` is standalone home-manager:
