@@ -36,6 +36,9 @@ let
     # headscale VM on core.giga (IncusOS)
     headscale-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKDC05kw7l2JLTB5MqkJXcx8tEGm94OR92ahQx5KL27X";
 
+    # ts1p VM on core.giga (IncusOS)
+    ts1p-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIISREDHmDWKWYwc7s2OERUF/lyjrFKOCt9WzTrPGog7l";
+
     # web and dev VMs on core.giga (IncusOS)
     web-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII3fAZmCbSt0orvpo2FW1+YCy0nXr44yHmw8eSUaLj1d";
     dev-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFzTwNLIRjl90BqijOOBYqNugfoDXFKJgnRtDVxOgeV";
@@ -219,6 +222,7 @@ with builtins;
 
   # ts1p (setec) — OP_SERVICE_ACCOUNT_TOKEN (+ optional TS_AUTHKEY) EnvironmentFile
   "ts1p-op-token.age".publicKeys = u ++ [ hosts.ts1p-ldn ];
+  "ts1p-giga-env.age".publicKeys = u ++ [ hosts.ts1p-giga ];
 
   # Fleet host-join key: single-use, minted on demand (authkey -reusable=false)
   # and spent the moment a host joins, so the committed copy is normally a
