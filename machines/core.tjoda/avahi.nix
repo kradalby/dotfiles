@@ -22,7 +22,7 @@
           <service>
             <type>_adisk._tcp</type>
             <txt-record>sys=waMa=0,adVF=0x100</txt-record>
-            <txt-record>dk0=adVN=TimeMachineTjoda,adVF=0x82</txt-record>
+            <txt-record>dk0=adVN=TimeMachineKristine,adVF=0x82</txt-record>
           </service>
         </service-group>
       '';
