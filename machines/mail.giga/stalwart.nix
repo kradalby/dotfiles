@@ -201,6 +201,7 @@ in
           objects.dalby = moving "dalby.cc" true;
           objects.kradalby = moving "kradalby.no" true;
           objects.fap = moving "fap.no" true;
+          objects.kavik = moving "kavik.no" true;
         };
         AiModel = {
           match = [ "name" ];
