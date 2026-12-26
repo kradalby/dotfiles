@@ -80,6 +80,7 @@
     "ts1p": "github:kradalby/ts1p/main",
     "tsidp": "github:tailscale/tsidp",
     "tsnixcache": "github:kradalby/tsnixcache/main",
+    "tsrestic": "github:kradalby/tsrestic/patched-gvisor",
     "unifi-mcp": "github:yo61/unifi-mcp",
     "vim-plist": "github:darfink/vim-plist",
     "z2m-homekit": "github:kradalby/z2m-homekit"
@@ -963,6 +964,15 @@
     "rev": "2e635ee367ff443580e8a003b90ae4592b14ad1c",
     "narHash": "sha256-8suPmwvURlQfkk6bKt4Tk7iamU4pgGeWHrhkPeNFvJw=",
     "lastModified": 1798293385,
+    "public": true
+  },
+  "tsrestic": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "tsrestic",
+    "rev": "4a98f0a5bb85a9dc7b551eed793d3efbbdbac821",
+    "narHash": "sha256-xCq19PqXVlCrU2gT262K1BthOy88CKJ94MEF5IUpjVU=",
+    "lastModified": 1798282043,
     "public": true
   },
   "unifi-mcp": {
