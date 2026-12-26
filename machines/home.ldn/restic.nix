@@ -19,11 +19,12 @@ in
   services.restic.jobs = {
     tjoda = mkJob "tjoda";
     ldn = mkJob "ldn";
-    # Offsite via the Jotta proxy on core.tjoda (no Jotta credentials here).
-    # targetHost is the opaque repo name on Jotta — house convention, nothing
-    # host-identifying on the provider side.
+    # Offsite through tsrestic on storage.giga (no Jotta credentials here), which
+    # refuses to delete, so it cannot prune from here. The repo name is opaque —
+    # house convention, nothing host-identifying on the provider side.
     jotta = mkJob "jotta" // {
-      targetHost = "bd1468c246bc9f509f8f423c32e86811";
+      repository = "rest:http://restic-giga.dalby.ts.net/jotta/bd1468c246bc9f509f8f423c32e86811/";
+      pruneOpts = [ ];
       # Jotta egress is paid/slow: verify metadata only, monthly. The REST
       # repos get the read-data checks.
       check = {

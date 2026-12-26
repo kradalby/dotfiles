@@ -317,6 +317,16 @@ let
       target_label = "target";
       replacement = "core-tjoda";
     }
+    {
+      source_labels = [
+        "repo"
+        "instance"
+      ];
+      # Clients of tsrestic. Last, because the rule above matches some of them.
+      regex = "jotta;(home-ldn|hermes)";
+      target_label = "target";
+      replacement = "storage-giga";
+    }
   ];
 
   # Some scrape jobs target a VIP name (s3-tjoda, restic-tjoda, syncthing-*,
