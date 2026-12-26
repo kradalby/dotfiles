@@ -1,5 +1,5 @@
-# Arm and mac, which garnix has no machine for; garnix builds x86. The outputs
-# go to tsnixcache, so deploys only substitute. See kranix's README.
+# Builds every output for tsnixcache, so deploys only substitute. See kranix's
+# README.
 name: ci
 
 on:
@@ -18,5 +18,4 @@ jobs:
       actions: read
       id-token: write
     with:
-      systems: aarch64-linux aarch64-darwin
       raspberry-pi-cache: true

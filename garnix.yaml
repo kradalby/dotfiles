@@ -9,12 +9,9 @@
 # runs maxJobs 1, so they built one after another and added 30-60 min to every
 # commit.
 #
-# Every exclude here is a missing machine, not a decision: garnix is the CI, it
-# just has no arm or mac hardware to build these on. Rented GitHub runners
-# stand in and push the closures to tsnixcache
-# (.github/workflows/ci.yml). Buy the hardware and the exclude comes
-# straight back out. Matchers split on ".", so the nixos entries name the
-# dot-free duplicate keys, not `core.oracldn`.
+# .github/workflows/ci.yml builds these, and everything else, on GitHub runners
+# and pushes the closures to tsnixcache. Matchers split on ".", so the nixos
+# entries name the dot-free duplicate keys, not `core.oracldn`.
 
 # Also on main, where garnix leaves it off unless told: only HEAD deploys, and
 # the builds of replaced commits queue ahead of HEAD's.
