@@ -274,6 +274,15 @@
               buildOnTarget = true;
             };
 
+            # Storage VM on core.giga (IncusOS): the restic server for Jottacloud.
+            "storage.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "storage.giga";
+              modules = with inputs; [
+                tsrestic.nixosModules.default
+              ];
+            };
+
             # protonmail-bridge (svc:proton-bridge) + the mail-triage agents.
             "proton.ldn" = box.nixosBox {
               arch = "x86_64-linux";
