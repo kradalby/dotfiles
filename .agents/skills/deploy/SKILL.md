@@ -55,17 +55,14 @@ from tsnixcache and cachix instead of receiving the whole closure from here.
 
 Never build closures locally — no `nix flake check`, `nh os build` or
 `cache-arm`. CI builds every NixOS host; a deploy only substitutes. (A Mac
-builds its own config files; CI only evaluates those.) CI is two
-systems, and both must be green for `HEAD`:
+builds its own config files; CI only evaluates those.) `ci.yml` builds them on
+GitHub runners and pushes to tsnixcache. Until its run is `completed success`
+for `HEAD`, no host is deployable:
 
-    curl -s "http://garnixlogs/$(git rev-parse HEAD)"     # x86: fail=0 pend=0
     gh run list --workflow ci.yml --event push --branch main \
-      --commit "$(git rev-parse HEAD)" --json status,conclusion  # arm64
+      --commit "$(git rev-parse HEAD)" --json status,conclusion
 
-garnix has no aarch64 hardware, so `garnix.yaml` excludes the arm hosts and
-`ci.yml` builds them on GitHub runners and pushes to tsnixcache.
-Until that run is `completed success` for `HEAD`, arm hosts are not
-deployable.
+garnix builds the x86 outputs as well. A deploy does not wait for it.
 
 ## Preview
 
