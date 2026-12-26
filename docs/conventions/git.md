@@ -28,6 +28,8 @@
 - Require `nix / result` in branch rules; the other job names change.
 - Actions by version tag, with SHAs in `.github/workflows/actions.lock`
   (`gh actions-lock`), not in the workflow.
+- Exception: kranix's `flake.yml` at `@main`, never locked, so a fix there reaches
+  every repo at once.
 - Tools come from nix, never from the runner image, which changes without notice.
   Before nix is installed: plain bash only.
 - Macs are scarce: five at once per account. Leave `aarch64-darwin` out of
