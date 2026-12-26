@@ -347,7 +347,7 @@ tests:
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="dev"}'
         values: "1000x30"
       # A guest with the same name on a different hypervisor cannot mask ts1p.
-      - series: 'incus_memory_MemTotal_bytes{job="incus", instance="gigabuilder:8443", host="gigabuilder", name="ts1p"}'
+      - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="ts1p"}'
         values: "1000x30"
     alert_rule_test:
       - eval_time: 5m
@@ -2001,6 +2001,27 @@ tests:
             exp_annotations:
               summary: "Litestream on h1 has no passed restore test on record"
               description: "No restore of its replicas has been proven. Run litestream-restore-test.service on the host and check its log."
+
+  - name: only the ts1p instance that cannot authenticate alerts
+    interval: 1m
+    input_series:
+      - series: 'ts1p_op_auth_failed_total{job="ts1p", instance="setec-giga.dalby.ts.net:443", host="setec-giga.dalby.ts.net", target="ts1p-giga"}'
+        values: "0+1x60"
+      - series: 'ts1p_op_auth_failed_total{job="ts1p", instance="setec.dalby.ts.net:443", host="setec.dalby.ts.net", target="ts1p-ldn"}'
+        values: "3x60"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: Ts1pOpAuthFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: ts1p
+              instance: setec-giga.dalby.ts.net:443
+              host: setec-giga.dalby.ts.net
+              target: ts1p-giga
+            exp_annotations:
+              summary: "1Password authentication is failing on setec-giga.dalby.ts.net"
+              description: "This setec instance cannot authenticate to 1Password; secret warms will fail once the cache drains."
 
   # The restore test has room on one site and not on the other.
   - name: a restore test without space alerts

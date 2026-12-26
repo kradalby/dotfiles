@@ -83,7 +83,6 @@ let
       "TailscaledRouteApprovalPending"
       "TimeMachineFlatline"
       "TjodaPingDown"
-      "Ts1pOpAuthFailed"
       "TsnixcacheDiskFull"
       "TsnixcacheGCErrors"
       "ZFSPoolMissing"

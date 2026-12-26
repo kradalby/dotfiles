@@ -76,6 +76,7 @@ let
     "headscale-giga"
     "web-giga"
     "mail-giga"
+    "ts1p-giga"
   ];
 
   # SMART-monitored disks per host — the same source the exporters read, so the
@@ -333,6 +334,7 @@ let
     "syncthing-cooklang" = "dev-oracfurt";
     "go.dalby.ts.net" = "core-oracldn";
     "setec.dalby.ts.net" = "ts1p-ldn";
+    "setec-giga.dalby.ts.net" = "ts1p-giga";
     # tsnet apps + loopback services scraped by name, backed by a real host
     "hugin" = "core-tjoda";
     "hvor" = "web-giga";
@@ -373,6 +375,7 @@ let
     "web-giga" = "core-giga";
     "dev-giga" = "core-giga";
     "mail-giga" = "core-giga";
+    "ts1p-giga" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's
@@ -831,7 +834,14 @@ in
         job_name = "ts1p";
         scheme = "https";
         metrics_path = "/metrics";
-        static_configs = [ { targets = [ "setec.dalby.ts.net:443" ]; } ];
+        static_configs = [
+          {
+            targets = [
+              "setec.dalby.ts.net:443"
+              "setec-giga.dalby.ts.net:443"
+            ];
+          }
+        ];
         relabel_configs = hostTargetRelabels;
       }
 
@@ -883,6 +893,10 @@ in
           {
             target = "ts1p-ldn";
             targets = [ "https://setec.dalby.ts.net/healthz" ];
+          }
+          {
+            target = "ts1p-giga";
+            targets = [ "https://setec-giga.dalby.ts.net/healthz" ];
           }
         ]
         ++ map (host: {
@@ -2648,8 +2662,8 @@ in
                 for = "5m";
                 labels.severity = "critical";
                 annotations = {
-                  summary = "ts1p (setec) 1Password authentication is failing";
-                  description = "The fleet secrets server cannot authenticate to 1Password; secret warms will fail once the cache drains.";
+                  summary = "1Password authentication is failing on {{ $labels.host }}";
+                  description = "This setec instance cannot authenticate to 1Password; secret warms will fail once the cache drains.";
                 };
               }
             ];
