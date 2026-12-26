@@ -186,13 +186,12 @@ option.
 
       ssh root@garnix "sudo -u postgres psql -d garnix -Atc \
         'select count(*) from builds where status is null'"   # 0
-      for r in dotfiles hugin kranix z2m-homekit; do             # no output
-        for s in queued pending in_progress; do
-          gh run list -R kradalby/$r --branch main --status $s
-        done
-      done
+      gh repo list kradalby --source --no-archived --limit 200 \
+        --json nameWithOwner --jq '.[].nameWithOwner' |
+        xargs -P 8 -I{} gh run list -R {} --branch main --limit 10 \
+          --json status,url --jq '.[] | select(.status != "completed") | .url'  # no output
 
-  The second because those repos push into tsnixcache on gigabuilder. A
+  The second because pushes to `main` in most repos upload to tsnixcache on gigabuilder. A
   garnix restart cancels pending builds rather than resuming them. Then
   `nh os boot` both, reboot gigabuilder once: the guest restarts with it and
   boots its armed generation, so CI goes down once, not twice. Check the
