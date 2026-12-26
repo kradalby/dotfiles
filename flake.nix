@@ -412,14 +412,18 @@
             };
           };
         };
-      in
-      {
-        formatter = treefmtEval.config.build.wrapper;
+        # Give each Mac its own evaluation budget without building Darwin closures on Linux.
+        darwinChecks = pkgs.lib.mapAttrs' (name: host: {
+          name = "darwin-${name}";
+          value =
+            assert pkgs.lib.isString host.system.drvPath;
+            pkgs.runCommand "darwin-${name}-eval" { } "touch $out";
+        }) self.darwinConfigurations;
 
         # `nix flake check` / CI: unit tests for every deployed alert rule
         # (incl. the sloth-generated burn-rate rules) and a VM test of the
         # prometheus → alertmanager → webhook delivery pipeline.
-        checks = pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+        linuxChecks = {
           ai-plugins = import ./checks/ai-plugins { inherit pkgs; };
           claude-plugins = import ./checks/claude-plugins { inherit pkgs; };
           codex-session-env = import ./checks/codex-session-env { inherit pkgs; };
@@ -515,6 +519,10 @@
                 ''
             );
         };
+      in
+      {
+        formatter = treefmtEval.config.build.wrapper;
+        checks = pkgs.lib.optionalAttrs (system == "x86_64-linux") (linuxChecks // darwinChecks);
 
         # nh here is wrapped with the deploy gate (git-ready): `os|darwin|home
         # switch|boot|test` refuse unless the repo is on main, clean, in sync
