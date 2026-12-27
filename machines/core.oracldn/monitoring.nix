@@ -404,6 +404,7 @@ let
   # asparges' scrape job, named after its tsnet node; its alert rules ship
   # from the asparges flake, parameterised by it.
   aspargesJob = config.services.asparges.hostname;
+  aspargesRules = import ./asparges-rules.nix { inherit inputs pkgs; };
 
   # The production node: scrape and alerts follow web.giga's own config.
   webGiga = inputs.self.nixosConfigurations.web-giga.config;
@@ -1244,20 +1245,9 @@ in
 
     # Tested in the asparges repo (flake check `alerts`), beside the metrics.
     ruleFiles = [
-      (inputs.asparges.lib.prometheusRules {
-        inherit pkgs;
-        job = aspargesJob;
-        calendar =
-          config.services.asparges.caldavFile != null || config.services.asparges.calendarURL != null;
-      })
+      (aspargesRules config.services.asparges)
     ]
-    ++ lib.optional webAsparges.enable (
-      inputs.asparges.lib.prometheusRules {
-        inherit pkgs;
-        job = webAsparges.hostname;
-        calendar = webAsparges.calendarURL != null;
-      }
-    );
+    ++ lib.optional webAsparges.enable (aspargesRules webAsparges);
 
     rules = [
       (builtins.toJSON {

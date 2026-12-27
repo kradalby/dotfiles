@@ -19,14 +19,10 @@ let
     sloth generate -i ${sloSpec} -o $out
   '';
 
-  # asparges' rules, generated here for this system from the arguments
-  # core.oracldn passes; the asparges-alerts check runs their promtool tests.
-  aspargesCfg = self.nixosConfigurations.core-oracldn.config.services.asparges;
-  aspargesRules = inputs.asparges.lib.prometheusRules {
-    inherit pkgs;
-    job = aspargesCfg.hostname;
-    calendar = aspargesCfg.caldavFile != null || aspargesCfg.calendarURL != null;
-  };
+  # Use the same source selection as the deployed rules.
+  aspargesRules = import ../../machines/core.oracldn/asparges-rules.nix { inherit inputs pkgs; };
+  betaRules = aspargesRules self.nixosConfigurations.core-oracldn.config.services.asparges;
+  productionRules = aspargesRules self.nixosConfigurations.web-giga.config.services.asparges;
 
   # Alerts that predate the "an alert with no test is not done" convention.
   # This list may only shrink: a NEW inline alert without a promtool test fails
@@ -104,7 +100,10 @@ pkgs.runCommand "prometheus-rule-tests"
       --subst-var-by rules ${inlineRules} \
       --subst-var-by sloth ${slothRules}
     substitute ${./tests-long.yaml} tests-long.yaml --subst-var-by rules ${inlineRules}
-    promtool check rules ${inlineRules} ${slothRules} ${aspargesRules}
+    promtool check rules ${inlineRules} ${slothRules} ${betaRules} ${productionRules}
+    for rules in ${betaRules} ${productionRules}; do
+      grep -q AspargesCalendarHidden "$rules"
+    done
     promtool test rules tests.yaml tests-long.yaml
 
     # Enforce docs/conventions/services.md: every inline alert carries a test.
