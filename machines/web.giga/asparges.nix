@@ -25,6 +25,7 @@ in
     # tag:asparges key from infrastructure/tailscale (authkey_asparges_giga.tf).
     # Root-only; the module reads it via LoadCredential.
     age.secrets.asparges-tskey.file = ../../secrets/asparges-giga-tskey.age;
+    age.secrets.asparges-giga-caldav.file = ../../secrets/asparges-giga-caldav.age;
 
     services.asparges = {
       enable = true;
@@ -36,8 +37,7 @@ in
       listenAddr = "0.0.0.0:63464";
       umamiSiteId = (import ../../metadata/umami.nix).asparges.id;
       tailscaleKeyPath = config.age.secrets.asparges-tskey.path;
-      # The farm's booking calendar, public; read every 5 minutes.
-      calendarURL = "https://calendar.google.com/calendar/ical/klatrerosen.no_hgf7kiksq8hrmilogq5nd6f4rs%40group.calendar.google.com/public/basic.ics";
+      caldavFile = config.age.secrets.asparges-giga-caldav.path;
     };
 
     systemd.services.asparges = {
