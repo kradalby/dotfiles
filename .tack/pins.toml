@@ -138,6 +138,10 @@ url = "kra:ghdl"
 [inputs.services.asparges]
 url = "kra:asparges"
 
+# Isolate the CalDAV trial from the production package.
+[inputs.services.asparges-beta]
+url = "kra:asparges?rev=84a33d44408825cff128cddc9b4e6944874c8cda"
+
 [inputs.services.leidenquiz]
 url = "kra:leidenquiz"
 
