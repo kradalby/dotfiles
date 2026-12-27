@@ -49,6 +49,8 @@ in
           "${cfg.dataDir}/image.key"
         ];
       };
+      # Stalwart admits this guest's IPv6 address. IPv4 reaches it from the shared gateway.
+      serviceConfig.IPAddressDeny = [ "185.243.216.96/32" ];
       # This guest has 4 GiB, and ZFS and other apps want theirs.
       serviceConfig.MemoryMax = "1536M";
     };
