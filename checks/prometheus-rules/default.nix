@@ -25,7 +25,7 @@ let
   aspargesRules = inputs.asparges.lib.prometheusRules {
     inherit pkgs;
     job = aspargesCfg.hostname;
-    calendar = aspargesCfg.calendarURL != null;
+    calendar = aspargesCfg.caldavFile != null || aspargesCfg.calendarURL != null;
   };
 
   # Alerts that predate the "an alert with no test is not done" convention.
