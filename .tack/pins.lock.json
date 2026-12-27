@@ -1,6 +1,7 @@
 {
   "$declared": {
     "asparges": "github:kradalby/asparges",
+    "asparges-beta": "github:kradalby/asparges?rev=84a33d44408825cff128cddc9b4e6944874c8cda",
     "bulwark-webmail": "https://github.com/bulwarkmail/webmail/releases/download/{tag}/bulwark-lite-stalwart.zip",
     "claude-caveman": "github:JuliusBrussee/caveman",
     "claude-floorplan": "github:haydenschmitty/floorplan",
@@ -92,6 +93,15 @@
     "rev": "6d0e4dc409440fbb97c2bd478cfc6d8419c53f34",
     "narHash": "sha256-QAEmYkx9NU//9nGch7KW5ekUaA2o155QMngy7zrV2a0=",
     "lastModified": 1798119728,
+    "public": true
+  },
+  "asparges-beta": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "asparges",
+    "rev": "84a33d44408825cff128cddc9b4e6944874c8cda",
+    "narHash": "sha256-uCo3RMSHMttuma9aeaN3Tg+mnKkoU7lwzQEVJdHrN/o=",
+    "lastModified": 1798326651,
     "public": true
   },
   "bulwark-webmail": {
