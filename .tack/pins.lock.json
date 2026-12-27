@@ -90,9 +90,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "asparges",
-    "rev": "6d0e4dc409440fbb97c2bd478cfc6d8419c53f34",
-    "narHash": "sha256-QAEmYkx9NU//9nGch7KW5ekUaA2o155QMngy7zrV2a0=",
-    "lastModified": 1798119728,
+    "rev": "55b7bc615578952443336a7c7e75375ea2186335",
+    "narHash": "sha256-uCo3RMSHMttuma9aeaN3Tg+mnKkoU7lwzQEVJdHrN/o=",
+    "lastModified": 1798392311,
     "public": true
   },
   "asparges-beta": {
