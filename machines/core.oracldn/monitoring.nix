@@ -1247,7 +1247,8 @@ in
       (inputs.asparges.lib.prometheusRules {
         inherit pkgs;
         job = aspargesJob;
-        calendar = config.services.asparges.calendarURL != null;
+        calendar =
+          config.services.asparges.caldavFile != null || config.services.asparges.calendarURL != null;
       })
     ]
     ++ lib.optional webAsparges.enable (

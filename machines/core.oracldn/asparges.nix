@@ -11,20 +11,20 @@ in
   # tag:asparges key from infrastructure/tailscale (authkey_asparges.tf).
   # Root-only; the module reads it via LoadCredential.
   age.secrets.asparges-tskey.file = ../../secrets/asparges-tskey.age;
+  age.secrets.asparges-caldav.file = ../../secrets/asparges-caldav.age;
 
   # Beta. Production is a node of its own, with its own data, on web.giga.
   services.asparges = {
     enable = true;
     # The offline Elm packages need the compiler from the upstream package set.
-    package = inputs.asparges.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    package = inputs.asparges-beta.packages.${pkgs.stdenv.hostPlatform.system}.default;
     hostname = "asparges-beta";
     baseURL = "https://beta.aspargesgaarden.no";
     listenAddr = "127.0.0.1:63464";
     noindex = true;
     umamiSiteId = (import ../../metadata/umami.nix).asparges-beta.id;
     tailscaleKeyPath = config.age.secrets.asparges-tskey.path;
-    # The farm's booking calendar, public; read every 5 minutes.
-    calendarURL = "https://calendar.google.com/calendar/ical/klatrerosen.no_hgf7kiksq8hrmilogq5nd6f4rs%40group.calendar.google.com/public/basic.ics";
+    caldavFile = config.age.secrets.asparges-caldav.path;
   };
 
   services.vhost."beta.aspargesgaarden.no".proxyPass = "http://${cfg.listenAddr}";

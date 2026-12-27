@@ -142,7 +142,7 @@
                 tasmota-exporter.nixosModules.default
                 homewizard-p1-exporter.nixosModules.default
                 ghdl.nixosModules.default
-                asparges.nixosModules.default
+                asparges-beta.nixosModules.default
               ];
             };
 
