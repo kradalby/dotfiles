@@ -13,6 +13,7 @@ in
     ./network.nix
     ./restic.nix
     ./restore-test.nix
+    ./spam-watch.nix
     ./stalwart.nix
     ./storage.nix
   ];

@@ -2321,6 +2321,94 @@ tests:
               summary: "TLS cert for mail.kradalby.no:993 expires in less than 3 days"
               description: "The TLS certificate for mail.kradalby.no:993 is about to expire. ACME renewal may be broken."
 
+  - name: stale collection and unhealthy learning are distinct from an isolated AI error
+    interval: 1m
+    input_series:
+      - series: 'stalwart_watch_collected_seconds{target="mail-giga"}'
+        values: "0x110"
+      - series: 'stalwart_watch_last_training_seconds{target="mail-giga"}'
+        values: "0x110"
+      - series: 'stalwart_watch_events{target="mail-giga",window="6h",event="missing_sample"}'
+        values: "0x20 1x90"
+      - series: 'stalwart_watch_events{target="mail-giga",window="6h",event="api_error"}'
+        values: "1x20 3x90"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: StalwartSpamWatchStale
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: StalwartSpamWatchStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              target: mail-giga
+            exp_annotations:
+              summary: "Spam monitoring stopped on mail-giga"
+              description: "Check stalwart-spam-watch.timer and the node exporter textfile collector. No fresh data for 90 minutes."
+      - eval_time: 19m
+        alertname: StalwartSpamTrainingUnhealthy
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: StalwartSpamTrainingUnhealthy
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              target: mail-giga
+            exp_annotations:
+              summary: "Check the local spam classifier on mail-giga"
+              description: "Training is overdue or reported a problem. Check the Stalwart training journal and sample counts."
+      - eval_time: 15m
+        alertname: StalwartAiErrors
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: StalwartAiErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              target: mail-giga
+            exp_annotations:
+              summary: "Stalwart AI scoring errors on mail-giga"
+              description: "Check AI availability and the configured mode. Local spam filtering can still work."
+
+  - name: missing telemetry also warns
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: StalwartSpamWatchStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              target: mail-giga
+            exp_annotations:
+              summary: "Spam monitoring stopped on mail-giga"
+              description: "Check stalwart-spam-watch.timer and the node exporter textfile collector. No fresh data for 90 minutes."
+
+  - name: compare Junk share only with enough deliveries on both days
+    interval: 1m
+    input_series:
+      - series: 'stalwart_watch_events{target="mail-giga",window="24h",event="junk"}'
+        values: "10x40 30x60"
+      - series: 'stalwart_watch_events{target="mail-giga",window="24h",event="normal"}'
+        values: "10x40 70x60"
+      - series: 'stalwart_watch_events{target="mail-giga",window="prior24h",event="junk"}'
+        values: "10x101"
+      - series: 'stalwart_watch_events{target="mail-giga",window="prior24h",event="normal"}'
+        values: "90x101"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: StalwartJunkSpike
+        exp_alerts: []
+      - eval_time: 85m
+        alertname: StalwartJunkSpike
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              target: mail-giga
+            exp_annotations:
+              summary: "Junk share rose sharply on mail-giga"
+              description: "Compare the last two days and check user corrections. A spam campaign can also increase this share."
+
   - name: the mail queue alerts on age and on size, not on mail passing through
     interval: 1m
     input_series:

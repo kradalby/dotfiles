@@ -1896,6 +1896,100 @@ in
                 };
               }
               {
+                record = "stalwart:spam_deliveries";
+                expr = ''sum by (window) (stalwart_watch_events{target="mail-giga",event=~"junk|normal"})'';
+              }
+              {
+                record = "stalwart:junk_fraction";
+                expr = ''
+                  sum by (window) (stalwart_watch_events{target="mail-giga",event="junk"})
+                  / clamp_min(stalwart:spam_deliveries, 1)
+                '';
+              }
+              {
+                alert = "StalwartSpamWatchStale";
+                expr = ''
+                  absent(max(stalwart_watch_collected_seconds{target="mail-giga"}))
+                  or time() - max(stalwart_watch_collected_seconds{target="mail-giga"}) > 5400
+                '';
+                for = "5m";
+                labels = {
+                  severity = "warning";
+                  target = "mail-giga";
+                };
+                annotations = {
+                  summary = "Spam monitoring stopped on mail-giga";
+                  description = "Check stalwart-spam-watch.timer and the node exporter textfile collector. No fresh data for 90 minutes.";
+                };
+              }
+              {
+                alert = "StalwartSpamTrainingUnhealthy";
+                expr = ''
+                  absent(max(stalwart_watch_last_training_seconds{target="mail-giga"}))
+                  or time() - max(stalwart_watch_last_training_seconds{target="mail-giga"}) > 50400
+                  or sum(stalwart_watch_events{target="mail-giga",window="6h",event=~"missing_sample|not_ready"}) > 0
+                '';
+                for = "10m";
+                labels = {
+                  severity = "warning";
+                  target = "mail-giga";
+                };
+                annotations = {
+                  summary = "Check the local spam classifier on mail-giga";
+                  description = "Training is overdue or reported a problem. Check the Stalwart training journal and sample counts.";
+                };
+              }
+              {
+                alert = "StalwartAiErrors";
+                expr = ''
+                  sum(stalwart_watch_events{target="mail-giga",window="6h",event="api_error"}) >= 3
+                  or sum(stalwart_watch_events{target="mail-giga",window="6h",event=~"breaker|unknown_mode"}) > 0
+                '';
+                for = "5m";
+                labels = {
+                  severity = "warning";
+                  target = "mail-giga";
+                };
+                annotations = {
+                  summary = "Stalwart AI scoring errors on mail-giga";
+                  description = "Check AI availability and the configured mode. Local spam filtering can still work.";
+                };
+              }
+              {
+                alert = "StalwartAiShadow";
+                expr = ''
+                  sum(stalwart_watch_events{target="mail-giga",window="6h",event="shadow"}) > 0
+                  and sum(stalwart_watch_events{target="mail-giga",window="6h",event="automatic"}) == 0
+                '';
+                for = "7h";
+                labels = {
+                  severity = "warning";
+                  target = "mail-giga";
+                };
+                annotations = {
+                  summary = "Stalwart AI verdicts only in shadow mode";
+                  description = "Check SpamAi.mode on mail-giga and confirm whether scoring was paused deliberately.";
+                };
+              }
+              {
+                alert = "StalwartJunkSpike";
+                expr = ''
+                  sum(stalwart:spam_deliveries{window="24h"}) >= 50
+                  and sum(stalwart:spam_deliveries{window="prior24h"}) >= 50
+                  and sum(stalwart:junk_fraction{window="24h"}) > 2 * sum(stalwart:junk_fraction{window="prior24h"})
+                  and sum(stalwart:junk_fraction{window="24h"}) > 0.15 + sum(stalwart:junk_fraction{window="prior24h"})
+                '';
+                for = "30m";
+                labels = {
+                  severity = "warning";
+                  target = "mail-giga";
+                };
+                annotations = {
+                  summary = "Junk share rose sharply on mail-giga";
+                  description = "Compare the last two days and check user corrections. A spam campaign can also increase this share.";
+                };
+              }
+              {
                 alert = "MailRoundTripStale";
                 # Two missed runs of mail-roundtrip.timer, and time for a slow one.
                 expr = ''

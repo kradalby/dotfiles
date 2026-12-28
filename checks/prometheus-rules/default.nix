@@ -96,6 +96,20 @@ pkgs.runCommand "prometheus-rule-tests"
     ];
   }
   ''
+    # Synthetic journal records. Exercise window boundaries without sending mail.
+    jq -esr --argjson now 200000 -f ${../../machines/mail.giga/spam-watch.jq} >spam.prom <<'EVENTS'
+    {"__REALTIME_TIMESTAMP":"199000000000","MESSAGE":"AI spam verdict","TYPE":"automatic","PROBABILITY":"0.89999998","ELAPSED":"2340"}
+    {"__REALTIME_TIMESTAMP":"178400000000","MESSAGE":"Possible spam message ingested"}
+    {"__REALTIME_TIMESTAMP":"110000000000","MESSAGE":"Message ingested"}
+    {"__REALTIME_TIMESTAMP":"190000000000","MESSAGE":"Spam classifier training completed"}
+    EVENTS
+    promtool check metrics <spam.prom
+    grep -Fx 'stalwart_watch_events{window="6h",event="high"} 1' spam.prom
+    grep -Fx 'stalwart_watch_events{window="6h",event="junk"} 0' spam.prom
+    grep -Fx 'stalwart_watch_events{window="24h",event="junk"} 1' spam.prom
+    grep -Fx 'stalwart_watch_events{window="prior24h",event="normal"} 1' spam.prom
+    grep -Fx 'stalwart_watch_last_training_seconds 190000' spam.prom
+
     substitute ${./tests.yaml} tests.yaml \
       --subst-var-by rules ${inlineRules} \
       --subst-var-by sloth ${slothRules}
