@@ -90,7 +90,7 @@ let
   rusticHosts = map (host: host.config.networking.hostName) (
     lib.attrValues (
       lib.filterAttrs (
-        _: host: host.config.services.rustic.backups != { }
+        _: host: (host.config.services.rustic.backups or { }) != { }
       ) inputs.self.darwinConfigurations
     )
   );
