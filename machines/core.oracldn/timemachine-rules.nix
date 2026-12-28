@@ -12,7 +12,9 @@ let
   quota = "max(zfs_dataset_quota_bytes{${dataset}})";
   pushed = ''max(push_time_seconds{job="timemachine",${identity}})'';
   checked = client "last_check_timestamp_seconds";
-  stale = metric: "absent(${metric}) or time() - ${metric} > 86400 or ${metric} > time() + 300";
+  warningAge = toString (5 * 24 * 3600);
+  stale =
+    metric: "absent(${metric}) or time() - ${metric} > ${warningAge} or ${metric} > time() + 300";
   fresh = "time() - ${checked} <= 5400 and time() - ${pushed} <= 5400";
   missing = builtins.concatStringsSep " or " (
     map (name: "absent(${client name})") [
@@ -38,8 +40,8 @@ in
     # Age remains meaningful while the Mac is asleep or away. A stale reporter
     # cannot prove a failed attempt, and client writes cannot reset this clock.
     (rule "TimeMachineBackupStale" "warning"
-      "time() - ${history} > 172800 and time() - ${history} <= 604800"
-      "No completed network backup from kristine-air for 48 hours"
+      "time() - ${history} > ${warningAge} and time() - ${history} <= 604800"
+      "No completed network backup from kristine-air for five days"
     )
     (rule "TimeMachineBackupStale" "critical" "time() - ${history} > 604800"
       "No completed network backup from kristine-air for seven days"
