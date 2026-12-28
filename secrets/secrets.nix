@@ -96,6 +96,7 @@ with builtins;
   "headscale-noise-private-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   # Grafana
+  "timemachine-htpasswd.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-admin.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-secret-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-mcp-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
