@@ -6,8 +6,6 @@
     ./claude-code.nix
   ];
 
-  environment.systemPackages = [ pkgs.lulu ];
-
   homebrew = {
     casks = [
       "proton-mail-bridge"
@@ -32,8 +30,6 @@
       OfficeExperiencesDownloadingContentPreference = false;
       OptionalConnectedExperiencesPreference = false;
     };
-
-    xdg.configFile."lulu/office.json".text = builtins.toJSON (import ./office-rules.nix);
 
     home.packages = with pkgs; [
       pm-cli
