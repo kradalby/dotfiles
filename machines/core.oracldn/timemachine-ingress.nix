@@ -1,11 +1,7 @@
-{ lib, ... }:
-let
-  passwordFile = ../../secrets/timemachine-htpasswd.age;
-in
+{ ... }:
 {
-  # Enrol separately. nginx refuses authentication until the file exists.
-  age.secrets.timemachine-htpasswd = lib.mkIf (builtins.pathExists passwordFile) {
-    file = passwordFile;
+  age.secrets.timemachine-htpasswd = {
+    file = ../../secrets/timemachine-htpasswd.age;
     owner = "nginx";
   };
 
