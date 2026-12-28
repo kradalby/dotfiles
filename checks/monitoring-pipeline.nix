@@ -22,6 +22,13 @@ let
   vanishedRules = builtins.filter (r: (r.alert or "") == "IncusVMVanished") (
     pkgs.lib.concatMap (g: g.rules) prodRules.groups
   );
+  missingBackupRules = builtins.filter (
+    r:
+    builtins.elem (r.alert or "") [
+      "TimeMachineHistoryMissing"
+      "TimeMachineClientStale"
+    ]
+  ) (pkgs.lib.concatMap (g: g.rules) prodRules.groups);
   fastRoute = prodRoute // {
     group_wait = "1s";
     group_interval = "2s";
@@ -41,11 +48,24 @@ pkgs.testers.runNixOSTest {
   name = "monitoring-pipeline";
 
   nodes.machine = { pkgs, lib, ... }: {
+    imports = [ ../machines/core.tjoda/timemachine.nix ];
+    users.users.kristine = {
+      isSystemUser = true;
+      group = "users";
+    };
+    systemd.timers.timemachine-history.wantedBy = lib.mkForce [ ];
+    services.nginx = {
+      enable = true;
+      inherit ((import ../machines/core.oracldn/timemachine-ingress.nix { inherit lib; }).services.nginx)
+        virtualHosts
+        ;
+    };
     # Start Prometheus only after the sinks are ready: otherwise its initial
     # source-alert batch can fail, while later guest alerts arrive first.
     systemd.services.prometheus.wantedBy = lib.mkForce [ ];
     services.prometheus = {
       enable = true;
+      pushgateway.enable = true;
       globalConfig.evaluation_interval = "2s";
 
       rules = [
@@ -57,7 +77,7 @@ pkgs.testers.runNixOSTest {
               # their hold time shortened. No Incus metrics exist in this VM.
               # As in production (guest 10m, daemon 5m), the source fires
               # before the guests, giving Alertmanager time to inhibit them.
-              rules = map (r: r // { for = "10s"; }) vanishedRules ++ [
+              rules = map (r: r // { for = "10s"; }) (vanishedRules ++ missingBackupRules) ++ [
                 {
                   alert = "Watchdog";
                   expr = "vector(1)";
@@ -276,7 +296,10 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
+    import base64
+    import datetime
     import json
+    import plistlib
 
     machine.wait_for_unit("alertmanager.service")
     machine.wait_for_unit("webhook-stub.service")
@@ -292,6 +315,8 @@ pkgs.testers.runNixOSTest {
         "Watchdog": "/deadman",
         "AlwaysCritical": "/critical",
         "AlwaysWarning": "/discord",
+        "TimeMachineHistoryMissing": "/critical",
+        "TimeMachineClientStale": "/discord",
         "NodeExporterDown": "/critical",
         "IndependentAlert": "/critical",
         "IncusDaemonDown": "/critical",
@@ -412,5 +437,32 @@ pkgs.testers.runNixOSTest {
     )
     got = headscale_alerts()
     assert got == {("ExporterDown", "down"), ("HeadscaleSiblingTest", "up")}, got
+
+    history = "/srv/tm-kristine/kristine-air.sparsebundle/com.apple.TimeMachine.SnapshotHistory.plist"
+    metric = "/var/lib/prometheus-node-exporter-textfile/timemachine.prom"
+    machine.succeed(f"mkdir -p $(dirname {history}) $(dirname {metric})")
+    key = "com.apple.backupd.SnapshotCompletionDate"
+    snapshots = [{key: datetime.datetime(2024, 1, 1)}, {}, {key: datetime.datetime(2023, 1, 1)}]
+    for fmt in [plistlib.FMT_XML, plistlib.FMT_BINARY]:
+        data = plistlib.dumps({"Snapshots": snapshots}, fmt=fmt)
+        machine.succeed(f"echo {base64.b64encode(data).decode()} | base64 -d > {history}")
+        machine.succeed("systemctl start timemachine-history")
+        machine.succeed(f"grep -q ' 1704067200$' {metric}")
+    machine.succeed(f"echo broken > {history}")
+    machine.fail("systemctl start timemachine-history")
+    machine.succeed(f"grep -q ' 1704067200$' {metric}")
+
+    machine.wait_for_open_port(19091)
+    machine.wait_for_open_port(9091)
+    machine.succeed("mkdir -p /run/agenix; echo 'fixture:{PLAIN}test' > /run/agenix/timemachine-htpasswd")
+    endpoint = "http://127.0.0.1:19091/timemachine"
+    machine.fail(f"curl -fsS -X PUT {endpoint}")
+    machine.fail(f"curl -fsS -u fixture:test -X DELETE {endpoint}")
+    machine.fail("curl -fsS -u fixture:test http://127.0.0.1:19091/metrics")
+    machine.succeed(
+        f"echo 'timemachine_backup_running 1' | curl -fsS -u fixture:test -X PUT --data-binary @- {endpoint}"
+    )
+    line = machine.succeed("curl -fsS http://127.0.0.1:9091/metrics | grep '^timemachine_backup_running{'")
+    assert 'mac="kristine-air"' in line and 'destination="TimeMachineKristine"' in line, line
   '';
 }

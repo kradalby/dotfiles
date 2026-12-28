@@ -18,6 +18,7 @@
 
     ./restic.nix
     ./kuma.nix
+    ./timemachine-ingress.nix
     ./monitoring.nix
     ./slo.nix
     ./grafana.nix
