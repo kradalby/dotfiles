@@ -6,6 +6,41 @@ rule_files:
 evaluation_interval: 1h
 
 tests:
+  - name: shadow grace period and local training delay
+    interval: 1h
+    input_series:
+      - series: 'stalwart_watch_last_training_seconds{target="mail-giga"}'
+        values: "0x18"
+      - series: 'stalwart_watch_events{target="mail-giga",window="6h",event="shadow"}'
+        values: "1x18"
+      - series: 'stalwart_watch_events{target="mail-giga",window="6h",event="automatic"}'
+        values: "0x18"
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: StalwartAiShadow
+        exp_alerts: []
+      - eval_time: 9h
+        alertname: StalwartAiShadow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              target: mail-giga
+            exp_annotations:
+              summary: "Stalwart AI verdicts only in shadow mode"
+              description: "Check SpamAi.mode on mail-giga and confirm whether scoring was paused deliberately."
+      - eval_time: 14h
+        alertname: StalwartSpamTrainingUnhealthy
+        exp_alerts: []
+      - eval_time: 16h
+        alertname: StalwartSpamTrainingUnhealthy
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              target: mail-giga
+            exp_annotations:
+              summary: "Check the local spam classifier on mail-giga"
+              description: "Training is overdue or reported a problem. Check the Stalwart training journal and sample counts."
+
   # h1's checks never fire (0) while its weekly prune does. h2 is a new host,
   # so its unfired timer is not late yet.
   - name: a restic check or prune timer that stops firing alerts
