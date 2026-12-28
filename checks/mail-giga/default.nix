@@ -610,12 +610,15 @@ pkgs.testers.runNixOSTest {
         )
 
     # Without a valid licence no model is called.
-    with subtest("spam: the AI filter is provisioned, in shadow mode"):
+    with subtest("spam: score with Haiku and sample only high-confidence verdicts for training"):
         model = json.loads(mail.succeed(f"{cli} query AiModel --json"))
         spam = json.loads(mail.succeed(f"{cli} get SpamAi --json"))
         assert model["model"] == "claude-haiku-5-5", model
-        assert spam["mode"] == "Shadow" and spam["tiers"]["0"]["modelId"] == model["id"], spam
-        assert spam["learn"]["@type"] == spam["webSearch"]["@type"] == "Disable", spam
+        assert spam["mode"] == "Automatic" and spam["tiers"]["0"]["modelId"] == model["id"], spam
+        assert spam["webSearch"]["@type"] == "Disable", spam
+        learn = spam["learn"]
+        assert learn["@type"] == "Enable" and learn["sampleRate"] == 0.1, learn
+        assert spam["verbalMedium"] < learn["minProbability"] == spam["verbalHigh"] == 0.9, spam
         # The bare test message above counts as spam.
         junk = f"imaps://{SVC4}/Junk%20Mail;MAILINDEX=1"
         net.wait_until_succeeds(f"curl -sSk -u 'boss@headscale.no:${boss}' '{junk}' | grep -q 'keep me'", timeout=60)

@@ -211,10 +211,19 @@ To drop a leg, also delete its `mail-roundtrip-<leg>.prom` on core.oracldn.
 
 ## AI spam filter
 
-Mail the other checks cannot decide goes to Anthropic: addresses, subject,
-links, attachment names and the start of the body, in `Shadow` mode too. The
-verdict is in the `X-Spam-AI` header and the journal; `Shadow` never changes
-the score. To enforce, set `SpamAi.mode` to `Automatic` in `stalwart.nix`.
+Stalwart scores mail locally first. For uncertain messages it sends Anthropic
+sender details, recipient domains, subject, link and attachment metadata and
+up to 6,000 characters of body text. Haiku's verdict contributes to the score
+and appears in `X-Spam-AI` and the journal.
+
+Stalwart maps Haiku's high confidence to `0.9`. When the local model is unsure
+and the final classification agrees, Stalwart samples 10% of eligible
+high-confidence verdicts to train the shared local model.
+
+To stop collecting these samples, set `SpamAi.learn` to `{ "@type" = "Disable"; }`
+in `stalwart.nix`. To pause both scoring and learning, set `SpamAi.mode` to
+`Shadow`. Shadow mode still sends mail to Anthropic. Neither change removes
+samples already collected.
 
 ```sh
 journalctl -u stalwart -g '^AI ' -o json-pretty \
@@ -513,7 +522,7 @@ storage and Stalwart modules: the store needs the dataset and its key, the publi
 follow the switches, TCP 25 never leaves through `dmz`, a tailnet-only admin
 cannot log in from `wan`, a test CA issues the public certificate, Exchange
 clients find the server and log in, the webmail loads and a user logs in to
-it, port 25 relays nothing, outbound mail is DKIM-signed, the AI spam filter is
-in shadow mode (without a licence it calls no model), a domain moves here from
-its old provider and back, and a deleted store comes back from restic with its
-mail.
+it, port 25 relays nothing, outbound mail is DKIM-signed, the AI scoring and
+learning settings are provisioned (the test has no licence and calls no model),
+a domain moves here from its old provider and back, and a deleted store comes
+back from restic with its mail.

@@ -118,7 +118,13 @@ in
         };
         SpamAi = {
           "@type" = "Enable";
-          mode = "Shadow";
+          mode = "Automatic";
+          learn = {
+            "@type" = "Enable";
+            # Haiku reports confidence in words. Only "high" reaches 0.9.
+            minProbability = 0.9;
+            sampleRate = 0.1;
+          };
           tiers = [ { modelId = "#haiku"; } ];
         };
       }
