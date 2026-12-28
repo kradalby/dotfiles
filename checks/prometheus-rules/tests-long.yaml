@@ -130,15 +130,15 @@ tests:
       - series: 'zfs_dataset_written_bytes{host="core-tjoda",name="storage/timemachine-kristine"}'
         values: "1000+1000x170"
     alert_rule_test:
-      - eval_time: 48h
+      - eval_time: 120h
         alertname: TimeMachineBackupStale
         exp_alerts: []
-      - eval_time: 49h
+      - eval_time: 121h
         alertname: TimeMachineBackupStale
         exp_alerts:
           - exp_labels: &tmWarning {mac: kristine-air, destination: TimeMachineKristine, severity: warning}
             exp_annotations:
-              summary: "No completed network backup from kristine-air for 48 hours"
+              summary: "No completed network backup from kristine-air for five days"
       - eval_time: 169h
         alertname: TimeMachineBackupStale
         exp_alerts:
@@ -170,21 +170,21 @@ tests:
     interval: 1h
     input_series:
       - series: 'push_time_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "0+3600x30"
+        values: "0+3600x126"
       - series: 'timemachine_last_check_timestamp_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "0+3600x4 14400x26"
+        values: "0+3600x4 14400x122"
       - series: 'timemachine_last_success_timestamp_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "1x30"
+        values: "1x126"
       - series: 'timemachine_destination_reachable{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "0 0 1x28"
+        values: "0 0 1x124"
       - series: 'timemachine_completion_check_success{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "0x30"
+        values: "0x126"
       - series: 'timemachine_destination_configured{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "1x3 0x26"
+        values: "1x3 0x122"
       - series: 'timemachine_automatic_backups_enabled{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "1x3 0x26"
+        values: "1x3 0x122"
       - series: 'timemachine_last_restore_test_timestamp_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
-        values: "-7776000x30"
+        values: "-7776000x126"
     alert_rule_test:
       - eval_time: 1h
         alertname: TimeMachineCompletionCheckFailed
@@ -219,7 +219,10 @@ tests:
       - eval_time: 30h
         alertname: TimeMachineAutomaticDisabled
         exp_alerts: []
-      - eval_time: 30h
+      - eval_time: 124h
+        alertname: TimeMachineClientStale
+        exp_alerts: []
+      - eval_time: 126h
         alertname: TimeMachineClientStale
         exp_alerts: *tmStale
 
