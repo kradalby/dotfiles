@@ -378,6 +378,7 @@
         {
           kratail2 = box.macBox kratail2Machine darwin home-manager (kratail2Modules ++ [ rosetta ]);
           krair = box.macBox krairMachine darwin home-manager [ rosetta ];
+          kristine-air = darwin.lib.darwinSystem { modules = [ ./machines/kristine-air ]; };
         };
 
       homeConfigurations = {
@@ -442,6 +443,7 @@
         # (incl. the sloth-generated burn-rate rules) and a VM test of the
         # prometheus → alertmanager → webhook delivery pipeline.
         linuxChecks = {
+          kristine-air = import ./machines/kristine-air/check.nix { inherit pkgs self; };
           ai-plugins = import ./checks/ai-plugins { inherit pkgs; };
           claude-plugins = import ./checks/claude-plugins { inherit pkgs; };
           codex-session-env = import ./checks/codex-session-env { inherit pkgs; };
