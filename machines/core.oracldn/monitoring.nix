@@ -549,7 +549,8 @@ in
     pushgateway = {
       endpoints = {
         "tcp:80" = "http://${config.services.prometheus.pushgateway.web.listen-address}";
-        "tcp:443" = "http://${config.services.prometheus.pushgateway.web.listen-address}";
+        # Terminate TLS before forwarding the Mac's authenticated reports.
+        "tcp:443" = "tls-terminated-tcp://127.0.0.1:19091";
       };
     };
   };
@@ -1252,6 +1253,8 @@ in
     rules = [
       (builtins.toJSON {
         groups = [
+          (import ./timemachine-rules.nix)
+
           # Node/host-level alerts
           {
             name = "node";
@@ -1536,7 +1539,7 @@ in
                 alert = "PushgatewayGroupStale";
                 # Rustic laptops are excluded: they legitimately go offline for
                 # days (travel) and have their own 3-day RusticBackupStale rule.
-                expr = ''time() - push_time_seconds{job!="rustic"} > 86400'';
+                expr = ''time() - push_time_seconds{job!~"rustic|timemachine"} > 86400'';
                 for = "30m";
                 labels.severity = "warning";
                 annotations = {
@@ -1666,11 +1669,12 @@ in
               }
               {
                 alert = "TimeMachineFlatline";
+                # Only Leiden still uses this activity hint. Tjoda reads snapshot history.
                 # written_bytes rather than delta(used): TM thinning makes
                 # `used` non-monotonic. storage.bassan mirrors storage.ldn but
                 # does not sync the timemachine folder, so its empty dataset
                 # would flatline-alert forever — exclude it.
-                expr = ''max_over_time(zfs_dataset_written_bytes{name=~".*timemachine.*", instance!~"storage-bassan.*"}[7d]) == 0'';
+                expr = ''max_over_time(zfs_dataset_written_bytes{name="storage/timemachine", host="storage-ldn"}[7d]) == 0'';
                 labels.severity = "warning";
                 annotations = {
                   summary = "No Time Machine writes to {{ $labels.name }} for 7 days";

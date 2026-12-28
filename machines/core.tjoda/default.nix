@@ -19,6 +19,7 @@
     ./zfs.nix
     ./rest-server.nix
     ./samba.nix
+    ./timemachine.nix
     ./hugin.nix
     ./avahi.nix
     ./restic.nix

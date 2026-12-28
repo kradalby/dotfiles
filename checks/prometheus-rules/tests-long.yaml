@@ -117,3 +117,126 @@ tests:
             exp_annotations:
               summary: "The mail backup on ldn has no passed restore test on record"
               description: "StalwartRestoreTestStale cannot fire for this site. Run stalwart-restore-test-ldn.service on mail-giga and check its log."
+
+  - name: Time Machine uses the intended snapshot completion even when the laptop stops reporting
+    interval: 1h
+    input_series:
+      - series: 'timemachine_server_last_success_timestamp_seconds{job="nodes",host="core-tjoda",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "1x170"
+      - series: 'timemachine_server_last_success_timestamp_seconds{job="nodes",host="core-tjoda",mac="kristine-air",destination="other"}'
+        values: "0+3600x170"
+      - series: 'node_textfile_mtime_seconds{host="core-tjoda",file="/var/lib/prometheus-node-exporter-textfile/timemachine.prom"}'
+        values: "0+3600x170"
+      - series: 'zfs_dataset_written_bytes{host="core-tjoda",name="storage/timemachine-kristine"}'
+        values: "1000+1000x170"
+    alert_rule_test:
+      - eval_time: 48h
+        alertname: TimeMachineBackupStale
+        exp_alerts: []
+      - eval_time: 49h
+        alertname: TimeMachineBackupStale
+        exp_alerts:
+          - exp_labels: &tmWarning {mac: kristine-air, destination: TimeMachineKristine, severity: warning}
+            exp_annotations:
+              summary: "No completed network backup from kristine-air for 48 hours"
+      - eval_time: 169h
+        alertname: TimeMachineBackupStale
+        exp_alerts:
+          - exp_labels: &tmCritical {mac: kristine-air, destination: TimeMachineKristine, severity: critical}
+            exp_annotations:
+              summary: "No completed network backup from kristine-air for seven days"
+      - eval_time: 169h
+        alertname: TimeMachineHistoryMissing
+        exp_alerts: []
+
+  - name: missing Time Machine metrics cannot silently pass
+    interval: 1h
+    input_series: []
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TimeMachineHistoryMissing
+        exp_alerts:
+          - exp_labels: *tmCritical
+            exp_annotations:
+              summary: "Cannot read current TimeMachineKristine snapshot history on core-tjoda"
+      - eval_time: 2h
+        alertname: TimeMachineClientStale
+        exp_alerts: &tmStale
+          - exp_labels: *tmWarning
+            exp_annotations:
+              summary: "Missing or stale kristine-air report. Check sleep, travel and the collector"
+
+  - name: distinguish a traveling Mac, a failed check, disabled backups and stale reports
+    interval: 1h
+    input_series:
+      - series: 'push_time_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "0+3600x30"
+      - series: 'timemachine_last_check_timestamp_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "0+3600x4 14400x26"
+      - series: 'timemachine_last_success_timestamp_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "1x30"
+      - series: 'timemachine_destination_reachable{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "0 0 1x28"
+      - series: 'timemachine_completion_check_success{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "0x30"
+      - series: 'timemachine_destination_configured{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "1x3 0x26"
+      - series: 'timemachine_automatic_backups_enabled{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "1x3 0x26"
+      - series: 'timemachine_last_restore_test_timestamp_seconds{job="timemachine",mac="kristine-air",destination="TimeMachineKristine"}'
+        values: "-7776000x30"
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: TimeMachineCompletionCheckFailed
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: TimeMachineCompletionCheckFailed
+        exp_alerts:
+          - exp_labels: *tmWarning
+            exp_annotations:
+              summary: "kristine-air cannot check completed backups on the reachable destination"
+      - eval_time: 4h
+        alertname: TimeMachineAutomaticDisabled
+        exp_alerts:
+          - exp_labels: *tmWarning
+            exp_annotations:
+              summary: "Automatic backups disabled on kristine-air"
+      - eval_time: 4h
+        alertname: TimeMachineDestinationMissing
+        exp_alerts:
+          - exp_labels: *tmWarning
+            exp_annotations:
+              summary: "TimeMachineKristine is no longer configured on kristine-air"
+      - eval_time: 4h
+        alertname: TimeMachineRestoreOverdue
+        exp_alerts:
+          - exp_labels: *tmWarning
+            exp_annotations:
+              summary: "Test a restore from TimeMachineKristine. No recorded success in 90 days"
+      - eval_time: 4h
+        alertname: TimeMachineClientStale
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: TimeMachineAutomaticDisabled
+        exp_alerts: []
+      - eval_time: 30h
+        alertname: TimeMachineClientStale
+        exp_alerts: *tmStale
+
+  - name: effective ZFS headroom includes live quota and shared pool pressure
+    interval: 1h
+    input_series:
+      - series: 'zfs_dataset_available_bytes{host="core-tjoda",name="storage/timemachine-kristine"}'
+        values: "500000000000 100000000000x2"
+      - series: 'zfs_dataset_quota_bytes{host="core-tjoda",name="storage/timemachine-kristine"}'
+        values: "2147483648000x3"
+    alert_rule_test:
+      - eval_time: 0h
+        alertname: TimeMachineSpaceLow
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: TimeMachineSpaceLow
+        exp_alerts:
+          - exp_labels: *tmWarning
+            exp_annotations:
+              summary: "Check TimeMachineKristine headroom, ZFS quota and exporter"
