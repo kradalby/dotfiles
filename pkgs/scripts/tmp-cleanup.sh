@@ -319,6 +319,8 @@ prune() {
     return
   fi
   if [ "$EXECUTE" -eq 1 ]; then
+    # Go's module cache is read-only, and rm cannot empty such a directory.
+    find "$1" -xdev -type d ! -perm -u+wx -exec chmod u+rwx {} + 2>/dev/null
     if rm -rf --one-file-system -- "$1" 2>/dev/null; then
       emit "$size_b" RM "$1" "$size_h"
       removed=$((removed + 1))
