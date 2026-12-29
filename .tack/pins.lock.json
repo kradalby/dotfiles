@@ -82,6 +82,7 @@
     "ts1p": "github:kradalby/ts1p/main",
     "tsfido": "github:kradalby/tsfido/initial",
     "tsidp": "github:tailscale/tsidp",
+    "tsjit": "github:kradalby/tsjit/initial",
     "tsnixcache": "github:kradalby/tsnixcache/main",
     "tsrestic": "github:kradalby/tsrestic/patched-gvisor",
     "unifi-mcp": "github:yo61/unifi-mcp",
@@ -985,6 +986,15 @@
     "rev": "a2a5cff0b782dc90dca3de801212dc0816854b70",
     "narHash": "sha256-L+Z9FvmGuGDVXjweFIFJYl+DliMtTgcJHlaXKH1iGEE=",
     "lastModified": 1797974619,
+    "public": true
+  },
+  "tsjit": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "tsjit",
+    "rev": "6c7b80395bb98a39130c045bf576094afff8eb1e",
+    "narHash": "sha256-pZYQahy9jdffb8m8L9UnaAqkf1zCLaTaddYXP1TX8ds=",
+    "lastModified": 1798634658,
     "public": true
   },
   "tsnixcache": {
