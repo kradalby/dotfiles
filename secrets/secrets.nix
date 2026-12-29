@@ -218,6 +218,10 @@ with builtins;
   "tsrestic-giga-tskey.age".publicKeys = u ++ [ hosts.storage-giga ];
   # Jottacloud personal login token, works once.
   "tsrestic-giga-jotta.age".publicKeys = u ++ [ hosts.storage-giga ];
+  # tsjit (machines/ts1p.giga/README.md). Need the files, like stalwart-metrics.
+  # "tsjit-tskey.age".publicKeys = u ++ [ hosts.ts1p-giga ];
+  # "tsjit-tailscale.age".publicKeys = u ++ [ hosts.ts1p-giga ];
+  # "tsjit-discord.age".publicKeys = u ++ [ hosts.ts1p-giga ];
   "krapage-env.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # WIFI
