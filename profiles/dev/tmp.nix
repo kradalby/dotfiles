@@ -17,6 +17,7 @@ in
     description = "Prune idle agent scratch and measure disk usage";
     path = [
       pkgs.coreutils
+      pkgs.findutils
       pkgs.util-linux
     ];
     serviceConfig = {
@@ -26,6 +27,11 @@ in
     };
     script = ''
       set -eu
+      # Containers leave root-owned files in tasks, which the user cannot delete.
+      # -execdir, not -exec: the user can swap a parent directory for a symlink.
+      if [ -d ${home}/.cache/tmp ]; then
+        find ${home}/.cache/tmp -ignore_readdir_race -xdev -uid 0 -mtime +7 -execdir chown -h kradalby {} +
+      fi
       runuser -u kradalby -- ${lib.getExe cleanup} --scratch-only -y
 
       dir=/var/lib/prometheus-node-exporter-textfile
