@@ -946,9 +946,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tasmota-homekit",
-    "rev": "16498067010a612411445f0c03b6064aac5f95b7",
-    "narHash": "sha256-ErOA7JlofeBG+m4HeeREJ/9nKQQl+Z53AS3760dHcPI=",
-    "lastModified": 1798569015,
+    "rev": "f30a945b01c6bcf403fcd642293f46ef76cdb8da",
+    "narHash": "sha256-WAkaNoq/k0UzbO+YC8l+K18mOHCScnJVcKtpWaAAq48=",
+    "lastModified": 1798570362,
     "public": true
   },
   "treefmt-nix": {
@@ -1037,9 +1037,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "z2m-homekit",
-    "rev": "24e4227e222b81a8da305433e0c345d68188b0ca",
-    "narHash": "sha256-IQbNsQEcpzZiEScOWCptiv+0GAXGArSPTJqHhn/aZIQ=",
-    "lastModified": 1798569023,
+    "rev": "7093ea36235ff740987e73b1a2d6fb1e84a95c08",
+    "narHash": "sha256-TZfcrDWnwl7ehHyJS3qs6xMMQdfr2+QgX4li4kViysY=",
+    "lastModified": 1798570369,
     "public": true
   }
 }
