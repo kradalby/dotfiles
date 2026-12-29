@@ -51,6 +51,7 @@ let
       "ts1p"
       "tscap"
       "tsfido"
+      "tsjit"
       "tsnixcache"
       "tsrestic"
       "wc3ts"
