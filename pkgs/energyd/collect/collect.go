@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -156,18 +157,87 @@ func (p *Prices) fetch(ctx context.Context, day time.Time, interval, energyType 
 	return data.Base, nil
 }
 
-// Fetch stores prices around day; each answer spans the day before to the day
-// after. Tomorrow's prices are simply absent until published. Days from before the
-// quarter-hour market have no quarter rows, and hours stand in. The new gas day
-// publishes well after local midnight, so missing gas alone is not an error, but
-// every cost depends on electricity, so missing electricity is.
+// Recent reads today, then every nearby day the store does not hold whole, so an
+// outage heals itself. Today is always read, because only a read proves the feed
+// works. Tomorrow is simply absent until published, so another day having no
+// prices is not an error.
+func (p *Prices) Recent(ctx context.Context, now time.Time) error {
+	today := tz.Day(now)
+
+	todayErr := p.Fetch(ctx, today)
+	if todayErr != nil && !errors.Is(todayErr, ErrEmpty) {
+		return todayErr
+	}
+
+	for d := today.AddDate(0, 0, 1); !d.Before(today.AddDate(0, 0, -recentDays)); d = d.AddDate(0, 0, -1) {
+		if d.Equal(today) {
+			continue
+		}
+
+		if err := p.FetchMissing(ctx, d); err != nil && !errors.Is(err, ErrEmpty) {
+			return err
+		}
+	}
+
+	return todayErr
+}
+
+// FetchMissing fetches one local day unless all its prices are stored.
+func (p *Prices) FetchMissing(ctx context.Context, day time.Time) error {
+	stored, err := p.stored(ctx, day)
+	if err != nil || stored {
+		return err
+	}
+
+	return p.Fetch(ctx, day)
+}
+
+func (p *Prices) stored(ctx context.Context, day time.Time) (bool, error) {
+	from, to := day.Unix(), day.AddDate(0, 0, 1).Unix()
+
+	elec, err := p.DB.PricesBetween(ctx, dbsqlc.PricesBetweenParams{Energy: elecKey, FromTs: from, ToTs: to})
+	if err != nil {
+		return false, fmt.Errorf("prices: stored: %w", err)
+	}
+
+	covered := from
+	for _, r := range elec {
+		if r.PeriodStart > covered {
+			return false, nil
+		}
+
+		covered = max(covered, r.PeriodEnd)
+	}
+
+	// A gas day starts at 06:00, so noon is inside the one that carries this date.
+	noon := day.Add(12 * time.Hour).Unix()
+
+	gas, err := p.DB.PricesBetween(ctx, dbsqlc.PricesBetweenParams{Energy: gasKey, FromTs: noon, ToTs: noon + 1})
+	if err != nil {
+		return false, fmt.Errorf("prices: stored: %w", err)
+	}
+
+	return covered >= to && len(gas) > 0, nil
+}
+
+func hasDay(rows []priceRow, day time.Time) bool {
+	return slices.ContainsFunc(rows, func(r priceRow) bool { return tz.Day(r.Start).Equal(day) })
+}
+
+// Fetch stores one local day's prices, and any other day the answer holds: how
+// much one answer spans has changed before. Days from before the quarter-hour
+// market have no quarter rows, and hours stand in. The new gas day publishes well
+// after local midnight, so missing gas alone is not an error, but every cost
+// depends on electricity, so an answer without this day's electricity is.
 func (p *Prices) Fetch(ctx context.Context, day time.Time) error {
+	day = tz.Day(day)
+
 	elec, err := p.fetch(ctx, day, "INTERVAL_QUARTER", "ENERGY_TYPE_ELECTRICITY")
 	if err != nil {
 		return err
 	}
 
-	if len(elec) == 0 {
+	if !hasDay(elec, day) {
 		if elec, err = p.fetch(ctx, day, "INTERVAL_HOUR", "ENERGY_TYPE_ELECTRICITY"); err != nil {
 			return err
 		}
@@ -189,7 +259,7 @@ func (p *Prices) Fetch(ctx context.Context, day time.Time) error {
 		return err
 	}
 
-	if len(elec) == 0 {
+	if !hasDay(elec, day) {
 		return fmt.Errorf("prices %s: no electricity: %w", tz.DateString(day), ErrEmpty)
 	}
 
