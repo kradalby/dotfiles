@@ -573,9 +573,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "mcp-gate",
-    "rev": "adb8c4c64364fbe49c05ea61da99854a7cc5c303",
-    "narHash": "sha256-3ertCGZ33DeL/0/CWSAGnpEYVazD757YaScvXxb9BkI=",
-    "lastModified": 1798544005,
+    "rev": "8b55cfde067a983fdc0f9491be1acee5cc365d07",
+    "narHash": "sha256-9RhiYJMANq2e3jhdyF+KmYICIOqXPuNZTsyMcP5aLzQ=",
+    "lastModified": 1798576733,
     "public": true
   },
   "mcp-picnic": {
