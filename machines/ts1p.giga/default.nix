@@ -12,6 +12,7 @@ in
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
     ../../common/ts1p.nix
+    ./tsjit.nix
   ];
 
   networking.hostName = "ts1p";

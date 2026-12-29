@@ -239,6 +239,7 @@
               name = "ts1p.giga";
               modules = with inputs; [
                 ts1p.nixosModules.default
+                tsjit.nixosModules.default
               ];
             };
 
