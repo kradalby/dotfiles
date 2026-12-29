@@ -21,6 +21,7 @@ in
     ./atuin.nix
     ./claude.nix
     ./codex-remote-control.nix
+    ./gh-tokens.nix
     ./git.nix
     ./repos.nix
     ./resources.nix
