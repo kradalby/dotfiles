@@ -48,6 +48,11 @@ Starting them changes nothing: do it now.
 3. **Report** one line: key, kind, tab. No question unless research is
    blocked.
 
+## Each day
+
+Run `/loop 24h /session-sweep headscale` once, now. `headscale:boss` still
+closes tabs when their PR merges.
+
 ## Rules
 
 - **T1** Labels and an approved milestone are the only public writes. No
