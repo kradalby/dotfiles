@@ -39,6 +39,28 @@ Requests in that time fail, and clients must retry. A ts1p that runs but answers
 with errors keeps the traffic. A host that serves `setec` for the first time needs
 half a minute more, for its certificate.
 
+## tsjit
+
+[tsjit](https://github.com/kradalby/tsjit) asks a person before a device gets more
+access, at `https://tsjit.dalby.ts.net`. It runs here because root on its host can
+approve everything, and no agent gets root here. Who may ask and approve is in
+`tailscale/policy.hujson` in the infrastructure repo.
+
+It stays off until these exist. Uncomment their lines in `secrets/secrets.nix`, then
+make each one with `ragenix`:
+
+| Secret                | From                                                              |
+| --------------------- | ----------------------------------------------------------------- |
+| `tsjit-tskey.age`     | infrastructure repo, `tofu output -raw tsjit_authkey`; works once |
+| `tsjit-tailscale.age` | secret of an OAuth client, scope `devices:posture_attributes`     |
+| `tsjit-discord.age`   | Discord webhook URL                                               |
+
+Put the id of the OAuth client in `tsjit.nix`. Whoever holds that client can open
+every level, so give it no other scope and use it nowhere else.
+
+Nothing is backed up. After losing `/var/lib/tsjit`, make a new tailnet key.
+Requests are lost at a restart; open access is not, because Tailscale holds it.
+
 ## After you rotate a secret
 
 Each host has its own cache, so the standby can still hold the old value. Flush
