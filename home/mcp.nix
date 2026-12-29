@@ -80,7 +80,7 @@ in
 {
   options.my.mcp = {
     work = lib.mkEnableOption "work MCP scope, without personal-tailnet servers";
-    # Only hosts granted svc:mcp in the tailnet ACL can reach the hub.
+    # Only hosts with grants on tag:mcp-gate in the tailnet policy can use the hub.
     hub = lib.mkEnableOption "the personal MCP hub";
     extraServers = lib.mkOption {
       type = lib.types.attrsOf lib.types.attrs;
