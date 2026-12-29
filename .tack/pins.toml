@@ -154,6 +154,11 @@ url = "gh:juanfont/headscale/release-branch/0.30"
 [inputs.services.tsrestic]
 url = "kra:tsrestic/patched-gvisor"
 
+# Approvals for temporary access, on ts1p.giga. A branch until its pull request
+# merges.
+[inputs.services.tsjit]
+url = "kra:tsjit/initial"
+
 # MCPHub per group, on core.oracldn. A branch until its pull request merges, so
 # a plain `tack update` moves it to unmerged code.
 [inputs.services.mcp-gate]
