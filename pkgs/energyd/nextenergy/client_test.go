@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,6 +51,10 @@ type backend struct {
 	logins  int
 	cookies []string
 	status  map[string]int
+	// current is the only apiVersion an action accepts. Unlisted actions take any.
+	current map[string]string
+	// scripts are the app's public scripts by file name.
+	scripts map[string]string
 	srv     *httptest.Server
 }
 
@@ -91,12 +96,25 @@ func newBackend(t *testing.T) *backend {
 		bodies:  map[string][]string{},
 		headers: map[string][]string{},
 		status:  map[string]int{},
+		current: map[string]string{},
+		scripts: map[string]string{},
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/Mobile_EnergyNext/Login", func(http.ResponseWriter, *http.Request) {})
 	mux.HandleFunc("/Mobile_EnergyNext/moduleservices/moduleversioninfo", func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `{"versionToken":"module-1"}`)
+	})
+	mux.HandleFunc("/Mobile_EnergyNext/moduleservices/moduleinfo", func(w http.ResponseWriter, _ *http.Request) {
+		urls := map[string]string{}
+		for name := range b.scripts {
+			urls["/Mobile_EnergyNext/scripts/"+name] = "?cache+key"
+		}
+
+		_ = json.NewEncoder(w).Encode(map[string]any{"manifest": map[string]any{"versionToken": "module-2", "urlVersions": urls}})
+	})
+	mux.HandleFunc("/Mobile_EnergyNext/scripts/", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, b.scripts[strings.TrimPrefix(r.URL.Path, "/Mobile_EnergyNext/scripts/")])
 	})
 	mux.HandleFunc("/Mobile_EnergyNext/screenservices/", func(w http.ResponseWriter, r *http.Request) {
 		name := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
@@ -113,6 +131,15 @@ func newBackend(t *testing.T) *backend {
 				b.logins++
 			}
 			http.Error(w, "refused", code)
+
+			return
+		}
+
+		if want := b.current[name]; want != "" && !strings.Contains(string(body), `"apiVersion":"`+want+`"`) {
+			if name == "ActionDoLogin" {
+				b.logins++
+			}
+			fmt.Fprint(w, `{"versionInfo":{"hasApiVersionChanged":true},"data":{}}`)
 
 			return
 		}
@@ -147,7 +174,7 @@ func (b *backend) set(action, reply string) {
 func (b *backend) client(t *testing.T) *Client {
 	t.Helper()
 
-	c, err := New("user@example.com", "secret-password")
+	c, err := New(slog.New(slog.DiscardHandler), "user@example.com", "secret-password")
 	require.NoError(t, err)
 
 	c.baseURL = b.srv.URL + "/Mobile_EnergyNext"
@@ -265,7 +292,98 @@ func TestAPIVersionFlagIsAnError(t *testing.T) {
 
 	_, err := c.Contract(t.Context())
 	require.ErrorIs(t, err, ErrAPIVersionChanged)
-	require.True(t, c.APIVersionChanged())
+	require.True(t, c.ProtocolChanged())
+}
+
+// The app's scripts name the version its own calls use, so a republished screen
+// costs one extra call and no person, and no login.
+func TestStaleAPIVersionIsReadFromTheAppsScripts(t *testing.T) {
+	b := newBackend(t)
+	b.current["DataActionGetUsageData"] = "new/Key+1"
+	b.scripts["Mobile_EnergyNext_CW.WidgetFlow.Usage_QuarterlyPrices_v2.mvc.js"] = `
+return controller.callDataAction("DataActionGetFilterLabels", "screenservices/Mobile_EnergyNext_CW/WidgetFlow/Usage_QuarterlyPrices_v2/DataActionGetFilterLabels", "other", function (b) {
+return controller.callDataAction("DataActionGetUsageData", "screenservices/Mobile_EnergyNext_CW/WidgetFlow/Usage_QuarterlyPrices_v2/DataActionGetUsageData", "new/Key+1", function (b) {`
+	c := b.client(t)
+
+	for range 2 {
+		got, err := c.Usage(t.Context(), day(t, "2026-10-27"), Electricity)
+		require.NoError(t, err)
+		require.InDelta(t, 9.5, got.Elec.Volume, 1e-9)
+	}
+
+	require.False(t, c.ProtocolChanged())
+	require.Equal(t, 1, b.logins)
+	require.Len(t, b.bodies["DataActionGetUsageData"], 3, "refused once, then remembered")
+	require.Contains(t, b.bodies["DataActionGetUsageData"][1], `"moduleVersion":"module-2"`)
+}
+
+// A new version says the action changed, so its reply gets no benefit of doubt.
+func TestAdoptedVersionWithANewShapeIsAnError(t *testing.T) {
+	b := newBackend(t)
+	b.current["DataActionGetPropositionData"] = "new"
+	b.scripts["Mobile_EnergyNext_CW.WidgetFlow.MarketPrices_Quarterly_v2.mvc.js"] = `"screenservices/Mobile_EnergyNext_CW/WidgetFlow/MarketPrices_Quarterly_v2/DataActionGetPropositionData", "new"`
+	b.set("DataActionGetPropositionData", strings.ReplaceAll(feeReply, `"StartDateTariff"`, `"From"`))
+	c := b.client(t)
+
+	_, err := c.Fees(t.Context(), day(t, "2026-10-27"))
+	require.ErrorIs(t, err, ErrShapeChanged)
+
+	// Another action working must not hide this one.
+	_, err = c.Invoices(t.Context())
+	require.NoError(t, err)
+	require.True(t, c.ProtocolChanged())
+
+	b.set("DataActionGetPropositionData", feeReply)
+	_, err = c.Fees(t.Context(), day(t, "2026-10-27"))
+	require.NoError(t, err)
+	require.False(t, c.ProtocolChanged())
+}
+
+func TestVersionTheScriptsCannotGiveIsAnError(t *testing.T) {
+	const script = "Mobile_LocalStorage_BL.controller.js"
+
+	for _, tt := range []struct {
+		name    string
+		scripts map[string]string
+	}{
+		{"script gone", nil},
+		{"action gone", map[string]string{script: `"screenservices/Mobile_LocalStorage_BL/ActionOther", "new"`}},
+		{"same version", map[string]string{script: `"screenservices/Mobile_LocalStorage_BL/ActionGetContractAndAccountDataToSync", "` + actionSync.apiVersion + `"`}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newBackend(t)
+			b.current["ActionGetContractAndAccountDataToSync"] = "new"
+			b.scripts = tt.scripts
+			c := b.client(t)
+
+			_, err := c.Contract(t.Context())
+			require.ErrorIs(t, err, ErrAPIVersionChanged)
+			require.True(t, c.ProtocolChanged())
+			require.Len(t, b.bodies["ActionGetContractAndAccountDataToSync"], 1, "no retry without a new version")
+		})
+	}
+}
+
+// Adopting a login version must not send the password twice inside the spacing.
+func TestStaleLoginVersionWaitsForTheNextLogin(t *testing.T) {
+	b := newBackend(t)
+	b.current["ActionDoLogin"] = "new"
+	b.scripts["Mobile_EnergyNext.EntryFlow.Login_New.mvc.js"] = `"screenservices/Mobile_EnergyNext/EntryFlow/Login_New/ActionDoLogin", "new"`
+	c := b.client(t)
+
+	_, err := c.Contract(t.Context())
+	require.ErrorIs(t, err, ErrAPIVersionChanged)
+	require.False(t, c.LoginBlocked())
+	require.Equal(t, 1, b.logins)
+
+	_, err = c.Contract(t.Context())
+	require.ErrorIs(t, err, ErrLoginSpacing)
+	require.Equal(t, 1, b.logins)
+
+	c.lastLogin = time.Now().Add(-2 * loginSpacing)
+	_, err = c.Contract(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 2, b.logins)
 }
 
 func TestContractReadsOnlyNeededFields(t *testing.T) {
@@ -328,7 +446,7 @@ func TestUsageMissingDayIsNotAnError(t *testing.T) {
 
 func TestUsageEmptyPointsWithoutMissIsAnError(t *testing.T) {
 	b := newBackend(t)
-	b.set("DataActionGetUsageData", `{"data":{"DayStatusId":"","TotalsPerPeriod":{"Elec":{"DeliveryVolume":"9.5"}},"DataPoints":{"List":[]}}}`)
+	b.set("DataActionGetUsageData", strings.Replace(usageReply, "@POINTS@", "", 1))
 	c := b.client(t)
 
 	_, err := c.Usage(t.Context(), day(t, "2026-10-27"), Electricity)
@@ -338,10 +456,16 @@ func TestUsageEmptyPointsWithoutMissIsAnError(t *testing.T) {
 // A reply can succeed and say nothing. Accepted, it would overwrite good days
 // with zeros while every health signal stays green.
 func TestUsageDeliveredDayMustCarryData(t *testing.T) {
-	for _, tt := range []struct{ name, reply string }{
-		{"renamed series", usageOf("Electricity")},
-		{"no totals", strings.ReplaceAll(usageOf("Stroom"), `"DeliveryVolume":"9.5"`, `"DeliveryVolume":"0"`)},
-		{"labels no longer parse", strings.ReplaceAll(usageOf("Stroom"), ":00:00", "h")},
+	for _, tt := range []struct {
+		name, reply string
+		want        error
+	}{
+		{"no totals", strings.ReplaceAll(usageOf("Stroom"), `"DeliveryVolume":"9.5"`, `"DeliveryVolume":"0"`), ErrEmptyReply},
+		{"renamed series", usageOf("Electricity"), ErrShapeChanged},
+		{"labels no longer parse", strings.ReplaceAll(usageOf("Stroom"), ":00:00", "h"), ErrShapeChanged},
+		{"renamed cost", strings.ReplaceAll(usageOf("Stroom"), `"EnergyTax"`, `"Tax"`), ErrShapeChanged},
+		{"cost no longer a number", strings.ReplaceAll(usageOf("Stroom"), `"2.25"`, `"2,25"`), ErrShapeChanged},
+		{"renamed point value", strings.ReplaceAll(usageOf("Stroom"), `"Value"`, `"Volume"`), ErrShapeChanged},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newBackend(t)
@@ -349,7 +473,8 @@ func TestUsageDeliveredDayMustCarryData(t *testing.T) {
 			c := b.client(t)
 
 			_, err := c.Usage(t.Context(), day(t, "2026-10-27"), Electricity)
-			require.ErrorIs(t, err, ErrEmptyReply)
+			require.ErrorIs(t, err, tt.want)
+			require.Equal(t, IsProtocolChange(tt.want), c.ProtocolChanged())
 		})
 	}
 }
@@ -374,8 +499,10 @@ func TestUsageDSTLabelsKeepEveryVolume(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			b := newBackend(t)
-			b.set("DataActionGetUsageData", fmt.Sprintf(`{"data":{"DayStatusId":"","TotalsPerPeriod":{"Elec":{"DeliveryVolume":"%d.0"}},"DataPoints":{"List":[%s]}}}`,
-				len(tt.labels), points("Stroom", tt.labels...)))
+			b.set("DataActionGetUsageData", strings.NewReplacer(
+				`"DeliveryVolume":"9.5"`, fmt.Sprintf(`"DeliveryVolume":"%d.0"`, len(tt.labels)),
+				"@POINTS@", points("Stroom", tt.labels...),
+			).Replace(usageReply))
 			c := b.client(t)
 
 			got, err := c.Usage(t.Context(), day(t, tt.date), Electricity)
@@ -408,7 +535,7 @@ func (b *backend) headersFor(action string) []string { return b.headers[action] 
 
 func TestFeesZeroPriceIsAnError(t *testing.T) {
 	b := newBackend(t)
-	b.set("DataActionGetPropositionData", `{"data":{"OutContractProposition":{"Electricity":{"Price":"0.0"},"Gas":{"Price":"0.0"}}}}`)
+	b.set("DataActionGetPropositionData", strings.ReplaceAll(feeReply, `"0.02"`, `"0.0"`))
 	c := b.client(t)
 
 	_, err := c.Fees(t.Context(), day(t, "2026-10-27"))
@@ -442,7 +569,7 @@ func TestInvoicesEmptyListIsAnError(t *testing.T) {
 // Replies carry name, address and IBAN, so no error may quote one.
 func TestErrorsNeverQuoteTheReply(t *testing.T) {
 	b := newBackend(t)
-	b.set("ActionGetContractAndAccountDataToSync", `{"data":{"SyncContractData":{"ContractId":"not-a-number","DeliveryCity":"PRIVATE"}}}`)
+	b.set("ActionGetContractAndAccountDataToSync", `{"data":{"SyncContractData":{"ContractId":"not-a-number","DeliveryCity":"PRIVATE"},"SyncContractlineIntervals":{"HasGas":true}}}`)
 	c := b.client(t)
 
 	_, err := c.Contract(t.Context())

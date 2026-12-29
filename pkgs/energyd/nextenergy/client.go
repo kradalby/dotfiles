@@ -4,7 +4,9 @@
 // so this client speaks its "screenservices" JSON protocol. Every action needs
 // the module version read at login and its own apiVersion from the app bundles.
 // A stale apiVersion answers HTTP 200 with empty data and a flag, so status codes
-// say nothing about health.
+// say nothing about health. The client then reads the new one from the app's public
+// scripts. The new version may answer differently, so every field used must be
+// present: a missing one would otherwise read as zero and be stored.
 //
 // Replies carry name, address, email and IBAN. Decode only the fields a type
 // below names, and never put a reply into a log or an error.
@@ -17,11 +19,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,8 +78,11 @@ var (
 	ErrLoginRejected = errors.New("nextenergy: login rejected")
 	// ErrLoginSpacing means a session expired too soon after the last login.
 	ErrLoginSpacing = errors.New("nextenergy: login attempted too soon after the last one")
-	// ErrAPIVersionChanged means a hard-coded apiVersion needs a bump by hand.
+	// ErrAPIVersionChanged means an apiVersion is stale and the app's scripts gave
+	// no working one.
 	ErrAPIVersionChanged = errors.New("nextenergy: api version changed")
+	// ErrShapeChanged means a reply lacks a field this client reads.
+	ErrShapeChanged = errors.New("nextenergy: reply changed shape")
 	// ErrEmptyReply means a call succeeded but returned no usable data.
 	ErrEmptyReply = errors.New("nextenergy: empty reply")
 
@@ -83,18 +91,82 @@ var (
 	uidPattern        = regexp.MustCompile(`uid=([^;]+)`)
 )
 
-// action is one screenservices endpoint. view must name the screen that owns the
-// action, or the backend answers "No role validation found".
-type action struct{ path, apiVersion, view string }
+// action is one screenservices endpoint. apiVersion is only the first one tried.
+// view must name the screen that owns the action, or the backend answers "No role
+// validation found". needs lists the reply fields that must exist.
+type action struct {
+	path, apiVersion, view string
+	needs                  []string
+}
 
 var (
-	actionLogin = action{"Mobile_EnergyNext/EntryFlow/Login_New/ActionDoLogin", "6RXNTWQg6FlgienWK8L57A", "EntryFlow.Login_New"}
-	actionSync  = action{"Mobile_LocalStorage_BL/ActionGetContractAndAccountDataToSync", "qUSD+Sc+GuaGYdDHGUX1aQ", "MainFlow.Usage"}
+	actionLogin = action{
+		path:       "Mobile_EnergyNext/EntryFlow/Login_New/ActionDoLogin",
+		apiVersion: "6RXNTWQg6FlgienWK8L57A",
+		view:       "EntryFlow.Login_New",
+	}
+	actionSync = action{
+		path:       "Mobile_LocalStorage_BL/ActionGetContractAndAccountDataToSync",
+		apiVersion: "qUSD+Sc+GuaGYdDHGUX1aQ",
+		view:       "MainFlow.Usage",
+		needs:      []string{"SyncContractData.ContractId", "SyncContractlineIntervals.HasGas"},
+	}
+	actionUsageScreen = action{
+		path:       "Mobile_EnergyNext_CW/WidgetFlow/Usage_QuarterlyPrices_v2/ActionUsage_GetData",
+		apiVersion: "x78P1f6o8B1eYHtU7M1T+w",
+		view:       "MainFlow.Usage",
+		needs:      []string{"Out_ScreenVariables", "Out_ContractInfo"},
+	}
+	actionUsageData = action{
+		path:       "Mobile_EnergyNext_CW/WidgetFlow/Usage_QuarterlyPrices_v2/DataActionGetUsageData",
+		apiVersion: "mqIhx1m8pXsAPXjfhH+3kg",
+		view:       "MainFlow.Usage",
+		needs:      []string{"DayStatusId"},
+	}
+	actionFees = action{
+		path:       "Mobile_EnergyNext_CW/WidgetFlow/MarketPrices_Quarterly_v2/DataActionGetPropositionData",
+		apiVersion: "jwGfLFM2V1+W_I1iNQ_HCw",
+		view:       "MainFlow.MarketPrices",
+		needs: []string{
+			"OutContractProposition.Electricity.Price",
+			"OutContractProposition.Electricity.StartDateTariff",
+			"OutContractProposition.Electricity.EndDateTariff",
+			"OutContractProposition.Gas.Price",
+			"OutContractProposition.Gas.StartDateTariff",
+			"OutContractProposition.Gas.EndDateTariff",
+		},
+	}
+	actionInvoices = action{
+		path:       "Mobile_Profile_CW/Invoices/WB_InvoicesOverview_List/DataActionGetInvoicesByUserId_API",
+		apiVersion: "6Rksw2e_sAJC_zk81erdGQ",
+		view:       "MainFlow.InvoiceOverview",
+		needs: []string{
+			"Str_Out_Invoice_V3.List.Period.StartDate",
+			"Str_Out_Invoice_V3.List.Period.EndDate",
+			"Str_Out_Invoice_V3.List.DueDate",
+			"Str_Out_Invoice_V3.List.IsCredited",
+			"Str_Out_Invoice_V3.List.IsPaid",
+			"Str_Out_Invoice_V3.List.Str_Out_InvoiceType.InvoiceTypeLabel",
+			"Str_Out_Invoice_V3.List.TotalAmountIncludingVAT",
+		},
+	}
 
-	actionUsageScreen = action{"Mobile_EnergyNext_CW/WidgetFlow/Usage_QuarterlyPrices_v2/ActionUsage_GetData", "b_486TokmTdWT_1x7gXFcg", "MainFlow.Usage"}
-	actionUsageData   = action{"Mobile_EnergyNext_CW/WidgetFlow/Usage_QuarterlyPrices_v2/DataActionGetUsageData", "fRPUGOfMLbxgQk2uUb+xeg", "MainFlow.Usage"}
-	actionFees        = action{"Mobile_EnergyNext_CW/WidgetFlow/MarketPrices_Quarterly_v2/DataActionGetPropositionData", "jwGfLFM2V1+W_I1iNQ_HCw", "MainFlow.MarketPrices"}
-	actionInvoices    = action{"Mobile_Profile_CW/Invoices/WB_InvoicesOverview_List/DataActionGetInvoicesByUserId_API", "6Rksw2e_sAJC_zk81erdGQ", "MainFlow.InvoiceOverview"}
+	// deliveredDayNeeds holds only for a day the grid operator has delivered.
+	deliveredDayNeeds = []string{
+		"TotalsPerPeriod.TotalElecEuro",
+		"TotalsPerPeriod.TotalGasEuro",
+		"TotalsPerPeriod.Elec.DeliveryVolume",
+		"TotalsPerPeriod.Elec.DeliveryCosts",
+		"TotalsPerPeriod.Elec.EnergyTax",
+		"TotalsPerPeriod.Elec.FixedCosts",
+		"TotalsPerPeriod.Gas.DeliveryVolume",
+		"TotalsPerPeriod.Gas.DeliveryCosts",
+		"TotalsPerPeriod.Gas.EnergyTax",
+		"TotalsPerPeriod.Gas.FixedCosts",
+		"DataPoints.List.Label",
+		"DataPoints.List.Value",
+		"DataPoints.List.SeriesName",
+	}
 )
 
 // LoginStore keeps login state across restarts, so a crash loop cannot become
@@ -107,6 +179,7 @@ type LoginStore interface {
 // Client talks to the app backend for one account. It is safe for concurrent
 // use; calls are serialized and paced.
 type Client struct {
+	log      *slog.Logger
 	http     *http.Client
 	username string
 	password string
@@ -122,21 +195,27 @@ type Client struct {
 	csrf          string
 	lastLogin     time.Time
 	blockedUntil  time.Time
-	versionStale  bool
-	logins        int
-	store         LoginStore
-	contract      *Contract
-	screen        *screenState
+	// versions holds each apiVersion adopted from the app's scripts, by path.
+	versions map[string]string
+	// changed holds the actions whose newest call hit a change nobody handled.
+	changed  map[string]bool
+	logins   int
+	store    LoginStore
+	contract *Contract
+	screen   *screenState
 }
 
 // New builds a client. It does not touch the network.
-func New(username, password string) (*Client, error) {
+func New(log *slog.Logger, username, password string) (*Client, error) {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		return nil, fmt.Errorf("cookie jar: %w", err)
 	}
 
 	return &Client{
+		log:      log,
+		versions: map[string]string{},
+		changed:  map[string]bool{},
 		http:     &http.Client{Jar: jar, Timeout: 30 * time.Second},
 		username: username,
 		password: password,
@@ -211,12 +290,30 @@ func (c *Client) LoginBlocked() bool {
 	return c.now().Before(c.blockedUntil)
 }
 
-// APIVersionChanged reports whether the newest call found a stale apiVersion.
-func (c *Client) APIVersionChanged() bool {
+// IsProtocolChange reports an error that only a change to this package can fix.
+// The session itself is fine.
+func IsProtocolChange(err error) bool {
+	return errors.Is(err, ErrAPIVersionChanged) || errors.Is(err, ErrShapeChanged)
+}
+
+// ProtocolChanged reports whether any action needs a change to this package.
+func (c *Client) ProtocolChanged() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.versionStale
+	return len(c.changed) > 0
+}
+
+// note records what err says about a. An unrelated failure says nothing.
+func (c *Client) note(a action, err error) error {
+	switch {
+	case err == nil:
+		delete(c.changed, a.path)
+	case IsProtocolChange(err):
+		c.changed[a.path] = true
+	}
+
+	return err
 }
 
 // Logins counts login attempts, so a session that keeps expiring is visible.
@@ -274,6 +371,16 @@ func (c *Client) login(ctx context.Context) error {
 		},
 	}, nil)
 
+	// Only the next login uses the adopted version: a retry here would be a second
+	// password attempt inside the spacing.
+	if errors.Is(err, ErrAPIVersionChanged) {
+		if adoptErr := c.adoptVersion(ctx, actionLogin); adoptErr != nil {
+			return c.note(actionLogin, fmt.Errorf("login: %w: %w", err, adoptErr))
+		}
+
+		return fmt.Errorf("login: %w", err)
+	}
+
 	// The rejection's exact shape has never been observed, so anything that is
 	// not plainly a fault of the path counts. A false stop costs a day of data at
 	// most, and a false retry can lock the account.
@@ -291,6 +398,7 @@ func (c *Client) login(ctx context.Context) error {
 		return c.blockLogin(ctx, now)
 	}
 
+	_ = c.note(actionLogin, nil)
 	c.csrf = csrf
 	c.blockedUntil = time.Time{}
 
@@ -432,7 +540,7 @@ func (c *Client) post(ctx context.Context, a action, fields map[string]any, out 
 	}
 
 	payload := map[string]any{
-		"versionInfo": map[string]string{"moduleVersion": c.moduleVersion, "apiVersion": a.apiVersion},
+		"versionInfo": map[string]string{"moduleVersion": c.moduleVersion, "apiVersion": c.version(a)},
 		"viewName":    a.view,
 	}
 	maps.Copy(payload, fields)
@@ -473,7 +581,6 @@ func (c *Client) post(ctx context.Context, a action, fields map[string]any, out 
 		return errors.New("nextenergy: decode reply envelope")
 	}
 
-	c.versionStale = reply.VersionInfo.APIChanged
 	if reply.VersionInfo.APIChanged {
 		return fmt.Errorf("%w: %s", ErrAPIVersionChanged, a.path)
 	}
@@ -483,8 +590,6 @@ func (c *Client) post(ctx context.Context, a action, fields map[string]any, out 
 		case ex.Name == "NotRegistered":
 			return errSessionExpired
 		case strings.Contains(strings.ToLower(ex.Message), "version"):
-			c.versionStale = true
-
 			return fmt.Errorf("%w: %s", ErrAPIVersionChanged, a.path)
 		}
 
@@ -495,12 +600,138 @@ func (c *Client) post(ctx context.Context, a action, fields map[string]any, out 
 		return nil
 	}
 
+	if err := requireFields(reply.Data, a.needs); err != nil {
+		return fmt.Errorf("%w of %s", err, a.path)
+	}
+
 	if err := json.Unmarshal(reply.Data, out); err != nil {
 		// A decode error can quote the offending value, so it stays out.
-		return fmt.Errorf("nextenergy: decode reply of %s", a.path)
+		return fmt.Errorf("%w: decode reply of %s", ErrShapeChanged, a.path)
 	}
 
 	return nil
+}
+
+// requireFields checks that each dotted path exists. A path through a list must
+// exist in every element. Errors name only the path, never a value.
+func requireFields(data json.RawMessage, paths []string) error {
+	var root any
+	if err := json.Unmarshal(data, &root); err != nil {
+		return fmt.Errorf("%w: no data", ErrShapeChanged)
+	}
+
+	for _, path := range paths {
+		if !hasField(root, strings.Split(path, ".")) {
+			return fmt.Errorf("%w: no %s", ErrShapeChanged, path)
+		}
+	}
+
+	return nil
+}
+
+func hasField(v any, path []string) bool {
+	if len(path) == 0 {
+		return v != nil
+	}
+
+	switch v := v.(type) {
+	case []any:
+		return !slices.ContainsFunc(v, func(e any) bool { return !hasField(e, path) })
+	case map[string]any:
+		return hasField(v[path[0]], path[1:])
+	}
+
+	return false
+}
+
+func (c *Client) version(a action) string {
+	if v, ok := c.versions[a.path]; ok {
+		return v
+	}
+
+	return a.apiVersion
+}
+
+// scriptPath names the public script that calls a. A widget's actions live in its
+// own script and a module's in the module's controller.
+func scriptPath(a action) string {
+	owner := path.Dir(a.path)
+	if !strings.Contains(owner, "/") {
+		return "/scripts/" + owner + ".controller.js"
+	}
+
+	return "/scripts/" + strings.ReplaceAll(owner, "/", ".") + ".mvc.js"
+}
+
+// adoptVersion reads a's current apiVersion from the scripts the app itself runs.
+// They are public, so this needs no session.
+func (c *Client) adoptVersion(ctx context.Context, a action) error {
+	body, err := c.get(ctx, "/moduleservices/moduleinfo")
+	if err != nil {
+		return err
+	}
+
+	var info struct {
+		Manifest struct {
+			VersionToken string            `json:"versionToken"`
+			URLVersions  map[string]string `json:"urlVersions"`
+		} `json:"manifest"`
+	}
+	if err := json.Unmarshal(body, &info); err != nil {
+		return errors.New("nextenergy: decode module info")
+	}
+
+	base, err := url.Parse(c.baseURL)
+	if err != nil {
+		return fmt.Errorf("parse base url: %w", err)
+	}
+
+	script := scriptPath(a)
+
+	suffix, ok := info.Manifest.URLVersions[base.Path+script]
+	if !ok {
+		return fmt.Errorf("the app no longer has %s", script)
+	}
+
+	source, err := c.get(ctx, script+suffix)
+	if err != nil {
+		return err
+	}
+
+	found := regexp.MustCompile(`"screenservices/` + regexp.QuoteMeta(a.path) + `",\s*"([^"]+)"`).FindSubmatch(source)
+	if found == nil {
+		return fmt.Errorf("%s no longer calls the action", script)
+	}
+
+	next, old := string(found[1]), c.version(a)
+	if next == old {
+		return fmt.Errorf("%s still names the refused version", script)
+	}
+
+	c.versions[a.path] = next
+
+	if info.Manifest.VersionToken != "" {
+		c.moduleVersion = info.Manifest.VersionToken
+	}
+
+	c.log.WarnContext(ctx, "adopted a new NextEnergy apiVersion", "action", a.path, "old", old, "new", next)
+
+	return nil
+}
+
+// postAdapting is post, tried once more when the app's scripts name a newer
+// apiVersion.
+func (c *Client) postAdapting(ctx context.Context, a action, fields map[string]any, out any) error {
+	err := c.post(ctx, a, fields, out)
+	if !errors.Is(err, ErrAPIVersionChanged) {
+		return err
+	}
+
+	if adoptErr := c.adoptVersion(ctx, a); adoptErr != nil {
+		return fmt.Errorf("%w: %w", err, adoptErr)
+	}
+
+	return c.post(ctx, a, fields, out)
 }
 
 // call runs an action, logging in first if needed and once more if the session
@@ -510,9 +741,9 @@ func (c *Client) call(ctx context.Context, a action, fields map[string]any, out 
 		return err
 	}
 
-	err := c.post(ctx, a, fields, out)
+	err := c.postAdapting(ctx, a, fields, out)
 	if !errors.Is(err, errSessionExpired) && !isAuthStatus(err) {
-		return err
+		return c.note(a, err)
 	}
 
 	c.csrf = ""
@@ -522,7 +753,7 @@ func (c *Client) call(ctx context.Context, a action, fields map[string]any, out 
 		return err
 	}
 
-	return c.post(ctx, a, fields, out)
+	return c.note(a, c.postAdapting(ctx, a, fields, out))
 }
 
 // number decodes the backend's numbers, which arrive as JSON strings.
@@ -698,6 +929,7 @@ func (c *Client) Usage(ctx context.Context, day time.Time, u Utility) (Day, erro
 
 	date := tz.DateString(day)
 
+	var raw json.RawMessage
 	var data struct {
 		Status string `json:"DayStatusId"`
 		Totals struct {
@@ -730,9 +962,13 @@ func (c *Client) Usage(ctx context.Context, day time.Time, u Utility) (Day, erro
 			"PriceCostLevel":     "",
 			"PriceDate":          date,
 		},
-	}, &data)
+	}, &raw)
 	if err != nil {
 		return Day{}, err
+	}
+
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return Day{}, c.note(actionUsageData, fmt.Errorf("%w: usage %s does not decode", ErrShapeChanged, date))
 	}
 
 	out := Day{
@@ -745,6 +981,10 @@ func (c *Client) Usage(ctx context.Context, day time.Time, u Utility) (Day, erro
 	}
 	if out.Missing() {
 		return out, nil
+	}
+
+	if err := requireFields(raw, deliveredDayNeeds); err != nil {
+		return Day{}, c.note(actionUsageData, fmt.Errorf("%w in usage %s", err, date))
 	}
 
 	// A reply can succeed and say nothing, and that must not overwrite good days.
@@ -776,6 +1016,10 @@ func (c *Client) Usage(ctx context.Context, day time.Time, u Utility) (Day, erro
 		}
 
 		byStart[key] += float64(p.Value)
+	}
+
+	if parsed == 0 && len(data.Points.List) > 0 {
+		return Day{}, c.note(actionUsageData, fmt.Errorf("%w: usage %s has points but no %s hours", ErrShapeChanged, date, u))
 	}
 
 	if parsed < minDayPoints || parsed > maxDayPoints {
