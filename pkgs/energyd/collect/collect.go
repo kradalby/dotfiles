@@ -28,6 +28,9 @@ const (
 
 	// recentDays is how far back corrections are re-read each poll.
 	recentDays = 7
+	// catchUpDays is how far back a poll looks for days an outage left out. A longer
+	// outage needs a backfill.
+	catchUpDays = 60
 
 	energyZeroURL = "https://public.api.energyzero.nl/public/v1/prices"
 	metNoURL      = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
@@ -576,36 +579,79 @@ func storeHours(ctx context.Context, q *dbsqlc.Queries, utility string, hours []
 	return nil
 }
 
-// Recent re-reads the last week: NextEnergy delivers about a day late and can
-// correct earlier days. Today is never delivered yet.
+// Recent re-reads the last week, because NextEnergy delivers about a day late and
+// can correct earlier days, and then fills older days an outage left out. Today is
+// never delivered yet.
 func (s *Supplier) Recent(ctx context.Context, today time.Time, hasGas bool) error {
 	today = tz.Day(today)
 	from := today.AddDate(0, 0, -recentDays)
 
-	rows, err := s.DB.SupplierDaysBetween(ctx, dbsqlc.SupplierDaysBetweenParams{
-		FromDay: tz.DateString(from),
-		ToDay:   tz.DateString(today),
-	})
-	if err != nil {
-		return fmt.Errorf("supplier: stored days: %w", err)
+	for d := from; d.Before(today); d = d.AddDate(0, 0, 1) {
+		err := s.Day(ctx, d, hasGas)
+		if err == nil {
+			continue
+		}
+
+		if !errors.Is(err, nextenergy.ErrEmptyReply) {
+			return err
+		}
+
+		// Delivery runs about a day late, and an undelivered day answers empty.
+		// An empty day newer than every delivered one is not late yet.
+		delivered, dbErr := s.delivered(ctx, from, today)
+		if dbErr != nil {
+			return dbErr
+		}
+
+		if len(delivered) == 0 || tz.DateString(d) < slices.Max(delivered) {
+			return err
+		}
+
+		break
 	}
 
-	newest := ""
+	return s.catchUp(ctx, from, hasGas)
+}
+
+// delivered lists the stored days in [from, to] that NextEnergy has delivered.
+func (s *Supplier) delivered(ctx context.Context, from, to time.Time) ([]string, error) {
+	rows, err := s.DB.SupplierDaysBetween(ctx, dbsqlc.SupplierDaysBetweenParams{
+		FromDay: tz.DateString(from),
+		ToDay:   tz.DateString(to),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("supplier: stored days: %w", err)
+	}
+
+	var days []string
 
 	for _, r := range rows {
-		if r.Status != "MISS" && r.Day > newest {
-			newest = r.Day
+		if r.Status != "MISS" {
+			days = append(days, r.Day)
 		}
 	}
 
-	for d := from; d.Before(today); d = d.AddDate(0, 0, 1) {
-		if err := s.Day(ctx, d, hasGas); err != nil {
-			// Delivery runs about a day late, and an undelivered day answers empty.
-			// An empty day newer than every delivered one is not late yet.
-			if errors.Is(err, nextenergy.ErrEmptyReply) && newest != "" && tz.DateString(d) > newest {
-				return nil
-			}
+	return days, nil
+}
 
+// catchUp reads the gaps before a day, newest first, back to the oldest delivered
+// day in reach. What lies before that is history, which only a backfill reads.
+func (s *Supplier) catchUp(ctx context.Context, before time.Time, hasGas bool) error {
+	last := before.AddDate(0, 0, -1)
+
+	delivered, err := s.delivered(ctx, before.AddDate(0, 0, recentDays-catchUpDays), last)
+	if err != nil || len(delivered) == 0 {
+		return err
+	}
+
+	for d := last; tz.DateString(d) > slices.Min(delivered); d = d.AddDate(0, 0, -1) {
+		if slices.Contains(delivered, tz.DateString(d)) {
+			continue
+		}
+
+		// The recent days just answered, so an empty old day is one NextEnergy does
+		// not have, and it must not fail every poll until it ages out.
+		if err := s.Day(ctx, d, hasGas); err != nil && !errors.Is(err, nextenergy.ErrEmptyReply) {
 			return err
 		}
 	}
