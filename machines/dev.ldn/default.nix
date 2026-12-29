@@ -98,6 +98,11 @@
         repo = "sfiber";
         role = "deploy";
       }
+      {
+        repo = "sfiber";
+        role = "triage";
+        model = "sonnet";
+      }
       # Upstream repo: briefs live in rc/claude/commands/headscale-<role>.md.
       {
         repo = "headscale";
