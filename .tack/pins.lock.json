@@ -616,16 +616,16 @@
     "type": "github",
     "owner": "samanhappy",
     "repo": "mcphub",
-    "rev": "3d4ef6ba62b19cd04859cb27aa33f89054ba47f8",
-    "narHash": "sha256-9vzBi9qQ1x/hkAdFlfd1gOvGY9g1Surq+3l5vkRDniE=",
-    "lastModified": 1798454301,
+    "rev": "5a5a8aa4b08130fb891b3d6eeb1d29877edb9840",
+    "narHash": "sha256-WYsP7mT7ITZINxk8/VMWvrZKEPYzC7ygD0FzbbQ6Q5M=",
+    "lastModified": 1797845599,
     "archive": {
-      "hash": "sha256-Pr2cgzdzJDPSNcgV7iwY5Q1zRyspGaIg0/IQFXE6/Gw=",
-      "outHash": "sha256-LJ8J5AqfNSu9h7gW25ol1GVArHEwvDqlN6RWxfoqRKk="
+      "hash": "sha256-ph5GL8nGQdeVNx5OPSzTjEFIwE6fIZolkSV4LsEb8+I=",
+      "outHash": "sha256-JmWVvnCkGbztd6wqN9UdR2yaSSAT8LZIQpzoJMA9ciA="
     },
     "public": true,
-    "tag": "v1.4.3",
-    "version": "1.4.3"
+    "tag": "v1.4.1",
+    "version": "1.4.1"
   },
   "mqtt-exporter": {
     "type": "github",
@@ -775,9 +775,9 @@
   },
   "rex": {
     "type": "tarball",
-    "url": "https://pkgs.superlogical.com/rex/nix/snapshot/1.1.0-snapshot.3936.tar.gz",
-    "narHash": "sha256-AVxKq+AwIbQAe9BvJKLFD8SRNNUWxwUrKDxf6AR7h94=",
-    "lastModified": 1798517621
+    "url": "https://pkgs.superlogical.com/rex/nix/snapshot/1.1.0-snapshot.3731.tar.gz",
+    "narHash": "sha256-y+ufSpUJXmNclDCWA1k5bNDrhRzEN8WsOp9J8w/HhQU=",
+    "lastModified": 1798005872
   },
   "setec": {
     "type": "github",
@@ -872,16 +872,16 @@
     "type": "github",
     "owner": "LewisOrton",
     "repo": "tailremote",
-    "rev": "28e6ea60d7825843161a8447ddccc0a96d4c4b8b",
-    "narHash": "sha256-r12cGO6ju5S2a7cC3HIcKVmNIO1zWyftm019LPb5v6U=",
-    "lastModified": 1798317318,
+    "rev": "b75aa6816339f813523d1e7cfd919dca2cec2ce3",
+    "narHash": "sha256-c/jTMfn/e9LEkA/PY+hLlNkHVrm44jfH2gSisNoMhh0=",
+    "lastModified": 1797865417,
     "archive": {
-      "hash": "sha256-UEiglRWHy+9P/QyilZpvep+wQYpP4Y5K/bYgZt8Ig7I=",
-      "outHash": "sha256-VdFWfYE1VkMB03Uwh0q9Yjy6xsJu8StnMVJXrbkPkR4="
+      "hash": "sha256-dW3V82Cs/GVZy3K3UD0bak5UjJS/6MHnSGbo/+4pCLg=",
+      "outHash": "sha256-F9kvtt5N8lSPaLTO9mgtZ88Dz6KCNmU/d1qlviseqjc="
     },
     "public": true,
-    "tag": "v2.5.1",
-    "version": "2.5.1"
+    "tag": "v2.4.0",
+    "version": "2.4.0"
   },
   "tailscale": {
     "type": "github",
@@ -989,16 +989,16 @@
     "type": "github",
     "owner": "yo61",
     "repo": "unifi-mcp",
-    "rev": "8b0bea0f3cbb451fe865fe2108fe2154b9dc9314",
-    "narHash": "sha256-E/j2frW0iSs6U9rYW1+/HYxvQdElec3eADrKsvYQCow=",
-    "lastModified": 1798513190,
+    "rev": "7143fa9bd37aa8d533bb5791a3202d1f45121242",
+    "narHash": "sha256-qhi+tWettRZLjWkJrn8Urqo/n69YIa2hpQucwPzUWXc=",
+    "lastModified": 1797845402,
     "archive": {
-      "hash": "sha256-1x+QHy3Zosk6+DLL7HFn1IdcMmS+F8m7zP/GVe/L13s=",
-      "outHash": "sha256-vTwoFIZmRYSharCZSLu5tZPRuvwV/uyf+X7NdMaYlJo="
+      "hash": "sha256-5mfJcTrJcMFtiHQ1RbejPI6YplhRjKV3/q/7IYhLVYE=",
+      "outHash": "sha256-WHP6UMldYl9uT/hU4J5GwNJx93hywftdmJd49SCY3CY="
     },
     "public": true,
-    "tag": "v0.2.23",
-    "version": "0.2.23"
+    "tag": "v0.2.22",
+    "version": "0.2.22"
   },
   "vim-plist": {
     "type": "github",
