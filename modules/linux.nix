@@ -6,6 +6,7 @@
     ./oci-usage-exporter.nix
     ./github-star-feed.nix
     ./mcphub.nix
+    ./mcp-gate.nix
     ./energyd.nix
     ./tailscale-proxy.nix
     ./vhost.nix
