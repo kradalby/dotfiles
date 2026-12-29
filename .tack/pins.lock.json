@@ -79,6 +79,7 @@
     "tasmota-homekit": "github:kradalby/tasmota-homekit",
     "treefmt-nix": "github:numtide/treefmt-nix",
     "ts1p": "github:kradalby/ts1p/main",
+    "tsfido": "github:kradalby/tsfido/initial",
     "tsidp": "github:tailscale/tsidp",
     "tsnixcache": "github:kradalby/tsnixcache/main",
     "tsrestic": "github:kradalby/tsrestic/patched-gvisor",
@@ -956,6 +957,15 @@
     "rev": "2cff9600396d98e4b431dff812e7c17305d40080",
     "narHash": "sha256-hqpB73JuvR3A6ijBQpqVhDouySBWHn9JHRdGD+r9ymY=",
     "lastModified": 1798290703,
+    "public": true
+  },
+  "tsfido": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "tsfido",
+    "rev": "08eaa4e0d9b517fa022bd6aece94dbd3b53f99f2",
+    "narHash": "sha256-acW0WHQE5f/0vr5w8QS6bQyzmBv0LewC8SE0aGlqk+k=",
+    "lastModified": 1798524512,
     "public": true
   },
   "tsidp": {
