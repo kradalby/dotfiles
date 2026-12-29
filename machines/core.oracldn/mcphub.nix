@@ -93,8 +93,17 @@ let
     )
   ) nanokvms;
 
-  # Metadata groups are what clients load. github-write is hub-only, so a
-  # client opts in per session; the tailnet ACL, not a group, is the boundary.
+  # Only some tools of a server. A tool limit leaves its prompts and resources
+  # open, so those are closed too.
+  only = name: tools: {
+    inherit name tools;
+    prompts = [ ];
+    resources = [ ];
+  };
+
+  # Metadata groups are what clients load. The others are hub-only, so a
+  # client opts in per session. On mcp-gate the tailnet policy names the groups
+  # a caller may use; on svc:mcp whoever connects gets all of them.
   groups = lib.zipAttrsWith (_: lib.concatLists) [
     meta.groups
     {
@@ -107,6 +116,38 @@ let
       ];
       personal = [ "freshrss" ];
       github-write = [ "github-write" ];
+      # Changes the order or the account, or shows payment and personal data.
+      picnic-write = [
+        (only "picnic" [
+          "picnic_add_recipe_to_cart"
+          "picnic_add_to_cart"
+          "picnic_cancel_delivery"
+          "picnic_clear_cart"
+          "picnic_generate_2fa_code"
+          "picnic_get_payment_profile"
+          "picnic_get_user_details"
+          "picnic_get_user_info"
+          "picnic_get_wallet_transaction_details"
+          "picnic_get_wallet_transactions"
+          "picnic_rate_delivery"
+          "picnic_remove_from_cart"
+          "picnic_remove_recipe_from_cart"
+          "picnic_save_recipe"
+          "picnic_send_delivery_invoice_email"
+          "picnic_set_delivery_slot"
+          "picnic_unsave_recipe"
+          "picnic_verify_2fa_code"
+        ])
+      ];
+      cook-write = [
+        (only "cook" [
+          "login"
+          "pantry_update"
+          "write_config"
+          "write_menu"
+          "write_recipe"
+        ])
+      ];
     }
     (lib.genAttrs' kvms (name: lib.nameValuePair "kvm-${name}" [ "kvm-${name}" ]))
   ];
