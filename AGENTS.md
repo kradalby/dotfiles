@@ -14,7 +14,7 @@ with a requested change, flag it to kradalby without modifying the conventions.
 
 ## Commands
 
-- `nix flake check`: canonical check (x86_64-linux); garnix runs the same plus host builds. Darwin is validated locally via `nh darwin build .`. Run before pushing.
+- `nix flake check`: canonical check (x86_64-linux); GitHub Actions runs the same plus host builds. Darwin is validated locally via `nh darwin build .`. Run before pushing.
 - `nix fmt` formats everything (treefmt); `prek run --all-files` adds shellcheck and the pre-commit builtins. CI enforces `checks.x86_64-linux.formatting`.
 - Apply to a host with nh, never bare `nixos-rebuild`/`darwin-rebuild`/`colmena`: follow `.agents/skills/deploy`. For service changes or new hosts, deploy and note the outcome in the PR.
 - Deploys and `tofu apply` run only from dev.ldn (`tag:deployer`). Other dev boxes are refused, and setec does not serve them the credentials.
@@ -29,6 +29,8 @@ with a requested change, flag it to kradalby without modifying the conventions.
 - Fixtures and helper scripts live beside the module they verify (`modules/restic-jobs.nix` <-> `machines/<hostname>/restic.nix`).
 
 ## Reading and Re-running CI
+
+Public repos, this one included, build on GitHub Actions: read with `gh run view --log-failed`, re-run with `gh run rerun --failed`. garnix builds private repos only.
 
 `garnixlogs` serves garnix CI output as plain text on the tailnet. No auth, no token, no `direnv`, no setec — reach for it before the garnix API.
 
