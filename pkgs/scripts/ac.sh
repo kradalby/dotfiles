@@ -117,7 +117,7 @@ job_windows() {
   for sid in $ids; do
     rex --autostart=false session inspect "$sid" --json || return 1
   done | jq -sc --argjson fixed "$fixed" --slurpfile known "$known" '
-    [.[] as $s | $s.windows[] | {session: $s.label, session_id: $s.session_id,
+    [.[] as $s | ($s.windows // [])[] | {session: $s.label, session_id: $s.session_id,
       id: .window_id, label, tags: [.layers[]?.blocks[]?.label // empty | select(startswith("ac|"))]}]
     | map(. + {role: any(.tags[]; (split("|")[3] // "") != "")})
     | reduce ($fixed | to_entries[]) as $slot (.;
