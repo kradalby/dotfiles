@@ -36,7 +36,8 @@ in
 
   age.secrets.ts1p-op-token.file = ../../secrets/ts1p-op-token.age;
   services.ts1p = {
-    hostname = "setec";
+    hostname = "setec-ldn";
+    service = "setec";
     environmentFile = config.age.secrets.ts1p-op-token.path;
   };
   # The file's path never changes, so a new token would not restart it.
