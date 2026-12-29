@@ -132,6 +132,8 @@ let
   vipWatched = name: lib.any (h: h == name || lib.hasPrefix "${name}." h) targetHosts;
 
   exemptVips = {
+    "restic-jotta" =
+      "its port deletes backups, so the monitoring host has no grant; the rclone-jotta scrape on core-tjoda watches the process";
     "prom" = "scraped locally on core-oracldn (localhost:9090), not by VIP name";
     "alertmanager" = "scraped locally on core-oracldn (localhost:9093), not by VIP name";
     "pushgateway" = "scraped locally on core-oracldn (localhost:9091), not by VIP name";
