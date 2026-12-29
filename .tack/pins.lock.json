@@ -215,12 +215,12 @@
     "type": "github",
     "owner": "AVGVSTVS96",
     "repo": "comet-kvm-plugin",
-    "rev": "935ebdbc0ca1009e56f1c81cc09296e297982b5c",
-    "narHash": "sha256-mRgK8gaubdCOv5kaxK+jkRB3xS0gvR6Ee0W4lHRLxWs=",
-    "lastModified": 1798289709,
+    "rev": "ca5f9fd5d1063a2fa2c9aa12461aeafaf91bbb51",
+    "narHash": "sha256-f25Y/sx/SLi+JZoFD2JDDNmJoOCIRFbq68cNA8tYqm4=",
+    "lastModified": 1796004591,
     "archive": {
-      "hash": "sha256-HH1lCfqeywTo/aTK15Lt4y+RzvTrU9LkTNpNZ+89NcQ=",
-      "outHash": "sha256-g1YiNhHIliBhktCi5ZHxobhtPLdjgGhLeTtRlBtLMRM="
+      "hash": "sha256-QDCM0ujlB5DVbiKw8V7Xpa5tn6dHE4ocdxbvTX+bkeQ=",
+      "outHash": "sha256-INR6+ZjW+JgMH6FKdLpxX8fdlvycQi9fLKYC7hbYV2I="
     },
     "public": true
   },
