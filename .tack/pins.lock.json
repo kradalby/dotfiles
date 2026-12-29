@@ -953,9 +953,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "ts1p",
-    "rev": "003d775ec05e77beb08b798a27de203add7eaca1",
-    "narHash": "sha256-J+mRklppP1QpdMuk38LsLnfvooRVtk2G0xyYIeXevQc=",
-    "lastModified": 1796723490,
+    "rev": "2cff9600396d98e4b431dff812e7c17305d40080",
+    "narHash": "sha256-hqpB73JuvR3A6ijBQpqVhDouySBWHn9JHRdGD+r9ymY=",
+    "lastModified": 1798290703,
     "public": true
   },
   "tsidp": {
