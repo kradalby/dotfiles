@@ -6,14 +6,14 @@ infra credentials.
 
 ## What runs
 
-| unit (user)                       | what                                                                                                                   |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `hermes-agent`                    | gateway, cron, Telegram, Discord, Webapp `127.0.0.1:9120`. Claude `sonnet` (setec token), fallback Codex `gpt-6.2-sol` |
-| `sway`                            | headless desktop, 1680x1050, software rendering; raises `graphical-session.target` for the units below                 |
-| `hermes-browser`                  | headed Chromium, CDP `127.0.0.1:9222`; take over remotely for logins/CAPTCHAs                                          |
-| `wayvnc`                          | VNC on `tailscale0:5900`, password `hermes-vnc.age`                                                                    |
-| `tailremote`                      | H.264 desktop in a browser, `127.0.0.1:7442`; video over UDP                                                           |
-| `hermes-tailscale-serve` (system) | `https://hermes.dalby.ts.net` → Webapp (tsidp SSO), `:7443` → TailRemote, `:8642/v1` → API (key in `hermes-api.age`)   |
+| unit (user)                       | what                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `hermes-agent`                    | gateway, cron, Telegram, Discord, Webapp `127.0.0.1:9120`. Codex `gpt-6.3-astra`, fallback Claude `sonnet` (setec token) |
+| `sway`                            | headless desktop, 1680x1050, software rendering; raises `graphical-session.target` for the units below                   |
+| `hermes-browser`                  | headed Chromium, CDP `127.0.0.1:9222`; take over remotely for logins/CAPTCHAs                                            |
+| `wayvnc`                          | VNC on `tailscale0:5900`, password `hermes-vnc.age`                                                                      |
+| `tailremote`                      | H.264 desktop in a browser, `127.0.0.1:7442`; video over UDP                                                             |
+| `hermes-tailscale-serve` (system) | `https://hermes.dalby.ts.net` → Webapp (tsidp SSO), `:7443` → TailRemote, `:8642/v1` → API (key in `hermes-api.age`)     |
 
 ## Desktop
 
