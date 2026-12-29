@@ -45,9 +45,7 @@ const (
 
 	// Day-ahead prices appear around 13:00 local.
 	pricesPublishedHour = 13
-	// backfillPriceStep fits one reply: each spans the day before to the day after.
-	backfillPriceStep = 3
-	backfillPriceGap  = time.Second
+	backfillPriceGap    = time.Second
 )
 
 func main() { os.Exit(run()) }
@@ -279,7 +277,7 @@ func (s *service) pollPrices(ctx context.Context) {
 	}
 
 	s.lastPriceFetch = now
-	s.record("prices", s.prices.Fetch(ctx, now))
+	s.record("prices", s.prices.Recent(ctx, now))
 }
 
 // supplierPollDue rests six hours after a good read, because the data is a day
@@ -392,8 +390,8 @@ func backfill(ctx context.Context, log *slog.Logger, cfg *config, fromDay string
 
 	prices := collect.NewPrices(store, httpClient)
 
-	for d := from; d.Before(today); d = d.AddDate(0, 0, backfillPriceStep) {
-		if err := prices.Fetch(ctx, d); err != nil {
+	for d := from; d.Before(today); d = d.AddDate(0, 0, 1) {
+		if err := prices.FetchMissing(ctx, d); err != nil {
 			log.Warn("prices unavailable", "day", tz.DateString(d), "err", err)
 		}
 
