@@ -24,6 +24,7 @@
     ./grafana.nix
     ./grafana-mcp.nix
     ./mcphub.nix
+    ./mcp-gate.nix
     ./picnic-mcp.nix
     ./postgres.nix
     ./stirling-pdf.nix

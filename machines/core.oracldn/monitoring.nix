@@ -810,6 +810,7 @@ in
       (scrapeJob "grafana" [ "localhost:3000" ])
       (scrapeJob "grafana-mcp" [ "localhost:63471" ])
       (scrapeJob "mcphub" [ config.services.mcphub.listenAddr ])
+      (scrapeJob "mcp-gate" [ config.services.mcp-gate.localAddr ])
       (scrapeJob "krapage" [ "krapage:80" ])
       (scrapeJob "hvor" [ "hvor:80" ])
       (scrapeJob "hugin" [ "hugin:80" ])
@@ -878,6 +879,8 @@ in
               "http://grafana-mcp.dalby.ts.net/healthz"
               # Through the hub's filtering proxy; 503 while the database is unreachable.
               "http://${config.services.mcphub.proxyAddr}/readyz"
+              # Over the tailnet, as its clients come in.
+              "https://mcp-gate.dalby.ts.net/healthz"
               "http://localhost:63470/health"
               "http://pdf.dalby.ts.net"
               "http://go.dalby.ts.net"
