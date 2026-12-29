@@ -342,12 +342,8 @@
             };
           };
         in
-        # garnix's attribute matcher is dot-delimited, so it can't build
-        # nixosConfigurations whose names contain '.'. Duplicate each host
-        # under a dot-free key (dev.ldn -> dev-ldn) so garnix builds them.
-        # The dupes also match tailnet names, so `nh os switch --target-host
-        # root@dev-ldn` picks its config without -H. Drop once garnix handles
-        # dotted/quoted names (see home/fish.nix TODO).
+        # Duplicate each host under its tailnet name (dev.ldn -> dev-ldn), so
+        # `nh os switch --target-host root@dev-ldn` picks its config without -H.
         hosts
         // builtins.listToAttrs (
           map (n: {
