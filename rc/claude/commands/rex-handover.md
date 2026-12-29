@@ -7,6 +7,10 @@ Fork work to a new agent on a new branch worktree, as a tab in your own Rex sess
 
 Harness: the one the user names. None named → your own.
 
+## Scope
+
+One session, one task. Hand over separate work, not the rest of your own: finish that first. Follow-ups you found yourself need my yes before you open a tab, unless your role brief tells you to open it.
+
 ## 1. Pick branch
 
 Copy prefix pattern of recent branches (`<user>/<topic>`, bare `<topic>`):
@@ -37,7 +41,13 @@ dir=$(cd ~/git/<repo> && wt create <branch> <base>)
 
 ## 3. Launch
 
-Brief = task from `$ARGUMENTS`. Related work: name parent branch and what it already does. Long brief → write `~/.cache/handover/<slug>.md`; brief says read it.
+Brief = task from `$ARGUMENTS`. Related work: name parent branch and what it already does. Every brief states:
+
+- **Goal**, and why.
+- **Out of scope**: what stays with you or another tab.
+- **Done**: the end state, such as "draft PR, CI green" or "merged and deployed". Then the agent asks to close its tab.
+
+Long brief → write `~/.cache/handover/<slug>.md`; brief says read it.
 
 ```sh
 rex window new -s "$REX_SESSION" <tab> -c "$dir" --focus=false --json -- \
@@ -61,4 +71,10 @@ Trust prompt → `rex send-key -s "$REX_SESSION" -b <block> enter`, capture agai
 
 ## 5. Close
 
-Only tabs you opened: `rex window close -s "$REX_SESSION" <window_id>`. Worktree and branch stay.
+Tabs you opened: `rex window close -s "$REX_SESSION" <window_id>`. Worktree and branch stay.
+
+Your own tab: when your task is done and I said yes. Never a permanent agent. First check that nothing is unpushed, uncommitted or still running. Report before you close, since closing ends you:
+
+```sh
+rex block close "$REX_BLOCK"
+```

@@ -59,3 +59,12 @@ git branch --no-track backup/<branch>-<short-sha> origin/<branch>
 
 - Give intent, nuance and operational details, not step-by-step orders. Goals last, orders break.
 - Trust and delegate.
+
+## Finish and close
+
+- One session, one task. Finish it: merged and deployed if that is the task, else a PR that needs only my review.
+- Needed to finish, or a fix to the same PR? Do it here.
+- Separate follow-up? Do not start it here. List it. I say yes: `/rex-handover`.
+- Done? Ask with the question tool to close your tab. In the question, list what is left for me: secrets to revoke, deploys, open follow-ups.
+- Waiting only for my review counts as done. The PR holds the work, and I can resume you.
+- Permanent agents (`~/.config/ac/standing.json`) never close.
