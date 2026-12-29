@@ -289,7 +289,7 @@ reboot. Its journal shows one of the causes below. After the fix, start it again
   infrastructure repo is gone, or the node is off the tailnet
   (`tailscale status`).
 - `access denied`: the grant is there, but not for this secret.
-- `i/o timeout`: setec is down, on ts1p.ldn.
+- `i/o timeout`: setec is down, on both [ts1p.giga](../ts1p.giga) and ts1p.ldn.
 - `Incorrect key`: another version of the secret is active. `setec info` lists
   them; `setec activate stalwart/giga/zfs-key <version>`. Set `SETEC_SERVER` as
   under [Move the store](#move-the-store-to-a-new-dataset).
@@ -316,8 +316,8 @@ incus exec core-giga:mail --env PATH=/run/current-system/sw/bin -- bash
 1. Remove the node `mail-giga` from the tailnet, at once. That cuts the key and
    the backup servers. Removing only the grant leaves the backups reachable.
 2. Was the key fetched since the copy was made? On ts1p.ldn and ts1p.giga:
-   `grep stalwart/giga/zfs-key /var/lib/ts1p/audit.log`. Our own boots are in
-   there too.
+   `journalctl -u ts1p -o cat | grep stalwart/giga/zfs-key`. Older calls can be in
+   `/var/lib/ts1p/audit.log`. Our own boots are in there too.
    If a ts1p host or its 1Password token may be taken too, or you cannot get into
    the tailnet admin, revoke setec's access to 1Password, for both hosts:
    [ts1p.ldn](../ts1p.ldn/README.md). That cuts off every host, not only this
@@ -373,7 +373,9 @@ move() { ssh root@mail-giga bash -s -- "$@" <machines/mail.giga/move-store.sh; }
    Bad: `move undo`, back on the old store and the old key. What you did in the
    check is lost, nothing else.
 5. Good: note the active version, `setec info stalwart/giga/zfs-key`. Then
-   `setec activate stalwart/giga/zfs-key <n>` and `move open`, which refuses when
+   `setec activate stalwart/giga/zfs-key <n>`,
+   [flush both ts1p hosts](../ts1p.giga/README.md#after-you-rotate-a-secret), or a
+   failover can serve the old key, and `move open`, which refuses when
    the active key is not the store's. From here there is no undo: new mail is
    only in the new store. If `open` fails, run it again.
 6. Later, in this order: `zfs destroy -r rpool/data/stalwart-old`; every `@move-`
