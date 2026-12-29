@@ -1,7 +1,6 @@
 # VM on core.giga (IncusOS): the primary ts1p instance behind svc:setec. Its state
 # is disposable, so nothing backs it up: the audit log, and a tailnet identity
-# that a new single-use TS_AUTHKEY replaces. The node that joined first is
-# primary, so after a loss re-join ldn too (README.md).
+# that a new single-use TS_AUTHKEY replaces.
 { config, ... }:
 let
   sshKeys = import ../../metadata/ssh.nix;
