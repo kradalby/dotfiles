@@ -4,6 +4,7 @@
     ../../common/darwin/kradalby-base.nix
     ./rustic.nix
     ./claude-code.nix
+    ./tsfido.nix
   ];
 
   homebrew = {
