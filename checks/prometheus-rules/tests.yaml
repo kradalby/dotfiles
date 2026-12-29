@@ -76,6 +76,31 @@ tests:
             exp_annotations:
               summary: "HTTPS probe failed for https://[2001:db8::1]"
               description: "The public HTTPS endpoint https://[2001:db8::1] has been unreachable or returning errors for more than 5 minutes."
+  - name: mcp-gate alerts on rights it cannot read, not on refusals
+    interval: 1m
+    input_series:
+      - series: 'mcp_gate_requests_total{job="mcp-gate",instance="localhost:63484",outcome="unknown"}'
+        values: "0x30 1x60"
+      - series: 'mcp_gate_requests_total{job="mcp-gate",instance="localhost:63484",outcome="denied"}'
+        values: "0+1x90"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: MCPGateRightsUnknown
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: MCPGateRightsUnknown
+        exp_alerts:
+          - exp_labels:
+              job: mcp-gate
+              instance: localhost:63484
+              outcome: unknown
+              severity: warning
+            exp_annotations:
+              summary: "mcp-gate refuses a caller whose rights it cannot read"
+              description: "A kradalby.no/cap/mcphub value in the tailnet policy does not parse, or tailscaled does not say who calls. journalctl -u mcp-gate on core-oracldn names the device and the error."
+      - eval_time: 60m
+        alertname: MCPGateRightsUnknown
+        exp_alerts: []
   - name: MCPHub alerts only on upstreams that stay unconnected, whatever the status
     interval: 1m
     input_series:
