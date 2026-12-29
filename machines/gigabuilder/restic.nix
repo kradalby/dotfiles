@@ -1,11 +1,12 @@
 {
-  # Offsite via the Jotta proxy on core.tjoda (no Jotta credentials here).
-  # targetHost is the opaque repo name on Jotta — house convention, nothing
-  # host-identifying on the provider side.
+  # Through tsrestic on storage.giga, which refuses to delete, so it cannot
+  # prune from here. Opaque repo name: nothing host-identifying at the provider.
   services.restic.jobs.jotta = {
     enable = true;
-    site = "jotta";
-    targetHost = "58e7021d53e2678171cbd27eadf356be";
+    repository = "rest:http://restic-giga.dalby.ts.net/jotta/58e7021d53e2678171cbd27eadf356be/";
+    pruneOpts = [ ];
+    # Away from the full hour: the server limits its connections.
+    timerConfig.OnCalendar = "*:30";
     secret = "restic-gigabuilder-token";
     paths = [
       "/root"

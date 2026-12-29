@@ -310,10 +310,9 @@ let
       # restic `instance` is the full dashed fleet name (core-oracldn, dev-ldn,
       # home-ldn, …) since it switched to fqdnOrHostName. jotta rides the
       # core-tjoda proxy for every host EXCEPT storage-ldn (which uploads to
-      # Jottacloud directly → leave unset); storage-bassan, gigabuilder,
-      # mail-giga, web-giga, headscale-giga and proton-ldn use the proxy too and
-      # must be listed or their jotta alerts escape the core-tjoda inhibition.
-      regex = "jotta;((core|dev|home)-.*|storage-bassan|gigabuilder|mail-giga|web-giga|headscale-giga|proton-ldn)";
+      # Jottacloud directly → leave unset) and the clients of tsrestic below. A
+      # host missing here has jotta alerts that escape the core-tjoda inhibition.
+      regex = "jotta;(core-tjoda|storage-bassan|mail-giga|proton-ldn)";
       target_label = "target";
       replacement = "core-tjoda";
     }
@@ -322,8 +321,8 @@ let
         "repo"
         "instance"
       ];
-      # Clients of tsrestic. Last, because the rule above matches some of them.
-      regex = "jotta;(home-ldn|hermes)";
+      # Clients of tsrestic.
+      regex = "jotta;(home-ldn|hermes|core-oracldn|dev-.*|gigabuilder|web-giga|headscale-giga)";
       target_label = "target";
       replacement = "storage-giga";
     }
