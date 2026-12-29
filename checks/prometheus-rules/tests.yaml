@@ -1636,7 +1636,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "NextEnergy data is stale"
-              description: "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. Check login, API version and the grid operator's delivery."
+              description: "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. journalctl -u energyd says why; no credentials in secrets/energyd.age looks the same. After a fix energyd fills up to 60 days itself, and energyd-backfill fills older ones."
 
   # The absent() arm fires when the series never appears at all.
   - interval: 1h
@@ -1651,7 +1651,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "NextEnergy data is stale"
-              description: "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. Check login, API version and the grid operator's delivery."
+              description: "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. journalctl -u energyd says why; no credentials in secrets/energyd.age looks the same. After a fix energyd fills up to 60 days itself, and energyd-backfill fills older ones."
 
   - interval: 1m
     input_series:
@@ -1674,22 +1674,22 @@ tests:
 
   - interval: 1m
     input_series:
-      - series: 'energyd_supplier_api_version_changed{job="energyd", instance="localhost:63463"}'
+      - series: 'energyd_supplier_protocol_changed{job="energyd", instance="localhost:63463"}'
         values: "0x10 1x20"
     alert_rule_test:
       - eval_time: 8m
-        alertname: EnergydApiVersionChanged
+        alertname: EnergydProtocolChanged
         exp_alerts: []
       - eval_time: 25m
-        alertname: EnergydApiVersionChanged
+        alertname: EnergydProtocolChanged
         exp_alerts:
           - exp_labels:
               job: energyd
               instance: localhost:63463
               severity: warning
             exp_annotations:
-              summary: "NextEnergy changed an API version"
-              description: "energyd's hard-coded apiVersion is stale; update pkgs/energyd/nextenergy/client.go from the app's public scripts."
+              summary: "NextEnergy changed its app and energyd cannot adapt"
+              description: "journalctl -u energyd names the action or field that changed. Update pkgs/energyd/nextenergy/client.go as its README says; missed days up to 60 back are then filled automatically."
 
   # Fires only inside the window when tomorrow's prices should exist. Tests start
   # at 00:00 UTC, so 10h and 16h are 10:00 and 16:00, and 23h is past the window.
@@ -1710,7 +1710,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "Tomorrow's energy prices are missing"
-              description: "EnergyZero has not published tomorrow's prices through energyd two hours after the market result."
+              description: "energyd has no prices for tomorrow two hours after the market result. Ask EnergyZero for tomorrow's date by hand: if it answers with rows, pkgs/energyd/collect no longer reads them; if not, it is late and energyd keeps trying."
       - eval_time: 23h
         alertname: EnergydTomorrowPricesMissing
         exp_alerts: []
@@ -1779,24 +1779,19 @@ tests:
               summary: "energyd source weather is stale"
               description: "energyd has not read weather successfully within its normal cadence. Check the service log."
 
-  # NextEnergy gets a longer wait: a restart soon after a login waits out spacing.
+  # A known cause has its own alert, so staleness stays quiet beside it.
   - interval: 5m
     input_series:
-      - series: 'up{job="energyd", instance="localhost:63463"}'
-        values: "1x40"
+      - series: 'energyd_newest_supplier_day_timestamp_seconds{job="energyd", instance="localhost:63463"}'
+        values: "0x1400"
+      - series: 'energyd_supplier_protocol_changed{job="energyd", instance="localhost:63463"}'
+        values: "1x1400"
+      - series: 'energyd_supplier_login_blocked{job="energyd", instance="localhost:63463"}'
+        values: "0x1400"
     alert_rule_test:
-      - eval_time: 60m
-        alertname: EnergydSupplierNeverRead
+      - eval_time: 110h
+        alertname: EnergydSupplierStale
         exp_alerts: []
-      - eval_time: 150m
-        alertname: EnergydSupplierNeverRead
-        exp_alerts:
-          - exp_labels:
-              source: nextenergy
-              severity: warning
-            exp_annotations:
-              summary: "energyd has not read NextEnergy since it started"
-              description: "energyd has no successful NextEnergy read in this process. Check its credentials in secrets/energyd.age and the service log."
 
   - interval: 5m
     input_series:
