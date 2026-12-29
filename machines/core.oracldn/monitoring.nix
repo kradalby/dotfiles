@@ -2103,7 +2103,7 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "{{ $value }} MCPHub upstream(s) not connected";
-                  description = "Upstreams are unavailable through the hub at https://mcp.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn.";
+                  description = "Upstreams are unavailable through the hub at https://mcp-gate.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn.";
                 };
               }
               # Metric names verified against the pinned litestream 0.5.11

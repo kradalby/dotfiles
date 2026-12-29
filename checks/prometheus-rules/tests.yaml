@@ -159,7 +159,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "1 MCPHub upstream(s) not connected"
-              description: "Upstreams are unavailable through the hub at https://mcp.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn."
+              description: "Upstreams are unavailable through the hub at https://mcp-gate.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn."
   - interval: 1m
     input_series:
       - series: 'probe_success{job="inference-probes", instance="http://llm-rpi5.dalby.ts.net/api/version", target="rpi5-ldn"}'
