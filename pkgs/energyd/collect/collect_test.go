@@ -772,6 +772,30 @@ func TestRecentFailsWhenNoRecentDayWasEverDelivered(t *testing.T) {
 	require.ErrorIs(t, s.Recent(t.Context(), date(t, "2026-10-31"), true), nextenergy.ErrEmptyReply)
 }
 
+// An outage longer than the re-read week must not leave a hole, and a day
+// NextEnergy never had must not fail every poll.
+func TestRecentFillsOlderGapsNewestFirst(t *testing.T) {
+	d := openDB(t)
+	f := &fakeSupplier{
+		days:    map[string]nextenergy.Day{},
+		emptyOn: func(day string) bool { return day == "2026-10-22" || day == "2026-10-30" },
+	}
+	s := &Supplier{DB: d, Client: f}
+
+	for day, status := range map[string]string{"2026-10-18": "", "2026-10-20": "", "2026-10-21": "MISS"} {
+		require.NoError(t, d.UpsertSupplierDay(t.Context(), dbsqlc.UpsertSupplierDayParams{Day: day, Status: status}))
+	}
+
+	require.NoError(t, s.Recent(t.Context(), date(t, "2026-10-31"), true))
+	require.Equal(t, []string{
+		"2026-10-30/electricity",
+		"2026-10-23/electricity", "2026-10-23/gas",
+		"2026-10-22/electricity",
+		"2026-10-21/electricity", "2026-10-21/gas",
+		"2026-10-19/electricity", "2026-10-19/gas",
+	}, f.calls[12:], "nothing before the oldest delivered day")
+}
+
 func TestFeesAndInvoicesReplaceStoredBills(t *testing.T) {
 	d := openDB(t)
 	f := &fakeSupplier{
