@@ -30,11 +30,11 @@ type metrics struct {
 	advance          *prometheus.GaugeVec
 	estimateReliable prometheus.Gauge
 
-	lastSuccess       *prometheus.GaugeVec
-	errors            *prometheus.CounterVec
-	loginBlocked      prometheus.Gauge
-	apiVersionChanged prometheus.Gauge
-	logins            prometheus.Gauge
+	lastSuccess     *prometheus.GaugeVec
+	errors          *prometheus.CounterVec
+	loginBlocked    prometheus.Gauge
+	protocolChanged prometheus.Gauge
+	logins          prometheus.Gauge
 }
 
 func newMetrics(reg prometheus.Registerer) *metrics {
@@ -71,17 +71,17 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 			Name: "energyd_source_errors_total",
 			Help: "Failed reads per source.",
 		}, []string{"source"}),
-		loginBlocked:      gauge("energyd_supplier_login_blocked", "1 while a rejected login is stopping login attempts."),
-		apiVersionChanged: gauge("energyd_supplier_api_version_changed", "1 when NextEnergy's backend no longer accepts a hard-coded apiVersion."),
-		logins:            gauge("energyd_supplier_logins", "Login attempts since start. Climbing means sessions keep expiring."),
+		loginBlocked:    gauge("energyd_supplier_login_blocked", "1 while a rejected login is stopping login attempts."),
+		protocolChanged: gauge("energyd_supplier_protocol_changed", "1 when NextEnergy changed something energyd could not adapt to by itself."),
+		logins:          gauge("energyd_supplier_logins", "Login attempts since start. Climbing means sessions keep expiring."),
 	}
 }
 
 // sourceState is the client health the snapshot does not carry.
 type sourceState struct {
-	loginBlocked      bool
-	apiVersionChanged bool
-	logins            int
+	loginBlocked    bool
+	protocolChanged bool
+	logins          int
 }
 
 func boolGauge(b bool) float64 {
@@ -153,7 +153,7 @@ func (m *metrics) update(s ledger.Snapshot, state sourceState) {
 	}
 
 	m.loginBlocked.Set(boolGauge(state.loginBlocked))
-	m.apiVersionChanged.Set(boolGauge(state.apiVersionChanged))
+	m.protocolChanged.Set(boolGauge(state.protocolChanged))
 	m.logins.Set(float64(state.logins))
 }
 
