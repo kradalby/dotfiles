@@ -58,13 +58,16 @@ let
       max_concurrent = 2;
     };
 
-    # Speed bump, not a boundary. `manual` prompts only for dangerous
-    # commands. "always" answers can't persist: the managed overlay pins
-    # the allowlist empty.
+    # Speed bump, not a boundary. `smart` lets the auxiliary model clear
+    # flagged commands and asks when unsure. Not "off": that also skips the
+    # prompt on untrusted MCP groups. "always" answers can't persist: the
+    # managed overlay pins the allowlist empty.
     command_allowlist = [ ];
     approvals = {
-      mode = "manual";
-      cron_mode = "deny";
+      mode = "smart";
+      # Nobody is there to answer, so flagged commands run unreviewed.
+      # Untrusted MCP groups stay refused.
+      cron_mode = "approve";
       single_query_mode = "deny";
       unattended_mode = "deny";
     };
