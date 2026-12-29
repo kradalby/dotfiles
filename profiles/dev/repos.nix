@@ -28,7 +28,6 @@ let
       "ghdl"
       "gigahost-go"
       "golinkdiff"
-      "gonix"
       "gososi"
       "headscale-bench"
       "homewizard-p1-exporter"
