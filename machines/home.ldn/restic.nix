@@ -26,7 +26,9 @@ in
     jotta = mkJob "jotta" // {
       repository = "rest:http://restic-giga.dalby.ts.net/jotta/bd1468c246bc9f509f8f423c32e86811/";
       pruneOpts = [ ];
-      serverPrune = true;
+      # TODO: turn on once tsrestic holds on to the list of snapshots during a prune.
+      # Until then a wrong list from Jotta could cost all data of the repository.
+      serverPrune = false;
       # Jotta egress is paid/slow: verify metadata only, monthly. The REST
       # repos get the read-data checks.
       check = {
