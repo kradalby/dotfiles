@@ -245,7 +245,8 @@ in
     enable = true;
     listenAddr = "127.0.0.1:63472";
     inherit proxyAddr;
-    baseUrl = meta.url;
+    # Not the gate: Rex's sign-in is registered with this address.
+    baseUrl = "https://mcp.dalby.ts.net";
     environmentFiles = map (name: config.age.secrets.${name}.path) ([ "mcphub-env" ] ++ nanokvmSecrets);
     settings = {
       mcpServers = lib.mapAttrs (_: s: { type = "streamable-http"; } // s) servers;

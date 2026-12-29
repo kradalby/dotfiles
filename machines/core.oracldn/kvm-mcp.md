@@ -13,7 +13,7 @@ Keep screenshots at `max_width` 1024 or less for Claude. ChatGPT may omit images
 
 ## Add a KVM
 
-Tag the device `tag:kvm` in `tailscale/device_tags.tf`. Agents access `svc:mcp`.
+Tag the device `tag:kvm` in `tailscale/device_tags.tf`. Agents reach it through `tag:mcp-gate`, with a `kvm-*` group in their grant.
 Only the hub needs device credentials and the `core-oracldn` grant to `tag:kvm`.
 
 In [mcphub.nix](mcphub.nix), add the device to `comets` with a free loopback
