@@ -1,7 +1,33 @@
 # ts1p.giga
 
-VM on core.giga that runs a second ts1p, as `setec-giga`. Clients still use
-`setec`, which is [`ts1p.ldn`](../ts1p.ldn), until both serve `svc:setec`.
+VM on core.giga that runs [ts1p](https://github.com/kradalby/ts1p). Clients use
+`https://setec.dalby.ts.net`, the Tailscale service `svc:setec`. Two hosts serve
+it, each also under the name of its own node:
+
+| Host                    | Node         | Role    |
+| ----------------------- | ------------ | ------- |
+| ts1p.giga               | `setec-giga` | primary |
+| [ts1p.ldn](../ts1p.ldn) | `setec-ldn`  | standby |
+
+The primary is the host whose node joined the tailnet first. Tailscale has no
+other setting for it. All clients use the primary while it is up. When its node
+goes offline or ts1p stops, the other host takes over, and open connections break.
+A ts1p that runs but answers with errors keeps the traffic.
+
+## After you rotate a secret
+
+Each host has its own cache, so the standby can still hold the old value. Flush
+both, with an account that has the `delete` grant:
+
+```sh
+for node in setec-giga setec-ldn; do
+  curl -sS -o /dev/null -w "$node %{http_code}\n" -X POST \
+    -H 'Sec-X-Tailscale-No-Browsers: setec' \
+    "https://$node.dalby.ts.net/debug/flush-cache"
+done
+```
+
+Only 204 means flushed. On 202, wait a minute and try again.
 
 ## Bring-up, also after losing the VM
 
@@ -22,3 +48,7 @@ Nothing here is backed up. Follow
    ```sh
    SETEC_SERVER=https://setec-giga.dalby.ts.net secret -v <name> >/dev/null
    ```
+
+5. ts1p.ldn is now the older node, so it is primary.
+   [Join it again](../ts1p.ldn/README.md#join-setec-ldn-again) to make this host
+   primary.
