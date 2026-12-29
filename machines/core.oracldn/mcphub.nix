@@ -102,8 +102,8 @@ let
   };
 
   # Metadata groups are what clients load. The others are hub-only, so a
-  # client opts in per session. On mcp-gate the tailnet policy names the groups
-  # a caller may use; on svc:mcp whoever connects gets all of them.
+  # client opts in per session. The tailnet policy names the groups a caller may
+  # use on mcp-gate, which is the only way in.
   groups = lib.zipAttrsWith (_: lib.concatLists) [
     meta.groups
     {
@@ -245,8 +245,7 @@ in
     enable = true;
     listenAddr = "127.0.0.1:63472";
     inherit proxyAddr;
-    # Not the gate: Rex's sign-in is registered with this address.
-    baseUrl = "https://mcp.dalby.ts.net";
+    baseUrl = meta.url;
     environmentFiles = map (name: config.age.secrets.${name}.path) ([ "mcphub-env" ] ++ nanokvmSecrets);
     settings = {
       mcpServers = lib.mapAttrs (_: s: { type = "streamable-http"; } // s) servers;
@@ -290,6 +289,4 @@ in
     } "mcphub-unifi") { serviceConfig.CacheDirectory = "mcp-unifi"; };
   }
   // lib.mapAttrs' (name: c: lib.nameValuePair "mcp-comet-${name}" (comet name c)) comets;
-
-  services.tailscale.services.mcp.endpoints."tcp:443" = "tls-terminated-tcp://${proxyAddr}";
 }
