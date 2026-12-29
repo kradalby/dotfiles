@@ -232,6 +232,8 @@ in
     # Owner allowlist (fork feature): upstream gates only by denylist, so an
     # internet-facing App builds for anyone who installs it. Unset ⇒ allow all.
     GARNIX_ALLOWED_OWNERS = "kradalby,juanfont";
+    # Public repos build on GitHub Actions, with kranix's workflow (fork feature).
+    GARNIX_PRIVATE_REPOS_ONLY = "true";
   };
 
   # OOM containment. eval/build subprocesses inherit garnixServer's oom_score_adj,
