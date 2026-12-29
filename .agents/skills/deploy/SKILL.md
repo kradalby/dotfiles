@@ -201,9 +201,10 @@ option.
   different Incus server, `ldn` (10.65.0.15), which is not a host in this
   repo. Deploying gigabuilder does not touch them. Confirm with
   `incus list ldn:` and `incus list gigabuilder:` rather than assuming.
-- **`ts1p.giga`, `ts1p.ldn`** both run ts1p. Deploys and boots read secrets from
-  `setec`, which is ts1p.ldn; ts1p.giga is `setec-giga`. Finish one and verify
-  it before you touch the other: name the node in `SETEC_SERVER` and require
+- **`ts1p.giga`, `ts1p.ldn`** both serve `setec`, which deploys and boots read
+  secrets from. ts1p.giga is primary. Deploy the standby, ts1p.ldn, first. Verify
+  it before you touch the other: name the node, `setec-ldn` or `setec-giga`, in
+  `SETEC_SERVER` and require
   `loaded from setec`, as in `machines/ts1p.giga/README.md`. A plain `secret`
   falls back to 1Password and hides a dead node.
 - **darwin** (`kratail2`, `krair`): nh has no `--target-host` for darwin;
