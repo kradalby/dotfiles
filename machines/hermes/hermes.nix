@@ -29,16 +29,15 @@ let
 
   claudePlugin = "${inputs.hermes-official-plugins}/claude-subscription-directsdk";
   settings = {
-    model = {
-      provider = "claude-subscription-directsdk-experimental";
-      default = "sonnet";
-    };
     # ChatGPT via device-code OAuth (`hermes auth add openai-codex`).
-    # Hermes does not fall back when the Claude usage gate stops a turn.
+    model = {
+      provider = "openai-codex";
+      default = "gpt-6.3-astra";
+    };
     fallback_providers = [
       {
-        provider = "openai-codex";
-        model = "gpt-6.2-sol";
+        provider = "claude-subscription-directsdk-experimental";
+        model = "sonnet";
       }
     ];
     # Aux tasks follow the main model; never a paid OpenRouter lane.
