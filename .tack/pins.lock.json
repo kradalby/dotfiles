@@ -80,6 +80,7 @@
     "treefmt-nix": "github:numtide/treefmt-nix",
     "ts1p": "github:kradalby/ts1p/main",
     "tsidp": "github:tailscale/tsidp",
+    "tsjit": "github:kradalby/tsjit/initial",
     "tsnixcache": "github:kradalby/tsnixcache/main",
     "tsrestic": "github:kradalby/tsrestic/patched-gvisor",
     "unifi-mcp": "github:yo61/unifi-mcp",
@@ -965,6 +966,15 @@
     "rev": "a2a5cff0b782dc90dca3de801212dc0816854b70",
     "narHash": "sha256-L+Z9FvmGuGDVXjweFIFJYl+DliMtTgcJHlaXKH1iGEE=",
     "lastModified": 1797974619,
+    "public": true
+  },
+  "tsjit": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "tsjit",
+    "rev": "68c404487e85acec57cc9677772a05ed93b8467e",
+    "narHash": "sha256-Myl4K57VPodxB/Bemr5df9ednYZGtt+KbBD5w+mKhNI=",
+    "lastModified": 1798543836,
     "public": true
   },
   "tsnixcache": {

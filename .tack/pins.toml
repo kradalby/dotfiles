@@ -154,6 +154,11 @@ url = "gh:juanfont/headscale/release-branch/0.30"
 [inputs.services.tsrestic]
 url = "kra:tsrestic/patched-gvisor"
 
+# Approvals for temporary access, on ts1p.giga. A branch until its pull request
+# merges.
+[inputs.services.tsjit]
+url = "kra:tsjit/initial"
+
 [inputs.services.golink]
 url = "ts:golink"
 
