@@ -33,7 +33,7 @@ nix copies each output closure **back** to this VM's store, so it fills; a burst
 pushes once overran the hourly GC and hit 100%, crashing postgres into recovery
 (every API returns 500, "Something went wrong" in the UI). Prevention is encoded in
 `default.nix` (`nix.settings.min-free`/`max-free` GC continuously under pressure +
-`garnix.custom-gc.targetPercent = 60`). Recover:
+`garnix.custom-gc.targetPercent = 90`). Recover:
 
 ```bash
 incus exec gigabuilder:garnix -- df -h /nix          # confirm 100%
@@ -90,15 +90,14 @@ A newer commit on a branch cancels what is left of the older ones: their eval an
 every build that has not started. A running build finishes if a live commit needs
 it. The cancelled checks close on GitHub and name the newer commit. `cancelSuperseded`
 in a repo's `garnix.yaml` decides; unset means every branch except the default one.
-dotfiles sets it to `true`, so main cancels too. The policy is read from the older
+The policy is read from the older
 commit's own `garnix.yaml`. Manual reset is still SQL on `builds`:
 
 ```bash
 incus exec gigabuilder:garnix -- bash -lc "sudo -u postgres psql -d garnix"
 ```
 
-`denylist(repo_user, repo_name)` stops a repo entirely — but don't denylist
-headscale, it's the reason this builder exists.
+`denylist(repo_user, repo_name)` stops a repo entirely.
 
 ### GitHub rate limits / stale checks
 
@@ -150,6 +149,10 @@ sandbox). The fork adds an allowlist enforced in `assertIsAllowedToBuild`, read 
 `kradalby,juanfont`. Empty/unset ⇒ allow-all. Changing the list is a config
 redeploy, no recompile. This survives an App/DB re-creation; don't rely on GitHub
 App visibility (it can't express "these two accounts").
+
+`GARNIX_PRIVATE_REPOS_ONLY` (fork feature, same function) refuses public repos:
+those build on GitHub Actions with kranix's workflow. A refused push gets no check
+at all, so garnix must not be a required check on a public repo.
 
 ### TLS / proxy
 

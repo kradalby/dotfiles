@@ -79,6 +79,7 @@
     "tasmota-homekit": "github:kradalby/tasmota-homekit",
     "treefmt-nix": "github:numtide/treefmt-nix",
     "ts1p": "github:kradalby/ts1p/main",
+    "tsfido": "github:kradalby/tsfido/initial",
     "tsidp": "github:tailscale/tsidp",
     "tsjit": "github:kradalby/tsjit/initial",
     "tsnixcache": "github:kradalby/tsnixcache/main",
@@ -341,9 +342,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "garnix",
-    "rev": "c689aa560899f4b526514384ac7787afa9dc3f36",
-    "narHash": "sha256-SL7OZBx+ZCERqYtKwFv6Mxgr6YBAcGavLNFw1jMFw3c=",
-    "lastModified": 1798063740,
+    "rev": "491f86882cbea83777e78a636a1f6d42326c9435",
+    "narHash": "sha256-phP80ufk/7gbFnD7fpacGD0JuXlQxwMrqoNjnUCCtis=",
+    "lastModified": 1798533128,
     "public": true
   },
   "garnixlogs": {
@@ -957,6 +958,15 @@
     "rev": "2cff9600396d98e4b431dff812e7c17305d40080",
     "narHash": "sha256-hqpB73JuvR3A6ijBQpqVhDouySBWHn9JHRdGD+r9ymY=",
     "lastModified": 1798290703,
+    "public": true
+  },
+  "tsfido": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "tsfido",
+    "rev": "b921ae47127443942e97979ac621a876ba851452",
+    "narHash": "sha256-nj1wOztSJjSqk5DJRrj6Zq4YcFGzmMjzIYh3rNwkVO0=",
+    "lastModified": 1798528188,
     "public": true
   },
   "tsidp": {

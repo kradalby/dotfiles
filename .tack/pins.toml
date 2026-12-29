@@ -196,7 +196,7 @@ url = "kra:z2m-homekit"
 # risks breaking the action-runner.
 [inputs.ci.garnix-ci]
 url = "kra:garnix/integration"
-frozen = "c689aa560899f4b526514384ac7787afa9dc3f36"
+frozen = "491f86882cbea83777e78a636a1f6d42326c9435"
 exclude_follow = ["*"]
 
 # garnix CI build logs as plain text, on the garnix VM.
@@ -211,6 +211,12 @@ url = "kra:tsnixcache/main"
 
 [inputs.apps.tailscale]
 url = "ts:tailscale/kradalby/nix-5-darwin"
+
+# A FIDO2 key in a Mac as a virtual key on a tailnet machine. Its Mac app
+# needs a newer Rust than our nixpkgs has, so it keeps its own.
+[inputs.apps.tsfido]
+url = "kra:tsfido/initial"
+exclude_follow = ["nixpkgs"]
 
 # Patches patchelf for its Linux binaries against its own nixpkgs.
 [inputs.apps.hermes-agent]

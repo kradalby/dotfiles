@@ -62,8 +62,6 @@ for `HEAD`, no host is deployable:
     gh run list --workflow ci.yml --event push --branch main \
       --commit "$(git rev-parse HEAD)" --json status,conclusion
 
-garnix builds the x86 outputs as well. A deploy does not wait for it.
-
 ## Preview
 
 Present the plan and get approval before Execute. The plan is built from
@@ -320,7 +318,7 @@ Ask before these, and only these. Everything else proceeds.
   device at `10.62.0.1`. State the closure diff and wait.
 - Deploying `gigabuilder` — it bounces its Incus guests, including CI.
 - A rollback that Rollback says cannot be rolled back.
-- garnix red on HEAD, or the x86 checks amber for over an hour.
+- `ci.yml` red on HEAD, or still running after two hours.
 - Anything the wrapped `nh` refused.
 
 ## Notes

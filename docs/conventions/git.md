@@ -34,8 +34,8 @@
   Before nix is installed: plain bash only.
 - Macs are scarce: five at once per account. Leave `aarch64-darwin` out of
   `systems` when nothing runs on a Mac.
-- garnix builds x86 as well, and deploys dotfiles. It has no arm or Mac machine, so
-  those are built on Actions only.
+- Public repos use kranix's workflow. Private repos use garnix, with GitHub workflows
+  disabled, not deleted. Exception: what garnix cannot build, such as Mac.
 - Only pushes to `main` upload to tsnixcache. No secrets: Tailscale checks the
   workflow's identity.
 - Deps: dependabot (gomod + github-actions, grouped) and/or scheduled flake-lock
