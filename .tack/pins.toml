@@ -207,6 +207,10 @@ url = "kra:tsnixcache/main"
 [inputs.apps.tailscale]
 url = "ts:tailscale/kradalby/nix-5-darwin"
 
+# A FIDO2 key in a Mac as a virtual key on a tailnet machine.
+[inputs.apps.tsfido]
+url = "kra:tsfido/initial"
+
 # Patches patchelf for its Linux binaries against its own nixpkgs.
 [inputs.apps.hermes-agent]
 url = "gh:NousResearch/hermes-agent"
