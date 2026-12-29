@@ -196,19 +196,6 @@ let
           preferred_ip_protocol: "ip4"
           ip_protocol_fallback: false
           valid_status_codes: [200]
-      # restic REST endpoints answer 400 on / (verified against the live
-      # rclone serve restic) — any HTTP status proves the VIP → daemon path
-      # (a dead backend is a connection error, not a status code).
-      http_restic:
-        prober: http
-        timeout: 5s
-        http:
-          method: GET
-          preferred_ip_protocol: "ip4"
-          ip_protocol_fallback: false
-          valid_status_codes: [200, 400, 404, 405]
-          fail_if_ssl: false
-          fail_if_not_ssl: false
       tcp_connect:
         prober: tcp
         timeout: 5s
@@ -948,16 +935,6 @@ in
       #     targets = [ "http://llm-rpi5.dalby.ts.net/api/version" ];
       #   }
       # ])
-
-      # The Jotta offsite path: VIP → rclone serve restic on core.tjoda. Every
-      # fleet host's only offsite copy rides this endpoint, so it gets its own
-      # probe and alert rather than the generic tailnet tier.
-      (probeJobT "restic-jotta-probe" "http_restic" [
-        {
-          target = "core-tjoda";
-          targets = [ "http://restic-jotta.dalby.ts.net" ];
-        }
-      ])
 
       # tsrestic's test repository, so through grant, server, Jotta login and
       # Jotta. Only 200 will do: 403 is no grant, 502 and 503 are no Jotta. Its
@@ -2665,19 +2642,8 @@ in
                   description = "It needs room for twice the mail store and a fifth of the pool free after that. Nothing was restored.";
                 };
               }
-              # Jotta proxy (rclone serve restic on core.tjoda): the whole
-              # fleet's offsite path. Warning tier — the per-client
-              # ResticBackupNotSucceedingJotta criticals are the backstop.
-              {
-                alert = "ResticJottaProxyDown";
-                expr = ''probe_success{job="restic-jotta-probe"} == 0'';
-                for = "15m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "Jotta restic proxy is not answering on its VIP";
-                  description = "restic-jotta.dalby.ts.net is unreachable: rclone-jotta.service on core.tjoda is down, the VIP advertisement broke, or the grant changed. Every host's offsite backup fails until this is back.";
-                };
-              }
+              # Jotta proxy (rclone serve restic on core.tjoda). Not probed on its VIP:
+              # that port deletes backups, so this host has no grant for it.
               {
                 alert = "ResticJottaProxyNoTraffic";
                 # Repo-side cross-check, the rest_server_blob_write equivalent
