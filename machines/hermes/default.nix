@@ -12,6 +12,7 @@
     ./desktop.nix
     ./hermes.nix
     ./restic.nix
+    ./tsfido.nix
   ];
 
   networking = {
