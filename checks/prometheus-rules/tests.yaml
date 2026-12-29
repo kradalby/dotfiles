@@ -2136,7 +2136,7 @@ tests:
     input_series:
       - series: 'ts1p_op_auth_failed_total{job="ts1p", instance="setec-giga.dalby.ts.net:443", host="setec-giga.dalby.ts.net", target="ts1p-giga"}'
         values: "0+1x60"
-      - series: 'ts1p_op_auth_failed_total{job="ts1p", instance="setec.dalby.ts.net:443", host="setec.dalby.ts.net", target="ts1p-ldn"}'
+      - series: 'ts1p_op_auth_failed_total{job="ts1p", instance="setec-ldn.dalby.ts.net:443", host="setec-ldn.dalby.ts.net", target="ts1p-ldn"}'
         values: "3x60"
     alert_rule_test:
       - eval_time: 30m

@@ -344,7 +344,7 @@ let
     "syncthing-dev-oracfurt" = "dev-oracfurt";
     "syncthing-cooklang" = "dev-oracfurt";
     "go.dalby.ts.net" = "core-oracldn";
-    "setec.dalby.ts.net" = "ts1p-ldn";
+    "setec-ldn.dalby.ts.net" = "ts1p-ldn";
     "setec-giga.dalby.ts.net" = "ts1p-giga";
     # tsnet apps + loopback services scraped by name, backed by a real host
     "hugin" = "core-tjoda";
@@ -846,7 +846,8 @@ in
       # ts1p (setec) secrets server. Assumes the fork exposes varz.Handler at
       # an un-gated /metrics (only ts1p_* counters, no secret material). Full
       # FQDN target so the ts.net cert validates. Reaching it needs the tcp:443
-      # tailnet ACL to setec.
+      # tailnet ACL to setec. Each instance by its own name: svc:setec shows only
+      # the primary.
       {
         job_name = "ts1p";
         scheme = "https";
@@ -854,7 +855,7 @@ in
         static_configs = [
           {
             targets = [
-              "setec.dalby.ts.net:443"
+              "setec-ldn.dalby.ts.net:443"
               "setec-giga.dalby.ts.net:443"
             ];
           }
@@ -908,8 +909,14 @@ in
             ];
           }
           {
-            target = "ts1p-ldn";
+            # svc:setec, on two hosts. Its own target, so that one site going
+            # down does not silence it.
+            target = "setec";
             targets = [ "https://setec.dalby.ts.net/healthz" ];
+          }
+          {
+            target = "ts1p-ldn";
+            targets = [ "https://setec-ldn.dalby.ts.net/healthz" ];
           }
           {
             target = "ts1p-giga";
