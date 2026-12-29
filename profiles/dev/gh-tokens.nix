@@ -8,7 +8,8 @@
 let
   # Command suffix to setec secret.
   tokens = {
-    # Read and write: juanfont/headscale and kradalby/headscale.
+    # For juanfont/headscale and kradalby/headscale. Writes to all public repos
+    # the account can: no GitHub token covers just two owners' repos.
     hs-all = "github/hs-all/token";
     # Read and write: juanfont/headscale only.
     hs-up = "github/hs-up/token";
