@@ -22,9 +22,11 @@ in
     services.restic.jobs = {
       tjoda = mkJob "tjoda";
       ldn = mkJob "ldn";
-      # Opaque repo name on Jotta: nothing host-identifying at the provider.
+      # Through tsrestic on storage.giga, which refuses to delete, so it cannot
+      # prune from here. Opaque repo name: nothing host-identifying at the provider.
       jotta = mkJob "jotta" // {
-        targetHost = "65cbc9395de1f7abf63f68ad38a1e99e";
+        repository = "rest:http://restic-giga.dalby.ts.net/jotta/65cbc9395de1f7abf63f68ad38a1e99e/";
+        pruneOpts = [ ];
         # Jotta egress is paid/slow: metadata only, monthly.
         check = {
           args = [ ];
