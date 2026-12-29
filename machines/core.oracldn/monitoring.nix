@@ -2358,16 +2358,20 @@ in
                 alert = "EnergydSupplierStale";
                 # Delivery runs about a day late, so a day's midnight is two days
                 # old just before the next one lands; four means NextEnergy has
-                # stopped answering. The metric is absent until the first read.
+                # stopped answering. A known cause has its own alert. This is the
+                # only general one: energyd fills the missed days itself.
                 expr = ''
-                  time() - energyd_newest_supplier_day_timestamp_seconds > 4 * 86400
-                  or absent(energyd_newest_supplier_day_timestamp_seconds)
+                  (
+                    time() - energyd_newest_supplier_day_timestamp_seconds > 4 * 86400
+                    or absent(energyd_newest_supplier_day_timestamp_seconds)
+                  )
+                  unless on () (energyd_supplier_protocol_changed == 1 or energyd_supplier_login_blocked == 1)
                 '';
                 for = "12h";
                 labels.severity = "warning";
                 annotations = {
                   summary = "NextEnergy data is stale";
-                  description = "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. Check login, API version and the grid operator's delivery.";
+                  description = "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. journalctl -u energyd says why; no credentials in secrets/energyd.age looks the same. After a fix energyd fills up to 60 days itself, and energyd-backfill fills older ones.";
                 };
               }
               {
@@ -2383,15 +2387,16 @@ in
                 };
               }
               {
-                alert = "EnergydApiVersionChanged";
-                # A stale apiVersion answers HTTP 200 with empty data, so nothing
-                # else notices. Bump the version in pkgs/energyd/nextenergy/client.go.
-                expr = "energyd_supplier_api_version_changed == 1";
+                alert = "EnergydProtocolChanged";
+                # energyd adopts a new apiVersion by itself, so this means a
+                # renamed action or a reply whose fields moved. Nothing is stored
+                # from such a reply.
+                expr = "energyd_supplier_protocol_changed == 1";
                 for = "10m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "NextEnergy changed an API version";
-                  description = "energyd's hard-coded apiVersion is stale; update pkgs/energyd/nextenergy/client.go from the app's public scripts.";
+                  summary = "NextEnergy changed its app and energyd cannot adapt";
+                  description = "journalctl -u energyd names the action or field that changed. Update pkgs/energyd/nextenergy/client.go as its README says; missed days up to 60 back are then filled automatically.";
                 };
               }
               {
@@ -2404,17 +2409,17 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "Tomorrow's energy prices are missing";
-                  description = "EnergyZero has not published tomorrow's prices through energyd two hours after the market result.";
+                  description = "energyd has no prices for tomorrow two hours after the market result. Ask EnergyZero for tomorrow's date by hand: if it answers with rows, pkgs/energyd/collect no longer reads them; if not, it is late and energyd keeps trying.";
                 };
               }
               {
                 alert = "EnergydSourceStale";
                 # Thresholds follow each source's cadence. The absent() arm is the
                 # canary for a rename or a source that never once succeeded.
+                # NextEnergy is judged by its newest day in EnergydSupplierStale.
                 expr = ''
                   time() - energyd_source_last_success_timestamp_seconds{source="meter"} > 1800
                   or time() - energyd_source_last_success_timestamp_seconds{source="prices"} > 3 * 3600
-                  or time() - energyd_source_last_success_timestamp_seconds{source="nextenergy"} > 86400
                   or time() - energyd_source_last_success_timestamp_seconds{source="weather"} > 2 * 86400
                   or absent(energyd_source_last_success_timestamp_seconds{source="meter"})
                   or absent(energyd_source_last_success_timestamp_seconds{source="prices"})
@@ -2425,18 +2430,6 @@ in
                 annotations = {
                   summary = "energyd source {{ $labels.source }} is stale";
                   description = "energyd has not read {{ $labels.source }} successfully within its normal cadence. Check the service log.";
-                };
-              }
-              {
-                alert = "EnergydSupplierNeverRead";
-                # Success is per process, and a restart inside the hour after the
-                # last login waits out login spacing, so this needs a long wait.
-                expr = ''absent(energyd_source_last_success_timestamp_seconds{source="nextenergy"})'';
-                for = "2h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "energyd has not read NextEnergy since it started";
-                  description = "energyd has no successful NextEnergy read in this process. Check its credentials in secrets/energyd.age and the service log.";
                 };
               }
               {
