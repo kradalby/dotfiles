@@ -44,6 +44,7 @@
     "kranix": "github:kradalby/kranix",
     "krapage": "github:kradalby/kra",
     "leidenquiz": "github:kradalby/leidenquiz",
+    "mcp-gate": "github:kradalby/mcp-gate/initial",
     "mcp-picnic": "github:ivo-toby/mcp-picnic",
     "mcp-remote": "github:geelen/mcp-remote",
     "mcp-uptime-kuma": "github:DavidFuchs/mcp-uptime-kuma",
@@ -566,6 +567,15 @@
     "rev": "367fc713750123accdfed130258e931a47c5e3ca",
     "narHash": "sha256-AgmARMnXxU1QYY7lxrl1ni0xgeEsOM2p4YL5YIJT/Nk=",
     "lastModified": 1798285308,
+    "public": true
+  },
+  "mcp-gate": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "mcp-gate",
+    "rev": "a4cc7adff673ce993e23a45a4f64490a6a791f47",
+    "narHash": "sha256-EvrqvQt+o1rnDDhKbqE43dc0j1dn4IQkcUwQGmVXGIc=",
+    "lastModified": 1798542508,
     "public": true
   },
   "mcp-picnic": {
