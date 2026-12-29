@@ -325,6 +325,7 @@ let
     "restic-tjoda" = "core-tjoda";
     "restic-ldn" = "storage-ldn";
     "restic-giga" = "storage-giga";
+    "tsjit" = "ts1p-giga";
     "syncthing-tjoda" = "core-tjoda";
     "syncthing-ldn" = "storage-ldn";
     "syncthing-bassan" = "storage-bassan";
@@ -636,6 +637,9 @@ in
       # tsrestic (Jotta, on storage.giga): tsnet node, /metrics on :80.
       (scrapeJob "tsrestic" [ "restic-giga:80" ])
 
+      # tsjit (on ts1p.giga): tsnet node, /metrics on :80.
+      (scrapeJob "tsjit" [ "tsjit:80" ])
+
       # Pushgateway: backup success timestamps, sfiber proxy state, rustic
       # laptops — anything Prometheus has no route into pushes here.
       # honor_labels keeps the pushed instance/job labels intact. Scraped
@@ -911,6 +915,11 @@ in
           {
             target = "ts1p-giga";
             targets = [ "https://setec-giga.dalby.ts.net/healthz" ];
+          }
+          {
+            # 403 is the healthy answer: it knows the caller and refuses.
+            target = "ts1p-giga";
+            targets = [ "https://tsjit.dalby.ts.net" ];
           }
         ]
         ++ map (host: {
@@ -2732,6 +2741,30 @@ in
                 annotations = {
                   summary = "tsrestic scrape of {{ $labels.host }} is up but tsrestic_rejects_total is absent";
                   description = "The metric names have changed; TsresticStoreErrors and TsresticRefusals are blind until the rules are updated.";
+                };
+              }
+              # tsjit on ts1p.giga; ExporterDown has the scrape itself.
+              {
+                alert = "TsjitFailing";
+                expr = ''
+                  label_replace(sum by (host, target) (increase(tsjit_notify_errors_total[1h])), "kind", "notify", "", "") > 0
+                  or label_replace(sum by (host, target) (increase(tsjit_tailscale_errors_total[1h])), "kind", "tailscale", "", "") > 0
+                '';
+                labels.severity = "warning";
+                annotations = {
+                  summary = "tsjit fails on {{ $labels.target }} ({{ $labels.kind }})";
+                  description = "notify: Discord did not take a request, so nobody heard of it. tailscale: access did not open, close or show, so check the page for access that is still open. journalctl -u tsjit there has the cause.";
+                };
+              }
+              {
+                alert = "TsjitMetricsMissing";
+                # Both counters exist from the start.
+                expr = ''up{job="tsjit"} == 1 unless on (instance) (tsjit_notify_errors_total and on (instance) tsjit_tailscale_errors_total)'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "tsjit scrape is up but an error metric is absent";
+                  description = "The metric names have changed; TsjitFailing is blind until the rule is updated.";
                 };
               }
               {

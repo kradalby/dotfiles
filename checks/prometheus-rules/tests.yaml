@@ -1113,6 +1113,54 @@ tests:
               summary: "tsrestic scrape of restic-giga is up but tsrestic_rejects_total is absent"
               description: "The metric names have changed; TsresticStoreErrors and TsresticRefusals are blind until the rules are updated."
 
+  # One failure is enough: a person waits for each request.
+  - name: tsjit cannot tell people, or cannot reach Tailscale
+    interval: 1m
+    input_series:
+      - series: 'tsjit_notify_errors_total{job="tsjit", instance="tsjit:80", host="tsjit", target="ts1p-giga"}'
+        values: "0x30 1x90"
+      - series: 'tsjit_tailscale_errors_total{job="tsjit", instance="tsjit:80", host="tsjit", target="ts1p-giga"}'
+        values: "0x120"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: TsjitFailing
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: TsjitFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              kind: notify
+              host: tsjit
+              target: ts1p-giga
+            exp_annotations:
+              summary: "tsjit fails on ts1p-giga (notify)"
+              description: "notify: Discord did not take a request, so nobody heard of it. tailscale: access did not open, close or show, so check the page for access that is still open. journalctl -u tsjit there has the cause."
+      - eval_time: 110m
+        alertname: TsjitFailing
+        exp_alerts: []
+
+  - name: tsjit metric-rename canary, per metric
+    interval: 1m
+    input_series:
+      - series: 'up{job="tsjit", instance="tsjit:80", host="tsjit", target="ts1p-giga"}'
+        values: "1x30"
+      - series: 'tsjit_notify_errors_total{job="tsjit", instance="tsjit:80", host="tsjit", target="ts1p-giga"}'
+        values: "0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: TsjitMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: tsjit
+              instance: tsjit:80
+              host: tsjit
+              target: ts1p-giga
+            exp_annotations:
+              summary: "tsjit scrape is up but an error metric is absent"
+              description: "The metric names have changed; TsjitFailing is blind until the rule is updated."
+
   # Litestream: sync errors page; and the sloth SLI records the right ratio
   # (1 error/min against 2 ops/min = 0.5).
   - interval: 1m
