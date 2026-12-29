@@ -20,13 +20,12 @@ counts only while the device carries a posture attribute. tsjit, a separate app,
 sets that attribute when a person approves, and Tailscale removes it when the
 time is up. The two apps never talk to each other.
 
-| What              | Where                                                |
-| ----------------- | ---------------------------------------------------- |
-| Program           | `pkgs/mcp-gate`                                      |
-| Service           | `modules/mcp-gate.nix`                               |
-| Hub groups        | `machines/core.oracldn/mcphub.nix`                   |
-| Grants            | `tailscale/policy.hujson` in the infrastructure repo |
-| Scrape and alerts | `machines/core.oracldn/monitoring.nix`               |
+| What                | Where                                                |
+| ------------------- | ---------------------------------------------------- |
+| Program and service | <https://github.com/kradalby/mcp-gate>               |
+| Hub groups          | `machines/core.oracldn/mcphub.nix`                   |
+| Grants              | `tailscale/policy.hujson` in the infrastructure repo |
+| Scrape and alerts   | `machines/core.oracldn/monitoring.nix`               |
 
 ## Who gets what
 
@@ -42,80 +41,15 @@ posture condition.
 Until tsjit runs, the dev boxes have their approval columns always open and
 Hermes does without.
 
-## The grants
+## Changing it
 
-The capability is `kradalby.no/cap/mcphub`, on `tag:mcp-gate`:
-
-| Field    | Meaning                                                                                                  |
-| -------- | -------------------------------------------------------------------------------------------------------- |
-| `groups` | hub groups this caller may use, by exact name                                                            |
-| `ask`    | closed groups this caller can ask for, by level. Gives no right; the gate uses it to say what to ask for |
-| `admin`  | `true` gives every group, the dashboard and the hub's own API                                            |
-
-Grants add up: a caller has the `groups` of all grants that count at that moment.
-
-```json
-{
-  "src": ["tag:assistant"],
-  "dst": ["tag:mcp-gate"],
-  "ip": ["tcp:443"],
-  "app": {
-    "kradalby.no/cap/mcphub": [
-      {
-        "groups": ["dev", "research"],
-        "ask": { "elevated": ["picnic-write"], "critical": ["mail-write"] }
-      }
-    ]
-  }
-}
-```
-
-Open only while `elevated` is approved:
-
-```json
-{
-  "src": ["tag:assistant"],
-  "srcPosture": ["posture:jit-elevated"],
-  "dst": ["tag:mcp-gate"],
-  "ip": ["tcp:443"],
-  "app": {
-    "kradalby.no/cap/mcphub": [{ "groups": ["picnic-write"] }]
-  }
-}
-```
-
-A mistake never opens anything. A misspelled group matches nothing. A value that
-does not parse, such as `"group"` for `"groups"`, refuses that caller everything
-and raises `MCPGateRightsUnknown`.
-
-The gate knows groups, not tools. To limit tools, give the hub a smaller group in
-`mcphub.nix`. A tool limit does not limit prompts and resources, so the helper
-there closes those too.
-
-## The rules
-
-The gate asks Tailscale who calls on every request and keeps no state, so a right
-that ends stops the next call, also in a session that is already open. A call that
-already runs may finish.
-
-1. `/mcp/<group>`, with the group in `groups`: forward.
-2. The group is only in `ask`: connecting and listing still work, so no client
-   needs a restart after an approval. A tool call gets the refusal below, as a tool
-   error. Everything else gets an MCP error.
-3. The group is in neither: 403.
-4. Every other path, such as the dashboard, needs `admin`. Only `/healthz` is
-   open. `/debug` and `/metrics` belong to `kra/web` and need its own capability.
-5. Any doubt or failure is a refusal.
-
-```
-NOT RUN: picnic-write is closed for this device.
-Ask tsjit for "elevated" with its tool request_access, and give your reason.
-Then call this tool again.
-```
-
-The gate reads a request body only in rule 2. It then forwards its own copy of what
-it checked, never the caller's bytes or method headers, so the hub cannot read the
-request differently. It logs device, group and outcome, never arguments.
+- Grants and their fields, and the rules of the gate: the README of
+  [mcp-gate](https://github.com/kradalby/mcp-gate).
+- A value that does not parse refuses its caller everything and raises
+  `MCPGateRightsUnknown`.
+- The gate knows groups, not tools. To limit tools, give the hub a smaller group in
+  `mcphub.nix`. A tool limit does not limit prompts and resources, so the helper there
+  closes those too.
 
 ## Limits
 

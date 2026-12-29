@@ -84,7 +84,6 @@ in
   github-star-feed = callGo ../github-star-feed { };
 
   energyd = callGo ../energyd { };
-  mcp-gate = callGo ../mcp-gate { };
 
   dashboards = callGo ../dashboards { };
 

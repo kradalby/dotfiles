@@ -38,6 +38,7 @@ let
       "kra"
       "libdns-gigahost"
       "map.kradalby.no"
+      "mcp-gate"
       "munin"
       "nefit-go"
       "nefit-homekit"

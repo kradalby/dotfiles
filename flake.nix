@@ -143,6 +143,7 @@
                 homewizard-p1-exporter.nixosModules.default
                 ghdl.nixosModules.default
                 asparges-beta.nixosModules.default
+                mcp-gate.nixosModules.default
               ];
             };
 
@@ -505,7 +506,6 @@
           go-oci-usage-exporter = pkgs.oci-usage-exporter;
           go-github-star-feed = pkgs.github-star-feed;
           go-energyd = pkgs.energyd;
-          go-mcp-gate = pkgs.mcp-gate;
           go-dashboards = pkgs.dashboards;
           go-authkey = pkgs.authkey;
           go-rnb = pkgs.rnb;
