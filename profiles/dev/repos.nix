@@ -50,6 +50,7 @@ let
       "terraform-provider-gigahost"
       "ts1p"
       "tscap"
+      "tsjit"
       "tsnixcache"
       "tsrestic"
       "wc3ts"
