@@ -2142,6 +2142,17 @@ in
                   description = "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on core-oracldn.";
                 };
               }
+              # A typo in one grant locks that caller out, and only the gate knows.
+              {
+                alert = "MCPGateRightsUnknown";
+                expr = ''increase(mcp_gate_requests_total{outcome="unknown"}[15m]) > 0'';
+                for = "5m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "mcp-gate refuses a caller whose rights it cannot read";
+                  description = "A kradalby.no/cap/mcphub value in the tailnet policy does not parse, or tailscaled does not say who calls. journalctl -u mcp-gate on core-oracldn names the device and the error.";
+                };
+              }
               {
                 alert = "LitestreamReplicaOpErrors";
                 expr = "increase(litestream_replica_operation_errors_total[15m]) > 0";
