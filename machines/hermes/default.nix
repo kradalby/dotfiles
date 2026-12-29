@@ -40,10 +40,10 @@
   services.rex.loginServer.enable = false;
 
   services.tailscale = {
-    # backup-client: its own restic repos (restic.nix).
+    # bk-hermes: its own restic repos (restic.nix).
     tags = [
       "tag:assistant"
-      "tag:backup-client"
+      "tag:bk-hermes"
     ];
     # An untrusted agent must not route for the tailnet or reach subnets, and
     # needs no web client; replaces the fleet's exit-node/connector defaults.
