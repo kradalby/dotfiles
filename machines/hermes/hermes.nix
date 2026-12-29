@@ -88,16 +88,22 @@ let
       ] (_: "free");
     };
 
-    # v1: every default hub group. Groups are no boundary (svc:mcp is);
-    # untrusted ones ask per call and are refused in cron. Only research is
-    # read-only enough to run ungated; personal can order groceries.
-    mcp_servers = lib.mapAttrs' (
-      g: _:
-      lib.nameValuePair "hub-${g}" {
-        url = "${hub.url}/mcp/${g}";
-        trust = if g == "research" then "full" else "untrusted";
-      }
-    ) hub.groups;
+    # The groups that the tailnet policy gives tag:assistant on mcp-gate.
+    # Untrusted ones ask per call and are refused in cron. Only research is
+    # read-only enough to run ungated.
+    mcp_servers =
+      lib.genAttrs'
+        [
+          "dev"
+          "research"
+        ]
+        (
+          g:
+          lib.nameValuePair "hub-${g}" {
+            url = "${hub.url}/mcp/${g}";
+            trust = if g == "research" then "full" else "untrusted";
+          }
+        );
 
     # Behind Tailscale Serve; public_url turns on the auth gate (tsidp SSO).
     webapp = {
