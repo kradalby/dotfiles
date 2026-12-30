@@ -973,9 +973,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsfido",
-    "rev": "b921ae47127443942e97979ac621a876ba851452",
-    "narHash": "sha256-nj1wOztSJjSqk5DJRrj6Zq4YcFGzmMjzIYh3rNwkVO0=",
-    "lastModified": 1798528188,
+    "rev": "0f098794c0a378f890958ab5f96f5876cbb49e3b",
+    "narHash": "sha256-+fUZTA52uHpOZ6VUdTTULAWBW6b4EPVZUAdrfybtzG0=",
+    "lastModified": 1798585881,
     "public": true
   },
   "tsidp": {
