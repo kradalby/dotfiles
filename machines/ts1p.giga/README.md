@@ -42,10 +42,9 @@ half a minute more, for its certificate.
 ## tsjit
 
 [tsjit](https://github.com/kradalby/tsjit) asks a person before a device gets more
-access, at `https://tsjit.dalby.ts.net`. It runs here because root on its host can
-approve everything, and an approval never opens this host. dev.ldn is the
-exception until it needs approvals too: it deploys here as root, so its agents can
-go around tsjit. Who may ask and approve is in
+access, at `https://tsjit.dalby.ts.net`. Root on this host can approve everything,
+so whoever gets root here can go around tsjit. Today that includes the agents on
+dev.ldn, which deploys here. Who may ask and approve is in
 `tailscale/policy.hujson` in the infrastructure repo.
 
 It stays off until these exist. Make each one with `ragenix`:
