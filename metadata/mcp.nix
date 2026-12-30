@@ -1,4 +1,4 @@
-# MCPHub on core.oracldn (machines/core.oracldn/mcphub.nix) serves each group at
+# MCPHub on mcp.giga (machines/mcp.giga/mcphub.nix) serves each group at
 # <url>/mcp/<group>, through mcp-gate (mcp-gate.md there), where the tailnet
 # policy names the groups each caller may use. The hub builds its groups from this list and personal
 # clients (home/mcp.nix) register one entry per default group, so a server added

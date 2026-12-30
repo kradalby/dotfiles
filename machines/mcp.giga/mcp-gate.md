@@ -23,7 +23,7 @@ time is up. The two apps never talk to each other.
 | What                | Where                                                |
 | ------------------- | ---------------------------------------------------- |
 | Program and service | <https://github.com/kradalby/mcp-gate>               |
-| Hub groups          | `machines/core.oracldn/mcphub.nix`                   |
+| Hub groups          | `machines/mcp.giga/mcphub.nix`                       |
 | Grants              | `tailscale/policy.hujson` in the infrastructure repo |
 | Scrape and alerts   | `machines/core.oracldn/monitoring.nix`               |
 
@@ -56,9 +56,9 @@ The policy still leaves the approval columns of dev.ldn always open.
 
 ## Limits
 
-- It does not stop anyone with root on core.oracldn, or an edit of the recipe files
+- It does not stop anyone with root on mcp.giga, or an edit of the recipe files
   on the hosts that hold them.
 - It is a plain tailnet device and not a Tailscale Service, because it must know who
   calls. There is one instance.
-- A rebuild of core.oracldn needs a new tailnet key, since the state directory is not
+- A rebuild of mcp.giga needs a new tailnet key, since the state directory is not
   backed up.

@@ -27,7 +27,7 @@ let
   # Physical KVMs, keyed by the group name suffix. Each gets a hub-only group
   # (kvm-<name>), absent from metadata groups, so no client loads one by
   # default: a session opts in with `mcp-hub kvm-<name>` (home/mcp.nix).
-  # Tailnet names; the hub reaches them via the core-oracldn -> tag:kvm grant.
+  # Tailnet names; the hub reaches them via the tag:mcphub -> tag:kvm grant.
   comets = {
     studio-ldn = {
       host = "studio-ldn-kvm";
@@ -49,7 +49,7 @@ let
   kvms = lib.attrNames comets ++ lib.attrNames nanokvms;
 
   servers = {
-    grafana = local 63471;
+    grafana = own "http://grafana-mcp.dalby.ts.net/mcp";
     # TODO: community MCP — check periodically for an official alternative
     picnic = local 63470 // {
       # It answers the newer protocol's probe with HTTP 500, not 4xx, so the
@@ -62,7 +62,7 @@ let
     rex = remote "https://www.superlogical.com/rex/community-mcp";
     context7 = remote "https://mcp.context7.com/mcp";
     exa = remote "https://mcp.exa.ai/mcp";
-    umami = local config.services.umami.settings.PORT // {
+    umami = own "http://umami-mcp.dalby.ts.net/mcp" // {
       headers.Authorization = "Bearer \${UMAMI_API_KEY}";
     };
     # github-mcp-server's http mode takes the token per request.
@@ -298,10 +298,6 @@ in
     };
   };
 
-  services.umami.settings.MCP_ENABLED = "1";
-  # Umami's vhost is public; its MCP is for the hub on loopback only.
-  services.nginx.virtualHosts."umami.kradalby.no".locations."/mcp".return = "404";
-
   systemd.services = {
     mcphub.restartTriggers = map (name: config.age.secrets.${name}.file) (
       [ "mcphub-env" ] ++ nanokvmSecrets
@@ -317,15 +313,14 @@ in
     mcp-uptime-kuma = unit "${lib.getExe pkgs.mcp-uptime-kuma} -t streamable-http" {
       HOST = "127.0.0.1";
       PORT = "63477";
-      UPTIME_KUMA_URL = "http://127.0.0.1:${toString config.services.uptime-kuma.settings.PORT}";
+      UPTIME_KUMA_URL = "https://uptime.kradalby.no";
       UPTIME_KUMA_READ_ONLY = "true";
     } "mcphub-uptime-kuma";
     mcp-freshrss = unit (proxied 63478 pkgs.freshrss-mcp) {
-      # The container's health vhost, which proxies the Google Reader API to this host only.
-      FRESHRSS_URL = "http://${config.containers.freshrss.localAddress}:63468";
+      FRESHRSS_URL = "http://rss-api.dalby.ts.net";
       FRESHRSS_READ_ONLY = "true";
     } "mcphub-freshrss";
-    # --no-local: local diagnostics would describe core, not the caller.
+    # --no-local: local diagnostics would describe this host, not the caller.
     mcp-tailscale =
       unit "${lib.getExe pkgs.tailscale-mcp} --http 127.0.0.1:63479 --no-local" { }
         "mcphub-tailscale";

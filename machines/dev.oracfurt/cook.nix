@@ -21,7 +21,7 @@ in
   systemd.services.cook-server.environment.COOK_CORS_ORIGIN = "http://cook.dalby.ts.net,http://cook";
 
   # cook-mcp speaks stdio only; mcp-proxy serves it at /mcp for MCPHub on
-  # core.oracldn. It runs as cook-server so it edits the one synced collection.
+  # mcp.giga. It runs as cook-server so it edits the one synced collection.
   # A Tailscale Service, not a tailnet port: dev nodes reach each other on all
   # ports, and only the hub may reach these unauthenticated write tools.
   services.tailscale.services.cook-mcp.endpoints."tcp:443" =
