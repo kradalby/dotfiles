@@ -565,9 +565,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "leidenquiz",
-    "rev": "d161003c962cea5693e47c30480d3710d86631f9",
-    "narHash": "sha256-EJ+d/WM/7yQU+uL/JHGNMk8Qi98EN4ztCoa/2e0IqEk=",
-    "lastModified": 1798661729,
+    "rev": "010a1403c4ff2be55a443d13f81c1c94766a5ac2",
+    "narHash": "sha256-5SrN+KEVC3cIoP2MAuTVvrqT0Y6v0Fca4zhV6A+mZSM=",
+    "lastModified": 1798665640,
     "public": true
   },
   "mcp-gate": {
