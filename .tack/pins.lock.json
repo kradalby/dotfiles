@@ -44,6 +44,7 @@
     "kranix": "github:kradalby/kranix",
     "krapage": "github:kradalby/kra",
     "leidenquiz": "github:kradalby/leidenquiz",
+    "mcp-gate": "github:kradalby/mcp-gate/initial",
     "mcp-picnic": "github:ivo-toby/mcp-picnic",
     "mcp-remote": "github:geelen/mcp-remote",
     "mcp-uptime-kuma": "github:DavidFuchs/mcp-uptime-kuma",
@@ -92,9 +93,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "asparges",
-    "rev": "55b7bc615578952443336a7c7e75375ea2186335",
-    "narHash": "sha256-uCo3RMSHMttuma9aeaN3Tg+mnKkoU7lwzQEVJdHrN/o=",
-    "lastModified": 1798392311,
+    "rev": "24ac06c96205d0a0cd619804bf326e22b2f09a19",
+    "narHash": "sha256-k0IYR/i7uoxEmsQMTZTE8k0aN7efjYwfQmI+2OWvysc=",
+    "lastModified": 1798569031,
     "public": true
   },
   "asparges-beta": {
@@ -351,18 +352,18 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "garnixlogs",
-    "rev": "69221535931aa0465f8d678c849530dcf4601165",
-    "narHash": "sha256-2b5ncwXwR09U9CxSWaVT4sdoX3T/wNAgAZn7fY2VdlY=",
-    "lastModified": 1798285241,
+    "rev": "395fbd3358606753dae951ae70926cb39b6dec1d",
+    "narHash": "sha256-/1YOmkTF5ZduevJ1H+koUB99eO+OJtHP8NLsMgx78Wo=",
+    "lastModified": 1798568983,
     "public": true
   },
   "ghdl": {
     "type": "github",
     "owner": "kradalby",
     "repo": "ghdl",
-    "rev": "73b4d1d1554bb9edceb301a6684b9d926979a337",
-    "narHash": "sha256-Wj+Gt8Cs0WQyNRt7+gdrwUf8Hnx+cTey4YJSd8wmJbM=",
-    "lastModified": 1798285326,
+    "rev": "25a65d69a378c2d3b8c9655b0f26b984de9d62eb",
+    "narHash": "sha256-3PgZc9IwmM1uiDJtDHqreDgEcNIy9L3Bepd21OooMV8=",
+    "lastModified": 1798568991,
     "public": true
   },
   "github-coauthors.nvim": {
@@ -522,9 +523,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "hvor",
-    "rev": "75c431467a67ec2f075c10a7bd46b61d7deb4d83",
-    "narHash": "sha256-CkgsjAPZTKCe1e/lgwcomxzNQGfTB4fFFZdPjx3JHzw=",
-    "lastModified": 1798285257,
+    "rev": "655e95f88f76abad025b0f442ff58fc9f5fb90d5",
+    "narHash": "sha256-HQYBln333qXp/XOLdnhYpGIDwA4V/ygZRKWpY1/0cQ4=",
+    "lastModified": 1798568999,
     "public": true
   },
   "isponsorblocktv": {
@@ -555,18 +556,27 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "kra",
-    "rev": "fcbfd69574f492be195e1f2cab66af45001dfcae",
-    "narHash": "sha256-PWNa6CPFtadqJP5EhhbydvC/0ViuqoGjQOk+y9QNYhA=",
-    "lastModified": 1798285249,
+    "rev": "d5b48a3764a82008ad16bc5d245e61a7ee7c122a",
+    "narHash": "sha256-RNAKjYIy6q926/ZAAeiRwAGTO1HL7gY2EZ5zo888hOY=",
+    "lastModified": 1798565424,
     "public": true
   },
   "leidenquiz": {
     "type": "github",
     "owner": "kradalby",
     "repo": "leidenquiz",
-    "rev": "367fc713750123accdfed130258e931a47c5e3ca",
-    "narHash": "sha256-AgmARMnXxU1QYY7lxrl1ni0xgeEsOM2p4YL5YIJT/Nk=",
-    "lastModified": 1798285308,
+    "rev": "0654dd303dc7eda4124703777ae627fa0db5fe0b",
+    "narHash": "sha256-F+ojf8RCtnU2My9/5MbUWHpUkq8Dl2i1/bvVXZbiyKc=",
+    "lastModified": 1798569761,
+    "public": true
+  },
+  "mcp-gate": {
+    "type": "github",
+    "owner": "kradalby",
+    "repo": "mcp-gate",
+    "rev": "8b55cfde067a983fdc0f9491be1acee5cc365d07",
+    "narHash": "sha256-9RhiYJMANq2e3jhdyF+KmYICIOqXPuNZTsyMcP5aLzQ=",
+    "lastModified": 1798576733,
     "public": true
   },
   "mcp-picnic": {
@@ -657,9 +667,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "nefit-homekit",
-    "rev": "cad30c3ddb7c94556496fed61189d5fc28eeddda",
-    "narHash": "sha256-DL6nuLf/afGpoU8zadnRzg9+Dp/D9wKoZLfXbQDXOtA=",
-    "lastModified": 1798053875,
+    "rev": "98bee318cd9288c398e4f0edc3daa04edc69f2b1",
+    "narHash": "sha256-BY5ANArwrFQIDFvV8ocwLyTCTEMR3ahqvNnLJlAc3VY=",
+    "lastModified": 1798569007,
     "public": true
   },
   "nix-index-database": {
@@ -937,9 +947,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tasmota-homekit",
-    "rev": "3582284efd06ebfe4954748f38bcfb19a6d3c2a6",
-    "narHash": "sha256-4y0+OvN9ZMofR4Il1GNlH225ViMB88q6dPNh8nqE9yc=",
-    "lastModified": 1798285299,
+    "rev": "53273ac1be9fe837bd568e2aff96eb365e20c232",
+    "narHash": "sha256-e96GKg5PxbUOSIgOkJgJtkx9L3zedMvds/uvytoBq1k=",
+    "lastModified": 1798571351,
     "public": true
   },
   "treefmt-nix": {
@@ -1037,9 +1047,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "z2m-homekit",
-    "rev": "56db3e0b93c9c53aeb93922df328885b9890a862",
-    "narHash": "sha256-/bpKe6RB5diWAR1SWTLQrjMJSKZetOY0s4nbhbQauSg=",
-    "lastModified": 1798286107,
+    "rev": "2ee9f30934af44480b04efae763a26bb1158ac34",
+    "narHash": "sha256-huQcorzvUo5MbPYCwXV6QQ8Z51+sbTtBKhxmdeDn2u0=",
+    "lastModified": 1798571628,
     "public": true
   }
 }

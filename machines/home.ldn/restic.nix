@@ -20,11 +20,15 @@ in
     tjoda = mkJob "tjoda";
     ldn = mkJob "ldn";
     # Offsite through tsrestic on storage.giga (no Jotta credentials here), which
-    # refuses to delete, so it cannot prune from here. The repo name is opaque —
-    # house convention, nothing host-identifying on the provider side.
+    # refuses to delete: it prunes by its own rules when this host asks. The repo
+    # name is opaque: house convention, nothing host-identifying on the provider
+    # side.
     jotta = mkJob "jotta" // {
       repository = "rest:http://restic-giga.dalby.ts.net/jotta/bd1468c246bc9f509f8f423c32e86811/";
       pruneOpts = [ ];
+      # TODO: turn on once tsrestic holds on to the list of snapshots during a prune.
+      # Until then a wrong list from Jotta could cost all data of the repository.
+      serverPrune = false;
       # Jotta egress is paid/slow: verify metadata only, monthly. The REST
       # repos get the read-data checks.
       check = {

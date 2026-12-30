@@ -36,6 +36,8 @@ let
       {
         name = "cook";
         tools = [ "list_recipes" ];
+        prompts = [ ];
+        resources = [ ];
       }
     ];
   };
@@ -80,10 +82,13 @@ pkgs.testers.runNixOSTest {
             "--port=${toString cookPort}"
             "-e"
             "COOK_RECIPES_DIR"
-            "${recipes}"
+            "/var/lib/cook-mcp"
             "--"
             (lib.getExe pkgs.cook-mcp)
           ];
+          # Writable, so that a write tool that gets through leaves a file.
+          ExecStartPre = "${pkgs.coreutils}/bin/install -m 644 ${recipes}/Pancakes.cook /var/lib/cook-mcp/";
+          StateDirectory = "cook-mcp";
           DynamicUser = true;
         };
       };
@@ -204,6 +209,19 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a group entry can narrow a server to some tools"):
         assert [n.split("-", 1)[-1] for n in tools("narrow")] == ["list_recipes"]
+        assert rpc("narrow", "prompts/list")["prompts"] == []
+        assert rpc("narrow", "resources/list")["resources"] == []
+        assert rpc("personal", "prompts/list")["prompts"] != []
+
+    with subtest("a narrowed group refuses a write that is switched on"):
+        name = next(n for n in tools("personal") if n.endswith("write_menu"))
+        call = {"name": name, "arguments": {"path": "Week.menu", "content": "Monday:\n- @./Pancakes{}\n"}}
+        out = rpc("narrow", "tools/call", call)
+        assert out["isError"], out
+        machine.fail("test -e /var/lib/cook-mcp/Week.menu")
+        out = rpc("personal", "tools/call", call)
+        assert not out.get("isError"), out
+        machine.succeed("test -e /var/lib/cook-mcp/Week.menu")
 
     with subtest("a server owned by no user serves tools without the hub's secrets"):
         assert any(n.endswith("list_recipes") for n in tools("extra"))

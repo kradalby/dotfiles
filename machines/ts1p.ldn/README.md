@@ -11,21 +11,6 @@ Two tailnet nodes: `ts1p-ldn` is the host, `setec-ldn` is ts1p. The identity of
 ts1p.giga has its own token for the same vault, in `secrets/ts1p-giga-env.age`,
 and the nodes `ts1p-giga` and `setec-giga`.
 
-## Join setec-ldn again
-
-This makes `setec-ldn` the younger node, so ts1p.giga is primary again. ts1p.giga
-must serve `setec` first.
-
-1. A new key, in the infrastructure repo:
-   `tofu apply -replace='tailscale_tailnet_key.setec["ldn"]'`, then
-   `tofu output -json setec_authkeys`. Put it in `ts1p-op-token.age` as
-   `TS_AUTHKEY`.
-2. Remove the node `setec-ldn` from the tailnet, else the new one gets another
-   name.
-3. On this host, `systemctl stop ts1p` and move `/var/lib/ts1p/tsnet` away.
-4. Deploy. Put the new device id in `tailscale/device_tags.tf` in the
-   infrastructure repo.
-
 ## Revoke setec's access to 1Password
 
 When this host, a copy of its disk or the token may be in the wrong hands. The

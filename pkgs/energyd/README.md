@@ -36,13 +36,19 @@ systemctl start energyd-backfill
 
 It goes back to the contract start, newest day first, at about one NextEnergy call per 5 seconds, and stops at the first failure. Starting it again resumes at the newest missing day. It waits if the service logged in during the last hour.
 
-## When `EnergydApiVersionChanged` fires
+A poll already fills gaps in the last 60 days, for prices the last 7. Only a longer outage needs this.
 
-A stale `apiVersion` answers HTTP 200 with empty data. To fix it:
+## When NextEnergy changes its app
 
-1. Fetch `https://mijn.nextenergy.nl/Mobile_EnergyNext/moduleservices/moduleinfo` and find the action's versioned screen script.
-2. Read the new `apiVersion` from the `callDataAction` or `callServerAction` call in that script.
-3. Update the `action` table in `nextenergy/client.go`.
+A stale `apiVersion` answers HTTP 200 with empty data. energyd then reads the new one from the app's public scripts, logs `adopted a new NextEnergy apiVersion` and goes on. The versions in `nextenergy/client.go` are only the first ones tried.
+
+A new version can come with a new answer. energyd refuses a reply that lacks a field it reads, and stores nothing from it.
+
+`EnergydProtocolChanged` means it could not adapt. The log names the action or field. To fix it:
+
+1. Fetch `https://mijn.nextenergy.nl/Mobile_EnergyNext/moduleservices/moduleinfo` and find the screen's current script under `manifest.urlVersions`. A renamed screen usually has a new suffix, such as `_v3`.
+2. Find the action's `callDataAction` or `callServerAction` in that script, and its reply fields in the `.model.js` scripts.
+3. Update the `action` and the fields it needs in `nextenergy/client.go`.
 
 ## Weather
 

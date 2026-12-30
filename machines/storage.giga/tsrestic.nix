@@ -21,12 +21,27 @@
     authKeyFiles.home = config.age.secrets.tsrestic-giga-tskey.path;
     loginTokenFiles.Jotta = config.age.secrets.tsrestic-giga-jotta.path;
 
-    # Test repository, which monitoring reads. No host's data.
-    prune.probe = {
-      tailnet = "home";
-      store = "jotta";
-      repo = "probe";
-      keep.within = "7d";
+    prune = {
+      # Test repository, which monitoring reads. No host's data.
+      probe = {
+        tailnet = "home";
+        store = "jotta";
+        repo = "probe";
+        keep.within = "7d";
+      };
+      home-ldn = {
+        tailnet = "home";
+        store = "jotta";
+        repo = "bd1468c246bc9f509f8f423c32e86811";
+        # A client can push out what only the counts keep, so `within` is the
+        # time there is to notice a break-in.
+        keep = {
+          within = "30d";
+          weekly = 5;
+          monthly = 12;
+          yearly = 75;
+        };
+      };
     };
   };
 

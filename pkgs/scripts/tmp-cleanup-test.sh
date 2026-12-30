@@ -87,6 +87,9 @@ mkdir -p "$tasks"/{idle,live/inputs,open,broken} "$cache/yarn" "$HOME/e2e-tmp" "
 git init -q "$tasks/repo/nested"
 echo 'gitdir: /nonexistent' >"$tasks/broken/.git"
 ln -s "$cache/yarn" "$tasks/link"
+mkdir -p "$tasks/gomod/pkg@v1"
+touch "$tasks/gomod/pkg@v1/file.go"
+chmod a-w "$tasks/gomod/pkg@v1" "$tasks/gomod/pkg@v1/file.go"
 find "$HOME" "$ROOT/tmp/go-build-old" -exec touch -h -d '30 days ago' {} +
 echo x >"$tasks/live/fresh"
 touch -d '30 days ago' "$tasks/live"
@@ -98,6 +101,8 @@ out=$(bash "$ROOT/cleanup.sh" --scratch-only -v)
 echo 'ok   scratch dry-run removes nothing'
 
 bash "$ROOT/cleanup.sh" --scratch-only -y -f 0 >/dev/null
+[[ ! -e "$tasks/gomod" ]]
+echo 'ok   read-only module cache goes'
 [[ ! -e "$tasks/idle" && -d "$tasks/live/inputs" && -d "$tasks/open" ]]
 [[ -d "$tasks/repo/nested/.git" && -f "$tasks/broken/.git" && -L "$tasks/link" ]]
 [[ -d "$ROOT/tmp/go-build-old" && -d "$cache/yarn" && -d "$HOME/e2e-tmp" ]]

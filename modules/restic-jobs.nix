@@ -89,6 +89,12 @@ let
         description = "Options passed to `restic forget --prune`.";
       };
 
+      serverPrune = mkEnableOption ''
+        the weekly prune by the tsrestic server that has the repository. The
+        server has the keep rules (`services.tsrestic.prune`), and this host
+        only asks, so `pruneOpts` must be empty
+      '';
+
       initialize = mkOption {
         type = types.bool;
         default = false;
@@ -224,6 +230,11 @@ let
           {
             assertion = repository != null;
             message = "services.restic.jobs.${jobName} requires either `repository` or `site`.";
+          }
+          {
+            assertion =
+              jobCfg.serverPrune -> jobCfg.pruneOpts == [ ] && hasPrefix "rest:http://" (toString repository);
+            message = "services.restic.jobs.${jobName}.serverPrune needs a rest:http:// `repository` and no `pruneOpts`.";
           }
         ];
 

@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
@@ -7,6 +8,18 @@
 with lib;
 let
   cfg = config.services.restic.jobs;
+
+  prunes = jobCfg: jobCfg.enable && (jobCfg.pruneOpts != [ ] || jobCfg.serverPrune);
+
+  # https, because the call carries the password of the repository.
+  serverPruneCommand =
+    jobName:
+    let
+      backup = config.services.restic.backups.${jobName};
+      url = "https://" + removeSuffix "/" (removePrefix "rest:http://" backup.repository);
+      tsrestic = inputs.tsrestic.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    in
+    "${getExe tsrestic} prune --password-file ${backup.passwordFile} ${url}";
 
   # Fleet identity is <host>-<site> (core-tjoda, dev-ldn) — the same name the
   # tailnet and every scrape target uses. NEVER the bare hostName: `core`,
@@ -208,7 +221,7 @@ in
       (mapAttrs' (
         jobName: jobCfg:
         nameValuePair "restic-prune-${jobName}" (
-          mkIf (jobCfg.enable && jobCfg.pruneOpts != [ ]) {
+          mkIf (prunes jobCfg) {
             description = "restic forget --prune for ${jobName}";
             # Pruning repacks the repo, so it runs weekly here — never as part
             # of the hourly backups (that would mean 24 repacks/day, paid
@@ -223,14 +236,26 @@ in
             after = [ "network-online.target" ];
             wants = [ "network-online.target" ];
             environment.TMPDIR = "/var/cache/restic-backups-${jobName}";
+            startLimitBurst = mkIf jobCfg.serverPrune 2;
+            startLimitIntervalSec = mkIf jobCfg.serverPrune (3 * 24 * 60 * 60);
             serviceConfig = {
               Type = "oneshot";
               CacheDirectory = "restic-backups-${jobName}";
               User = config.services.restic.backups.${jobName}.user;
-              TimeoutStartSec = "24h";
+              # The server gives up after 24h, and its answer says why.
+              TimeoutStartSec = if jobCfg.serverPrune then "26h" else "24h";
               # pruneOpts entries are pre-split shell words ("--keep-daily 7");
               # systemd word-splits ExecStart the same way.
-              ExecStart = "/run/current-system/sw/bin/restic-${jobName} forget --prune --retry-lock=12h ${concatStringsSep " " jobCfg.pruneOpts}";
+              ExecStart =
+                if jobCfg.serverPrune then
+                  serverPruneCommand jobName
+                else
+                  "/run/current-system/sw/bin/restic-${jobName} forget --prune --retry-lock=12h ${concatStringsSep " " jobCfg.pruneOpts}";
+            }
+            // optionalAttrs jobCfg.serverPrune {
+              Restart = "on-failure";
+              # By then the server removes a lock that a crash left.
+              RestartSec = "40min";
             };
           }
         )
@@ -291,7 +316,7 @@ in
       (mapAttrs' (
         jobName: jobCfg:
         nameValuePair "restic-prune-${jobName}" (
-          mkIf (jobCfg.enable && jobCfg.pruneOpts != [ ]) {
+          mkIf (prunes jobCfg) {
             wantedBy = [ "timers.target" ];
             timerConfig = {
               # Wednesday, away from the Monday check window (see the unit).

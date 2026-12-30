@@ -9,10 +9,35 @@ it, each also under the name of its own node:
 | ts1p.giga               | `setec-giga` | primary |
 | [ts1p.ldn](../ts1p.ldn) | `setec-ldn`  | standby |
 
-The primary is the host whose node joined the tailnet first. Tailscale has no
-other setting for it. All clients use the primary while it is up. When its node
-goes offline or ts1p stops, the other host takes over, and open connections break.
-A ts1p that runs but answers with errors keeps the traffic.
+All clients use one host at a time. We want that to be ts1p.giga, but Tailscale has
+no setting for it: the docs say that the node that joined first is primary, and our
+tests say otherwise. The host in use keeps the traffic until it fails, and the host
+that takes over then keeps it, also after the first one is back. Only a short
+absence, like a restart of ts1p in a deploy, gives it back by itself.
+
+See which host serves, by comparing start times:
+
+```sh
+for name in setec setec-giga setec-ldn; do
+  echo "$name $(curl -s https://$name.dalby.ts.net/metrics | grep ^process_start)"
+done
+```
+
+To give the traffic back to ts1p.giga, stop ts1p on ts1p.ldn for a minute. That is
+one more failover:
+
+```sh
+ssh root@ts1p-ldn 'systemctl stop ts1p; sleep 60; systemctl start ts1p'
+```
+
+A failover takes:
+
+- ts1p stops or crashes: about 15 seconds.
+- the VM or its network is gone: about 35 seconds.
+
+Requests in that time fail, and clients must retry. A ts1p that runs but answers
+with errors keeps the traffic. A host that serves `setec` for the first time needs
+half a minute more, for its certificate.
 
 ## tsjit
 
@@ -71,6 +96,4 @@ Nothing here is backed up. Follow
    SETEC_SERVER=https://setec-giga.dalby.ts.net secret -v <name> >/dev/null
    ```
 
-5. ts1p.ldn is now the older node, so it is primary.
-   [Join it again](../ts1p.ldn/README.md#join-setec-ldn-again) to make this host
-   primary.
+5. ts1p.ldn serves the traffic now. Give it back, as above.

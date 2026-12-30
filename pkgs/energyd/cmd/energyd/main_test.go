@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func TestMetricsExposeSnapshot(t *testing.T) {
 		TodayEUR: 3, MonthEUR: 90, NewestDay: 1793314800, NewestDayEUR: 4,
 		Mean30dEURPerKWh: 0.33, ComputedErrorRatio: 0.002,
 		Estimate: ledger.Estimate{Reliable: true, YearCostEUR: 2000, SettlementEUR: -400, CurrentAdvanceEUR: 150},
-	}, sourceState{loginBlocked: true, apiVersionChanged: true, logins: 2})
+	}, sourceState{loginBlocked: true, protocolChanged: true, logins: 2})
 
 	require.InDelta(t, 0.4, testutil.ToFloat64(m.price.WithLabelValues("all_in", "current")), 1e-9)
 	require.InDelta(t, 0.3, testutil.ToFloat64(m.price.WithLabelValues("market", "next")), 1e-9)
@@ -66,7 +67,7 @@ func TestMetricsExposeSnapshot(t *testing.T) {
 	require.InDelta(t, 0.3, testutil.ToFloat64(m.tomorrowPrice.WithLabelValues("max")), 1e-9)
 	require.InDelta(t, -400, testutil.ToFloat64(m.settlement.WithLabelValues()), 1e-9)
 	require.InDelta(t, 1, testutil.ToFloat64(m.loginBlocked), 1e-9)
-	require.InDelta(t, 1, testutil.ToFloat64(m.apiVersionChanged), 1e-9)
+	require.InDelta(t, 1, testutil.ToFloat64(m.protocolChanged), 1e-9)
 	require.InDelta(t, 2, testutil.ToFloat64(m.logins), 1e-9)
 }
 
@@ -102,7 +103,7 @@ func TestMetricNamesAreStable(t *testing.T) {
 		"energyd_source_errors_total",
 		"energyd_tomorrow_price_hours",
 		"energyd_supplier_login_blocked",
-		"energyd_supplier_api_version_changed",
+		"energyd_supplier_protocol_changed",
 		"energyd_newest_supplier_day_timestamp_seconds",
 		"energyd_computed_error_ratio",
 	} {
@@ -124,7 +125,7 @@ func TestMissingCredentialsMeanNoSupplierNotAnError(t *testing.T) {
 	t.Setenv("NEXTENERGY_USERNAME", "")
 	t.Setenv("NEXTENERGY_PASSWORD", "")
 
-	client, err := newClient()
+	client, err := newClient(slog.New(slog.DiscardHandler))
 	require.ErrorIs(t, err, errNoCredentials)
 	require.Nil(t, client)
 }

@@ -45,9 +45,7 @@ const (
 
 	// Day-ahead prices appear around 13:00 local.
 	pricesPublishedHour = 13
-	// backfillPriceStep fits one reply: each spans the day before to the day after.
-	backfillPriceStep = 3
-	backfillPriceGap  = time.Second
+	backfillPriceGap    = time.Second
 )
 
 func main() { os.Exit(run()) }
@@ -127,13 +125,13 @@ func newRootCommand(log *slog.Logger) *ff.Command {
 
 var errNoCredentials = errors.New("NEXTENERGY_USERNAME and NEXTENERGY_PASSWORD are required")
 
-func newClient() (*nextenergy.Client, error) {
+func newClient(log *slog.Logger) (*nextenergy.Client, error) {
 	user, password := os.Getenv("NEXTENERGY_USERNAME"), os.Getenv("NEXTENERGY_PASSWORD")
 	if user == "" || password == "" {
 		return nil, errNoCredentials
 	}
 
-	return nextenergy.New(user, password)
+	return nextenergy.New(log, user, password)
 }
 
 func serve(ctx context.Context, log *slog.Logger, cfg *config) error {
@@ -144,8 +142,8 @@ func serve(ctx context.Context, log *slog.Logger, cfg *config) error {
 	defer func() { _ = store.Close() }()
 
 	// Meter, prices and weather need no login, so a missing one stops only the
-	// supplier. EnergydSupplierNeverRead reports it.
-	client, err := newClient()
+	// supplier. EnergydSupplierStale reports it.
+	client, err := newClient(log)
 	switch {
 	case errors.Is(err, errNoCredentials):
 		log.Warn("no NextEnergy credentials, supplier disabled")
@@ -279,7 +277,7 @@ func (s *service) pollPrices(ctx context.Context) {
 	}
 
 	s.lastPriceFetch = now
-	s.record("prices", s.prices.Fetch(ctx, now))
+	s.record("prices", s.prices.Recent(ctx, now))
 }
 
 // supplierPollDue rests six hours after a good read, because the data is a day
@@ -297,17 +295,22 @@ func (s *service) pollSupplier(ctx context.Context) {
 	contract, err := s.client.Contract(ctx)
 	if err == nil {
 		err = s.supplier.Recent(ctx, now, contract.HasGas)
-	}
 
-	if err == nil {
-		err = s.supplier.Account(ctx, now)
+		// Usage and account are separate actions, so a change to one must not cost
+		// the other.
+		if err == nil || nextenergy.IsProtocolChange(err) {
+			err = errors.Join(err, s.supplier.Account(ctx, now))
+		}
 	}
 
 	s.record("nextenergy", err)
 
-	if err == nil {
+	switch {
+	case err == nil:
 		s.lastSupplierSuccess = now
-	} else {
+	case nextenergy.IsProtocolChange(err):
+		// The session is fine, and a new login every hour would not fix this.
+	default:
 		// The session may have gone bad in a way nobody has seen yet, so the next
 		// poll starts fresh. Login spacing and the block still apply.
 		s.client.Reset()
@@ -331,9 +334,9 @@ func (s *service) refreshMetrics(ctx context.Context) {
 	var state sourceState
 	if s.client != nil {
 		state = sourceState{
-			loginBlocked:      s.client.LoginBlocked(),
-			apiVersionChanged: s.client.APIVersionChanged(),
-			logins:            s.client.Logins(),
+			loginBlocked:    s.client.LoginBlocked(),
+			protocolChanged: s.client.ProtocolChanged(),
+			logins:          s.client.Logins(),
 		}
 	}
 
@@ -344,7 +347,7 @@ func (s *service) refreshMetrics(ctx context.Context) {
 // a broken session must not run on against a real account. Prices are best
 // effort: a day without one keeps NextEnergy's totals and has no computed hours.
 func backfill(ctx context.Context, log *slog.Logger, cfg *config, fromDay string) error {
-	client, err := newClient()
+	client, err := newClient(log)
 	if err != nil {
 		return err
 	}
@@ -392,8 +395,8 @@ func backfill(ctx context.Context, log *slog.Logger, cfg *config, fromDay string
 
 	prices := collect.NewPrices(store, httpClient)
 
-	for d := from; d.Before(today); d = d.AddDate(0, 0, backfillPriceStep) {
-		if err := prices.Fetch(ctx, d); err != nil {
+	for d := from; d.Before(today); d = d.AddDate(0, 0, 1) {
+		if err := prices.FetchMissing(ctx, d); err != nil {
 			log.Warn("prices unavailable", "day", tz.DateString(d), "err", err)
 		}
 

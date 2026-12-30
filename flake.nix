@@ -143,6 +143,7 @@
                 homewizard-p1-exporter.nixosModules.default
                 ghdl.nixosModules.default
                 asparges-beta.nixosModules.default
+                mcp-gate.nixosModules.default
               ];
             };
 

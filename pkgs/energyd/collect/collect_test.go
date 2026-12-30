@@ -162,8 +162,8 @@ func TestPricesAskForDutchDate(t *testing.T) {
 	defer srv.Close()
 
 	p := &Prices{DB: openDB(t), HTTP: srv.Client(), BaseURL: srv.URL}
-	require.NoError(t, p.Fetch(t.Context(), date(t, "2026-10-07")))
-	require.Equal(t, "07-10-2026", got)
+	require.NoError(t, p.Fetch(t.Context(), date(t, "2026-10-27")))
+	require.Equal(t, "27-10-2026", got)
 }
 
 // Quarter prices only exist since the market moved to them; older days answer
@@ -199,6 +199,85 @@ func TestPricesKeepElectricityWhenGasIsNotPublished(t *testing.T) {
 	rows, err := d.PricesBetween(t.Context(), dbsqlc.PricesBetweenParams{Energy: "electricity", FromTs: 0, ToTs: 1 << 40})
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
+}
+
+// dayFeed answers one local day per request, as EnergyZero does, for published
+// days only. It records the electricity dates asked for.
+func dayFeed(t *testing.T, published func(day string) bool) (*httptest.Server, *[]string) {
+	t.Helper()
+
+	asked := &[]string{}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		day, err := time.ParseInLocation("02-01-2006", r.URL.Query().Get("date"), tz.Amsterdam)
+		if err != nil || !published(tz.DateString(day)) || r.URL.Query().Get("interval") == "INTERVAL_HOUR" {
+			w.WriteHeader(http.StatusNotFound)
+
+			return
+		}
+
+		start, end, step := day, day.AddDate(0, 0, 1), 15*time.Minute
+		if r.URL.Query().Get("energyType") == "ENERGY_TYPE_GAS" {
+			start, end, step = start.Add(6*time.Hour), end.Add(6*time.Hour), 24*time.Hour
+		} else {
+			*asked = append(*asked, tz.DateString(day))
+		}
+
+		var rows []string
+		for at := start; at.Before(end); at = at.Add(step) {
+			rows = append(rows, fmt.Sprintf(`{"start":%q,"end":%q,"price":{"value":"0.1"}}`,
+				at.UTC().Format(time.RFC3339), at.Add(step).UTC().Format(time.RFC3339)))
+		}
+
+		fmt.Fprintf(w, `{"base":[%s]}`, strings.Join(rows, ","))
+	}))
+	t.Cleanup(srv.Close)
+
+	return srv, asked
+}
+
+// An answer holds one day, so tomorrow needs its own request, and days lost to an
+// outage are read again without anyone asking. The week spans the end of DST.
+func TestPricesRecentReadsTomorrowAndHealsGaps(t *testing.T) {
+	srv, asked := dayFeed(t, func(day string) bool { return day <= "2026-10-28" })
+	p := &Prices{DB: openDB(t), HTTP: srv.Client(), BaseURL: srv.URL}
+	now := date(t, "2026-10-27").Add(14 * time.Hour)
+
+	require.NoError(t, p.Recent(t.Context(), now))
+	require.Equal(t, []string{
+		"2026-10-27", "2026-10-28", "2026-10-26", "2026-10-25", "2026-10-24",
+		"2026-10-23", "2026-10-22", "2026-10-21", "2026-10-20",
+	}, *asked)
+
+	*asked = nil
+	require.NoError(t, p.Recent(t.Context(), now.Add(time.Hour)))
+	require.Equal(t, []string{"2026-10-27"}, *asked, "whole days are not read again")
+}
+
+func TestPricesRecentToleratesAnUnpublishedTomorrow(t *testing.T) {
+	srv, _ := dayFeed(t, func(day string) bool { return day <= "2026-10-27" })
+	p := &Prices{DB: openDB(t), HTTP: srv.Client(), BaseURL: srv.URL}
+
+	require.NoError(t, p.Recent(t.Context(), date(t, "2026-10-27")))
+}
+
+func TestPricesRecentFailsWithoutToday(t *testing.T) {
+	srv, _ := dayFeed(t, func(day string) bool { return day != "2026-10-27" })
+	p := &Prices{DB: openDB(t), HTTP: srv.Client(), BaseURL: srv.URL}
+
+	require.ErrorIs(t, p.Recent(t.Context(), date(t, "2026-10-27")), ErrEmpty)
+}
+
+// The feed changed once which days an answer holds, and rows for other days
+// still read as success.
+func TestPricesAnswerForAnotherDayIsAnError(t *testing.T) {
+	srv := priceServer(t, map[string]string{
+		"ENERGY_TYPE_ELECTRICITY/INTERVAL_QUARTER": quarterReply,
+		"ENERGY_TYPE_GAS/INTERVAL_DAY":             gasReply,
+	})
+	p := &Prices{DB: openDB(t), HTTP: srv.Client(), BaseURL: srv.URL}
+
+	require.ErrorIs(t, p.Fetch(t.Context(), date(t, "2026-10-28")), ErrEmpty)
 }
 
 // Only a 404 means no rows. Any other failure must stay a failure.
@@ -691,6 +770,30 @@ func TestRecentFailsWhenNoRecentDayWasEverDelivered(t *testing.T) {
 	s := &Supplier{DB: openDB(t), Client: f}
 
 	require.ErrorIs(t, s.Recent(t.Context(), date(t, "2026-10-31"), true), nextenergy.ErrEmptyReply)
+}
+
+// An outage longer than the re-read week must not leave a hole, and a day
+// NextEnergy never had must not fail every poll.
+func TestRecentFillsOlderGapsNewestFirst(t *testing.T) {
+	d := openDB(t)
+	f := &fakeSupplier{
+		days:    map[string]nextenergy.Day{},
+		emptyOn: func(day string) bool { return day == "2026-10-22" || day == "2026-10-30" },
+	}
+	s := &Supplier{DB: d, Client: f}
+
+	for day, status := range map[string]string{"2026-10-18": "", "2026-10-20": "", "2026-10-21": "MISS"} {
+		require.NoError(t, d.UpsertSupplierDay(t.Context(), dbsqlc.UpsertSupplierDayParams{Day: day, Status: status}))
+	}
+
+	require.NoError(t, s.Recent(t.Context(), date(t, "2026-10-31"), true))
+	require.Equal(t, []string{
+		"2026-10-30/electricity",
+		"2026-10-23/electricity", "2026-10-23/gas",
+		"2026-10-22/electricity",
+		"2026-10-21/electricity", "2026-10-21/gas",
+		"2026-10-19/electricity", "2026-10-19/gas",
+	}, f.calls[12:], "nothing before the oldest delivered day")
 }
 
 func TestFeesAndInvoicesReplaceStoredBills(t *testing.T) {

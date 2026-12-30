@@ -68,6 +68,9 @@ in
         INSTALL_BASE_URL = cfg.baseUrl;
         # The nginx front on loopback sets X-Forwarded-For; trust only it.
         TRUST_PROXY = "loopback";
+        # Per client address and minute. After a deploy all agents on a dev box
+        # reconnect to every group at once.
+        MCP_RATE_LIMIT_MAX = "6000";
         ENABLE_METRICS = "true";
         NODE_ENV = "production";
       };
@@ -110,6 +113,8 @@ in
     # login-protected dashboard and the upstream OAuth return go through.
     services.nginx = {
       enable = true;
+      # Each open MCP session holds a stream: two connections per client and group.
+      eventsConfig = "worker_connections 4096;";
       virtualHosts.mcphub = {
         listen = [ { addr = cfg.proxyAddr; } ];
         extraConfig = "access_log /var/log/nginx/mcphub.access.log;";

@@ -191,6 +191,9 @@ with builtins;
   "hvor-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
   "hvor-env.age".publicKeys = u ++ [ hosts.web-giga ];
 
+  # mcp-gate's tsnet node (tag:mcp-gate, single-use, authkey_mcp_gate.tf).
+  "mcp-gate-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
+
   # asparges's tsnet node (tag:asparges, single-use, authkey_asparges.tf).
   "asparges-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "asparges-caldav.age".publicKeys = u ++ [ hosts.core-oracldn ];

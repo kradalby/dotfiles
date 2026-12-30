@@ -63,6 +63,10 @@ rex window new -s app Beta --focus=false --shell=none -- sleep 300 >/dev/null
 renamed=$(rex window new -s app renamed --focus=false --shell=none --json -- sleep 300)
 rex block rename -s app "$(jq -r '.block_ids[0]' <<<"$renamed")" 'ac|app||triage|claude'
 rex new other --window infra --shell=none -- sleep 300 >/dev/null
+# A session keeps running without tabs, and inspect then has no windows key.
+gone=$(rex new empty --window gone --shell=none --json -- sleep 300)
+rex window close -s empty "$(jq -r '.initial_windows[0].window_id' <<<"$gone")" >/dev/null
+rex session inspect empty --json | jq -e 'has("windows") | not' >/dev/null
 
 # An interactive open, the web spawn and startup may race for the same fixed job.
 (main spawn infra) &

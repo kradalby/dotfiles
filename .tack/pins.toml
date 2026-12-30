@@ -159,6 +159,11 @@ url = "kra:tsrestic/patched-gvisor"
 [inputs.services.tsjit]
 url = "kra:tsjit/initial"
 
+# MCPHub per group, on core.oracldn. A branch until its pull request merges, so
+# a plain `tack update` moves it to unmerged code.
+[inputs.services.mcp-gate]
+url = "kra:mcp-gate/initial"
+
 [inputs.services.golink]
 url = "ts:golink"
 

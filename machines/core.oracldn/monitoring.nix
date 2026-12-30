@@ -196,19 +196,6 @@ let
           preferred_ip_protocol: "ip4"
           ip_protocol_fallback: false
           valid_status_codes: [200]
-      # restic REST endpoints answer 400 on / (verified against the live
-      # rclone serve restic) — any HTTP status proves the VIP → daemon path
-      # (a dead backend is a connection error, not a status code).
-      http_restic:
-        prober: http
-        timeout: 5s
-        http:
-          method: GET
-          preferred_ip_protocol: "ip4"
-          ip_protocol_fallback: false
-          valid_status_codes: [200, 400, 404, 405]
-          fail_if_ssl: false
-          fail_if_not_ssl: false
       tcp_connect:
         prober: tcp
         timeout: 5s
@@ -827,6 +814,7 @@ in
       (scrapeJob "grafana" [ "localhost:3000" ])
       (scrapeJob "grafana-mcp" [ "localhost:63471" ])
       (scrapeJob "mcphub" [ config.services.mcphub.listenAddr ])
+      (scrapeJob "mcp-gate" [ config.services.mcp-gate.localAddr ])
       (scrapeJob "krapage" [ "krapage:80" ])
       (scrapeJob "hvor" [ "hvor:80" ])
       (scrapeJob "hugin" [ "hugin:80" ])
@@ -895,6 +883,8 @@ in
               "http://grafana-mcp.dalby.ts.net/healthz"
               # Through the hub's filtering proxy; 503 while the database is unreachable.
               "http://${config.services.mcphub.proxyAddr}/readyz"
+              # Over the tailnet, as its clients come in.
+              "https://mcp-gate.dalby.ts.net/healthz"
               "http://localhost:63470/health"
               "http://pdf.dalby.ts.net"
               "http://go.dalby.ts.net"
@@ -957,16 +947,6 @@ in
       #     targets = [ "http://llm-rpi5.dalby.ts.net/api/version" ];
       #   }
       # ])
-
-      # The Jotta offsite path: VIP → rclone serve restic on core.tjoda. Every
-      # fleet host's only offsite copy rides this endpoint, so it gets its own
-      # probe and alert rather than the generic tailnet tier.
-      (probeJobT "restic-jotta-probe" "http_restic" [
-        {
-          target = "core-tjoda";
-          targets = [ "http://restic-jotta.dalby.ts.net" ];
-        }
-      ])
 
       # tsrestic's test repository, so through grant, server, Jotta login and
       # Jotta. Only 200 will do: 403 is no grant, 502 and 503 are no Jotta. Its
@@ -2132,7 +2112,7 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "{{ $value }} MCPHub upstream(s) not connected";
-                  description = "Upstreams are unavailable through the hub at https://mcp.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn.";
+                  description = "Upstreams are unavailable through the hub at https://mcp-gate.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn.";
                 };
               }
               # Metric names verified against the pinned litestream 0.5.11
@@ -2149,6 +2129,17 @@ in
                 annotations = {
                   summary = "MCPHub reports no upstream servers";
                   description = "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on core-oracldn.";
+                };
+              }
+              # A typo in one grant locks that caller out, and only the gate knows.
+              {
+                alert = "MCPGateRightsUnknown";
+                expr = ''increase(mcp_gate_requests_total{outcome="unknown"}[15m]) > 0'';
+                for = "5m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "mcp-gate refuses a caller whose rights it cannot read";
+                  description = "A kradalby.no/cap/mcphub value in the tailnet policy does not parse, or tailscaled does not say who calls. journalctl -u mcp-gate on core-oracldn names the device and the error.";
                 };
               }
               {
@@ -2379,16 +2370,20 @@ in
                 alert = "EnergydSupplierStale";
                 # Delivery runs about a day late, so a day's midnight is two days
                 # old just before the next one lands; four means NextEnergy has
-                # stopped answering. The metric is absent until the first read.
+                # stopped answering. A known cause has its own alert. This is the
+                # only general one: energyd fills the missed days itself.
                 expr = ''
-                  time() - energyd_newest_supplier_day_timestamp_seconds > 4 * 86400
-                  or absent(energyd_newest_supplier_day_timestamp_seconds)
+                  (
+                    time() - energyd_newest_supplier_day_timestamp_seconds > 4 * 86400
+                    or absent(energyd_newest_supplier_day_timestamp_seconds)
+                  )
+                  unless on () (energyd_supplier_protocol_changed == 1 or energyd_supplier_login_blocked == 1)
                 '';
                 for = "12h";
                 labels.severity = "warning";
                 annotations = {
                   summary = "NextEnergy data is stale";
-                  description = "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. Check login, API version and the grid operator's delivery.";
+                  description = "energyd has no NextEnergy day newer than four days, so costs are computed estimates only. journalctl -u energyd says why; no credentials in secrets/energyd.age looks the same. After a fix energyd fills up to 60 days itself, and energyd-backfill fills older ones.";
                 };
               }
               {
@@ -2404,15 +2399,16 @@ in
                 };
               }
               {
-                alert = "EnergydApiVersionChanged";
-                # A stale apiVersion answers HTTP 200 with empty data, so nothing
-                # else notices. Bump the version in pkgs/energyd/nextenergy/client.go.
-                expr = "energyd_supplier_api_version_changed == 1";
+                alert = "EnergydProtocolChanged";
+                # energyd adopts a new apiVersion by itself, so this means a
+                # renamed action or a reply whose fields moved. Nothing is stored
+                # from such a reply.
+                expr = "energyd_supplier_protocol_changed == 1";
                 for = "10m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "NextEnergy changed an API version";
-                  description = "energyd's hard-coded apiVersion is stale; update pkgs/energyd/nextenergy/client.go from the app's public scripts.";
+                  summary = "NextEnergy changed its app and energyd cannot adapt";
+                  description = "journalctl -u energyd names the action or field that changed. Update pkgs/energyd/nextenergy/client.go as its README says; missed days up to 60 back are then filled automatically.";
                 };
               }
               {
@@ -2425,17 +2421,17 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "Tomorrow's energy prices are missing";
-                  description = "EnergyZero has not published tomorrow's prices through energyd two hours after the market result.";
+                  description = "energyd has no prices for tomorrow two hours after the market result. Ask EnergyZero for tomorrow's date by hand: if it answers with rows, pkgs/energyd/collect no longer reads them; if not, it is late and energyd keeps trying.";
                 };
               }
               {
                 alert = "EnergydSourceStale";
                 # Thresholds follow each source's cadence. The absent() arm is the
                 # canary for a rename or a source that never once succeeded.
+                # NextEnergy is judged by its newest day in EnergydSupplierStale.
                 expr = ''
                   time() - energyd_source_last_success_timestamp_seconds{source="meter"} > 1800
                   or time() - energyd_source_last_success_timestamp_seconds{source="prices"} > 3 * 3600
-                  or time() - energyd_source_last_success_timestamp_seconds{source="nextenergy"} > 86400
                   or time() - energyd_source_last_success_timestamp_seconds{source="weather"} > 2 * 86400
                   or absent(energyd_source_last_success_timestamp_seconds{source="meter"})
                   or absent(energyd_source_last_success_timestamp_seconds{source="prices"})
@@ -2446,18 +2442,6 @@ in
                 annotations = {
                   summary = "energyd source {{ $labels.source }} is stale";
                   description = "energyd has not read {{ $labels.source }} successfully within its normal cadence. Check the service log.";
-                };
-              }
-              {
-                alert = "EnergydSupplierNeverRead";
-                # Success is per process, and a restart inside the hour after the
-                # last login waits out login spacing, so this needs a long wait.
-                expr = ''absent(energyd_source_last_success_timestamp_seconds{source="nextenergy"})'';
-                for = "2h";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "energyd has not read NextEnergy since it started";
-                  description = "energyd has no successful NextEnergy read in this process. Check its credentials in secrets/energyd.age and the service log.";
                 };
               }
               {
@@ -2674,19 +2658,8 @@ in
                   description = "It needs room for twice the mail store and a fifth of the pool free after that. Nothing was restored.";
                 };
               }
-              # Jotta proxy (rclone serve restic on core.tjoda): the whole
-              # fleet's offsite path. Warning tier — the per-client
-              # ResticBackupNotSucceedingJotta criticals are the backstop.
-              {
-                alert = "ResticJottaProxyDown";
-                expr = ''probe_success{job="restic-jotta-probe"} == 0'';
-                for = "15m";
-                labels.severity = "warning";
-                annotations = {
-                  summary = "Jotta restic proxy is not answering on its VIP";
-                  description = "restic-jotta.dalby.ts.net is unreachable: rclone-jotta.service on core.tjoda is down, the VIP advertisement broke, or the grant changed. Every host's offsite backup fails until this is back.";
-                };
-              }
+              # Jotta proxy (rclone serve restic on core.tjoda). Not probed on its VIP:
+              # that port deletes backups, so this host has no grant for it.
               {
                 alert = "ResticJottaProxyNoTraffic";
                 # Repo-side cross-check, the rest_server_blob_write equivalent
