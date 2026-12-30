@@ -40,10 +40,7 @@
   # The disk is on a pool with no redundancy, so restic is the only copy of
   # anything not pushed. Offsite repo name on Jotta: opaque, nothing
   # host-identifying on the provider side.
-  services.restic.jobs.jotta = {
-    targetHost = "d285c069cc970daa5bea235e39bbfddb";
-    serverPrune = true;
-  };
+  services.restic.jobs.jotta.targetHost = "d285c069cc970daa5bea235e39bbfddb";
 
   system.stateVersion = "26.11";
 }
