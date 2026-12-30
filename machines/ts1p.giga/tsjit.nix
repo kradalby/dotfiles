@@ -19,8 +19,7 @@ lib.mkIf
     services.tsjit = {
       enable = true;
       baseUrl = "https://tsjit.dalby.ts.net";
-      # TODO(kradalby): tailscaleClientId, once the OAuth client exists. Without
-      # it the build fails.
+      tailscaleClientId = "kCyuXbRsVY11CNTRL";
       authKeyFile = config.age.secrets.tsjit-tskey.path;
       tailscaleClientSecretFile = config.age.secrets.tsjit-tailscale.path;
       discordWebhookFile = config.age.secrets.tsjit-discord.path;
