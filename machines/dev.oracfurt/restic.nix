@@ -50,11 +50,13 @@ in
   services.restic.jobs = {
     tjoda = mkJob "tjoda";
     ldn = mkJob "ldn";
-    # Through tsrestic on storage.giga, which refuses to delete, so it cannot
-    # prune from here. Opaque repo name: nothing host-identifying at the provider.
+    # Through tsrestic on storage.giga, which refuses to delete: it prunes by its
+    # own rules when this host asks. Opaque repo name: nothing host-identifying
+    # at the provider.
     jotta = mkJob "jotta" // {
       repository = "rest:http://restic-giga.dalby.ts.net/jotta/531e044d80bba9c63ec9d1ff2dd12c96/";
       pruneOpts = [ ];
+      serverPrune = true;
       # Away from the full hour: the server limits its connections.
       timerConfig.OnCalendar = "*:40";
       # Jotta egress is paid/slow: verify metadata only, monthly. The REST
