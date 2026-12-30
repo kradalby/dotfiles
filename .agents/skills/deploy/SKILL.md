@@ -35,7 +35,16 @@ the flake. Everything after `--` goes to `nix build`.
 | Fresh cache answers                                | append `-- --option narinfo-cache-negative-ttl 0`          |
 | Generations on a host                              | `ssh root@<target> nixos-rebuild list-generations`         |
 
-Of the dev boxes, only dev.ldn can deploy: root SSH needs `tag:deployer`.
+Of the dev boxes, only dev.ldn can deploy: root SSH needs `tag:deployer`. dev.giga
+can deploy web.giga, and only that, while a person allows it:
+
+1. Do the preconditions first, so that the time is not spent waiting for CI.
+2. Call `request_access` of the `tsjit` MCP server with level `deploy` and say what
+   lands. Show its link to the user, then wait with `wait_for_access`.
+3. Before Execute, check the end time. Less than 15 minutes left: ask again after it
+   ends. The end of the time can cut a session that is activating.
+
+A denial is final. Do not look for another way in.
 
 Builds run on the deploying machine (dev.ldn) and fetch from tsnixcache
 (priority 30) and cachix first, via `nix.settings.substituters`. Fleet hosts
