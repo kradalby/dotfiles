@@ -1010,9 +1010,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsrestic",
-    "rev": "4a98f0a5bb85a9dc7b551eed793d3efbbdbac821",
-    "narHash": "sha256-xCq19PqXVlCrU2gT262K1BthOy88CKJ94MEF5IUpjVU=",
-    "lastModified": 1798282043,
+    "rev": "4b64e8208de2746339f5b2005d0bf4afad26e9a0",
+    "narHash": "sha256-ANjcpSzMXdTjvLGogEsKJvRKUPXqLgDItq8yJN5nVuU=",
+    "lastModified": 1798640509,
     "public": true
   },
   "unifi-mcp": {
