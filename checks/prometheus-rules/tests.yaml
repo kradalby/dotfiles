@@ -79,9 +79,9 @@ tests:
   - name: mcp-gate alerts on rights it cannot read, not on refusals
     interval: 1m
     input_series:
-      - series: 'mcp_gate_requests_total{job="mcp-gate",instance="localhost:63484",outcome="unknown"}'
+      - series: 'mcp_gate_requests_total{job="mcp-gate",instance="mcp-giga:63485",outcome="unknown"}'
         values: "0x30 1x60"
-      - series: 'mcp_gate_requests_total{job="mcp-gate",instance="localhost:63484",outcome="denied"}'
+      - series: 'mcp_gate_requests_total{job="mcp-gate",instance="mcp-giga:63485",outcome="denied"}'
         values: "0+1x90"
     alert_rule_test:
       - eval_time: 30m
@@ -92,22 +92,22 @@ tests:
         exp_alerts:
           - exp_labels:
               job: mcp-gate
-              instance: localhost:63484
+              instance: mcp-giga:63485
               outcome: unknown
               severity: warning
             exp_annotations:
               summary: "mcp-gate refuses a caller whose rights it cannot read"
-              description: "A kradalby.no/cap/mcphub value in the tailnet policy does not parse, or tailscaled does not say who calls. journalctl -u mcp-gate on core-oracldn names the device and the error."
+              description: "A kradalby.no/cap/mcphub value in the tailnet policy does not parse, or tailscaled does not say who calls. journalctl -u mcp-gate on mcp-giga names the device and the error."
       - eval_time: 60m
         alertname: MCPGateRightsUnknown
         exp_alerts: []
   - name: MCPHub alerts only on upstreams that stay unconnected, whatever the status
     interval: 1m
     input_series:
-      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="connected",type="streamable-http"}'
+      - series: 'mcphub_servers_total{job="mcphub",instance="mcp-giga:63485",status="connected",type="streamable-http"}'
         values: "6x60"
       # A blip that recovers.
-      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="disconnected",type="streamable-http"}'
+      - series: 'mcphub_servers_total{job="mcphub",instance="mcp-giga:63485",status="disconnected",type="streamable-http"}'
         values: "1x5 stale"
     alert_rule_test:
       - eval_time: 45m
@@ -116,11 +116,11 @@ tests:
   - name: MCPHub with no upstream servers alerts after a grace period
     interval: 1m
     input_series:
-      - series: 'up{job="mcphub",instance="localhost:63472"}'
+      - series: 'up{job="mcphub",instance="mcp-giga:63485"}'
         values: "1x60"
       - series: 'up{job="other",instance="localhost:1"}'
         values: "1x60"
-      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="connected",type="streamable-http"}'
+      - series: 'mcphub_servers_total{job="mcphub",instance="mcp-giga:63485",status="connected",type="streamable-http"}'
         values: "3x10"
     alert_rule_test:
       - eval_time: 10m
@@ -134,17 +134,17 @@ tests:
         exp_alerts:
           - exp_labels:
               job: mcphub
-              instance: localhost:63472
+              instance: mcp-giga:63485
               severity: warning
             exp_annotations:
               summary: "MCPHub reports no upstream servers"
-              description: "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on core-oracldn."
+              description: "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on mcp-giga."
   - name: MCPHub keeps alerting while a dead upstream alternates states
     interval: 1m
     input_series:
-      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="connecting",type="streamable-http"}'
+      - series: 'mcphub_servers_total{job="mcphub",instance="mcp-giga:63485",status="connecting",type="streamable-http"}'
         values: "1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale"
-      - series: 'mcphub_servers_total{job="mcphub",instance="localhost:63472",status="disconnected",type="streamable-http"}'
+      - series: 'mcphub_servers_total{job="mcphub",instance="mcp-giga:63485",status="disconnected",type="streamable-http"}'
         values: "stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1 stale 1"
     alert_rule_test:
       - eval_time: 20m
@@ -155,11 +155,11 @@ tests:
         exp_alerts:
           - exp_labels:
               job: mcphub
-              instance: localhost:63472
+              instance: mcp-giga:63485
               severity: warning
             exp_annotations:
               summary: "1 MCPHub upstream(s) not connected"
-              description: "Upstreams are unavailable through the hub at https://mcp-gate.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn."
+              description: "Upstreams are unavailable through the hub at https://mcp-gate.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on mcp-giga."
   - interval: 1m
     input_series:
       - series: 'probe_success{job="inference-probes", instance="http://llm-rpi5.dalby.ts.net/api/version", target="rpi5-ldn"}'
@@ -369,6 +369,8 @@ tests:
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="storage"}'
         values: "1000x30"
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="mail"}'
+        values: "1000x30"
+      - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="mcp"}'
         values: "1000x30"
       # dev on core-ldn cannot stand in for dev on core-giga.
       - series: 'incus_memory_MemTotal_bytes{job="incus", instance="core-giga:8443", host="core-giga", name="dev"}'

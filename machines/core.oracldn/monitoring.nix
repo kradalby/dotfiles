@@ -78,6 +78,7 @@ let
     "mail-giga"
     "ts1p-giga"
     "storage-giga"
+    "mcp-giga"
   ];
 
   # SMART-monitored disks per host — the same source the exporters read, so the
@@ -376,6 +377,7 @@ let
     "mail-giga" = "core-giga";
     "ts1p-giga" = "core-giga";
     "storage-giga" = "core-giga";
+    "mcp-giga" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's
@@ -813,8 +815,9 @@ in
       # go runtime series — up{} liveness is the honest signal there.
       (scrapeJob "grafana" [ "localhost:3000" ])
       (scrapeJob "grafana-mcp" [ "localhost:63471" ])
-      (scrapeJob "mcphub" [ config.services.mcphub.listenAddr ])
-      (scrapeJob "mcp-gate" [ config.services.mcp-gate.localAddr ])
+      # Through the front on mcp.giga, which opens nothing else (metrics.nix there).
+      (scrapeJob "mcphub" [ "mcp-giga:63485" ] // { metrics_path = "/mcphub/metrics"; })
+      (scrapeJob "mcp-gate" [ "mcp-giga:63485" ] // { metrics_path = "/mcp-gate/metrics"; })
       (scrapeJob "krapage" [ "krapage:80" ])
       (scrapeJob "hvor" [ "hvor:80" ])
       (scrapeJob "hugin" [ "hugin:80" ])
@@ -881,17 +884,22 @@ in
             targets = [
               "http://grafana.dalby.ts.net"
               "http://grafana-mcp.dalby.ts.net/healthz"
-              # Through the hub's filtering proxy; 503 while the database is unreachable.
-              "http://${config.services.mcphub.proxyAddr}/readyz"
-              # Over the tailnet, as its clients come in.
-              "https://mcp-gate.dalby.ts.net/healthz"
-              "http://localhost:63470/health"
               "http://pdf.dalby.ts.net"
               "http://go.dalby.ts.net"
               # energyd, loopback only
               "http://localhost:63463/healthz"
               # 503 until the first upstream poll succeeds
               "http://${config.services.github-star-feed.listenAddr}/feed"
+            ];
+          }
+          {
+            target = "mcp-giga";
+            targets = [
+              # Through the hub's filtering proxy; 503 while the database is unreachable.
+              "http://mcp-giga:63485/mcphub/readyz"
+              # Over the tailnet, as its clients come in.
+              "https://mcp-gate.dalby.ts.net/healthz"
+              "http://mcp-giga:63485/picnic/health"
             ];
           }
           {
@@ -2112,7 +2120,7 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "{{ $value }} MCPHub upstream(s) not connected";
-                  description = "Upstreams are unavailable through the hub at https://mcp-gate.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on core-oracldn.";
+                  description = "Upstreams are unavailable through the hub at https://mcp-gate.dalby.ts.net. Check the server list in the dashboard and journalctl -u mcphub on mcp-giga.";
                 };
               }
               # Metric names verified against the pinned litestream 0.5.11
@@ -2128,7 +2136,7 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "MCPHub reports no upstream servers";
-                  description = "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on core-oracldn.";
+                  description = "The hub is up but mcphub_servers_total is gone: the server list is empty or the metric was renamed. Check journalctl -u mcphub on mcp-giga.";
                 };
               }
               # A typo in one grant locks that caller out, and only the gate knows.
@@ -2139,7 +2147,7 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "mcp-gate refuses a caller whose rights it cannot read";
-                  description = "A kradalby.no/cap/mcphub value in the tailnet policy does not parse, or tailscaled does not say who calls. journalctl -u mcp-gate on core-oracldn names the device and the error.";
+                  description = "A kradalby.no/cap/mcphub value in the tailnet policy does not parse, or tailscaled does not say who calls. journalctl -u mcp-gate on mcp-giga names the device and the error.";
                 };
               }
               {

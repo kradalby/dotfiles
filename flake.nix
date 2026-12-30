@@ -143,7 +143,6 @@
                 homewizard-p1-exporter.nixosModules.default
                 ghdl.nixosModules.default
                 asparges-beta.nixosModules.default
-                mcp-gate.nixosModules.default
               ];
             };
 
@@ -240,6 +239,15 @@
               modules = with inputs; [
                 ts1p.nixosModules.default
                 tsjit.nixosModules.default
+              ];
+            };
+
+            # MCPHub and mcp-gate, on core.giga (IncusOS).
+            "mcp.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "mcp.giga";
+              modules = with inputs; [
+                mcp-gate.nixosModules.default
               ];
             };
 

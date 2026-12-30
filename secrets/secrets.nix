@@ -55,6 +55,9 @@ let
   mail = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJws0f+bSv9y4GJo6TA2cnR3aqU3iLP5sAOIVZkBC6R/"
   ];
+  mcp = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBEoSBxohhwkJpRWi1BqYaNeJXKhKumVYExg/GhiSrD9"
+  ];
 in
 with builtins;
 {
@@ -100,15 +103,15 @@ with builtins;
   "grafana-admin.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-secret-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-mcp-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-uptime-kuma.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-freshrss.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-tailscale.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-unifi.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-comet-studio-ldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-comet-black.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-nanokvm-core-ldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-nanokvm-core-tjoda.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcphub-env.age".publicKeys = u ++ mcp;
+  "mcphub-uptime-kuma.age".publicKeys = u ++ mcp;
+  "mcphub-freshrss.age".publicKeys = u ++ mcp;
+  "mcphub-tailscale.age".publicKeys = u ++ mcp;
+  "mcphub-unifi.age".publicKeys = u ++ mcp;
+  "mcphub-comet-studio-ldn.age".publicKeys = u ++ mcp;
+  "mcphub-comet-black.age".publicKeys = u ++ mcp;
+  "mcphub-nanokvm-core-ldn.age".publicKeys = u ++ mcp;
+  "mcphub-nanokvm-core-tjoda.age".publicKeys = u ++ mcp;
   "umami-app-secret.age".publicKeys = u ++ [ hosts.core-oracldn ];
 
   "alertmanager-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
@@ -134,6 +137,8 @@ with builtins;
   "hermes-env.age".publicKeys = u ++ hermes;
   # Its own tagged single-use join key (infrastructure authkey_hermes.tf).
   "hermes-tskey.age".publicKeys = u ++ hermes;
+  # mcp.giga runs community code: like hermes, out of `hosts` and `global`.
+  "mcp-giga-tskey.age".publicKeys = u ++ mcp;
   # mail.giga faces the internet: like hermes, out of `hosts` and `global`.
   # Its own tagged single-use join key (infrastructure tailscale/).
   "mail-giga-tskey.age".publicKeys = u ++ mail;
@@ -192,7 +197,7 @@ with builtins;
   "hvor-env.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # mcp-gate's tsnet node (tag:mcp-gate, single-use, authkey_mcp_gate.tf).
-  "mcp-gate-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mcp-gate-tskey.age".publicKeys = u ++ mcp;
 
   # asparges's tsnet node (tag:asparges, single-use, authkey_asparges.tf).
   "asparges-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
@@ -235,7 +240,7 @@ with builtins;
 
   # nefit-homekit
   "nefit-homekit-env.age".publicKeys = u ++ [ hosts.home-ldn ];
-  "picnic-mcp-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "picnic-mcp-env.age".publicKeys = u ++ mcp;
 
   # ts1p (setec) — OP_SERVICE_ACCOUNT_TOKEN (+ optional TS_AUTHKEY) EnvironmentFile
   "ts1p-op-token.age".publicKeys = u ++ [ hosts.ts1p-ldn ];

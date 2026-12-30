@@ -141,6 +141,9 @@ let
     "mcp" =
       "probed on core-oracldn through the local proxy the VIP fronts; the monitoring tag has no grant to the VIP";
     "rss" = "Google Reader compatibility probed on the private container link; the VIP is owner-only";
+    "umami-mcp" = "MCPHub on mcp-giga is its only caller; MCPHubUpstreamNotConnected covers it";
+    "rss-api" =
+      "Google Reader compatibility probed on the private container link, and MCPHub is its only caller";
     "proton-bridge" =
       "login probe writes proton_bridge_* to proton-ldn's textfile collector; no direct scrape (see monitoring.nix)";
     "stalwart" =

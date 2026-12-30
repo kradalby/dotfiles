@@ -7,7 +7,8 @@ infrastructure repo (`incus/`). Recovery keys: setec, `incusos/giga/`.
 Guests configured here: [`gw.giga`](../gw.giga) (NAT44 router, nginx front
 door), [`headscale.giga`](../headscale.giga), [`web.giga`](../web.giga),
 [`dev.giga`](../dev.giga), [`ts1p.giga`](../ts1p.giga),
-[`storage.giga`](../storage.giga), [`hermes`](../hermes). Guests behind gw import
+[`storage.giga`](../storage.giga), [`mcp.giga`](../mcp.giga),
+[`hermes`](../hermes). Guests behind gw import
 [`common/incus-vm-giga.nix`](../../common/incus-vm-giga.nix).
 
 ## Bringing up a guest
