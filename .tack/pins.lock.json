@@ -992,9 +992,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsjit",
-    "rev": "4e5988e46d99be3b26d2e4aaac98a38653fdaa7c",
-    "narHash": "sha256-/Yp0i+bKKSzl1TlnDF4WiAZo9dJW+9iG6Caah1FKPKQ=",
-    "lastModified": 1798593282,
+    "rev": "6c7b80395bb98a39130c045bf576094afff8eb1e",
+    "narHash": "sha256-pZYQahy9jdffb8m8L9UnaAqkf1zCLaTaddYXP1TX8ds=",
+    "lastModified": 1798634658,
     "public": true
   },
   "tsnixcache": {
