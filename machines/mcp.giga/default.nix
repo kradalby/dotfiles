@@ -24,7 +24,7 @@ in
   # Own join key and tags: never tag:server, which dev.ldn may enter as root.
   age.secrets.tailscale-preauthkey.file = lib.mkForce ../../secrets/mcp-giga-tskey.age;
   services.tailscale.tags = [
-    "tag:locked"
+    "tag:vault"
     "tag:mcphub"
   ];
 

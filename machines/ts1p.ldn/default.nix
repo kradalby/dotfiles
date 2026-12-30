@@ -32,7 +32,7 @@ in
   };
 
   # Not tag:server, which dev.ldn may enter as root (../ts1p.giga/README.md).
-  services.tailscale.tags = lib.mkForce [ "tag:locked" ];
+  services.tailscale.tags = lib.mkForce [ "tag:vault" ];
 
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
   users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;

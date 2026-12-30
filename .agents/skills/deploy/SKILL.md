@@ -44,7 +44,7 @@ can deploy web.giga, and only that, while a person allows it:
 3. Before Execute, check the end time. Less than 15 minutes left: ask again after it
    ends. The end of the time can cut a session that is activating.
 
-The hosts with `tag:locked` (`mcp.giga`, `ts1p.giga`, `ts1p.ldn`) are closed to dev.ldn
+The hosts with `tag:vault` (`mcp.giga`, `ts1p.giga`, `ts1p.ldn`) are closed to dev.ldn
 too. The same steps apply there, with level `deploy-hub` for `mcp.giga` and `admin` for
 the ts1p hosts.
 

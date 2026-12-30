@@ -46,7 +46,7 @@
     ];
   };
 
-  # Agents here ask a person before they enter a locked host. Direct, not through
+  # Agents here ask a person before they enter a vault host. Direct, not through
   # the hub: tsjit must see the device that asks.
   home-manager.users.kradalby.my.mcp.extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
 
