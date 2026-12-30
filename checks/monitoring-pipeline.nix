@@ -377,6 +377,7 @@ pkgs.testers.runNixOSTest {
         ("garnix", "gigabuilder"),
         ("gw", "core-giga"),
         ("headscale", "core-giga"),
+        ("mcp", "core-giga"),
         ("web", "core-giga"),
         ("mail", "core-giga"),
         ("dev", "core-giga"),
