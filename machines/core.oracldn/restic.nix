@@ -80,11 +80,13 @@ in
   services.restic.jobs = {
     tjoda = mkJob "tjoda";
     ldn = mkJob "ldn";
-    # Through tsrestic on storage.giga, which refuses to delete, so it cannot
-    # prune from here. Opaque repo name: nothing host-identifying at the provider.
+    # Through tsrestic on storage.giga, which refuses to delete: it prunes by its
+    # own rules when this host asks. Opaque repo name: nothing host-identifying
+    # at the provider.
     jotta = mkJob "jotta" // {
       repository = "rest:http://restic-giga.dalby.ts.net/jotta/f553137cb49962eeb9f01cb958dfcf95/";
       pruneOpts = [ ];
+      serverPrune = true;
       # Jotta egress is paid/slow: verify metadata only, monthly. The REST
       # repos get the read-data checks.
       check = {
