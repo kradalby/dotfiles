@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   # gigabuilder as the garnix VM's remote x86_64 nix builder: it offloads
   # realisation here over SSH (incusbr0 is trusted, so no extra firewall rule),
@@ -36,6 +36,22 @@
   nix.settings = {
     cores = 3;
     max-jobs = 9;
+  };
+
+  # Test databases sync every commit, and the builds then queue for flushes on
+  # one consumer NVMe until CI times out. Everything in /nix can be rebuilt, so
+  # do not wait. A crash loses the last seconds of /nix as a whole: ZFS commits
+  # the Nix database and the store paths in write order, in the same dataset.
+  # Stopping the unit restores the default, so a rollback undoes this.
+  systemd.services.nix-dataset-async = {
+    description = "Do not wait for synced writes on rpool/nix";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${config.boot.zfs.package}/bin/zfs set sync=disabled rpool/nix";
+      ExecStop = "${config.boot.zfs.package}/bin/zfs inherit sync rpool/nix";
+    };
   };
 
   # Margin, not mechanism. The shield below is what moves the guest down the
