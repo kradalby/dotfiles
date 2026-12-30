@@ -47,9 +47,9 @@ approve everything. Who may ask and approve is in `tailscale/policy.hujson` in t
 infrastructure repo.
 
 Both ts1p hosts and [mcp.giga](../mcp.giga) carry `tag:locked`. An agent on dev.ldn
-gets root there only while a person has approved the level `admin`. Approve it for a
-deploy you expect: root here can also copy the OAuth client below, and with that open
-every level later.
+gets root there only while a person has approved a level: `deploy-hub` for mcp.giga,
+`admin` for the ts1p hosts. Approve `admin` for a deploy you expect: root here can also
+copy the OAuth client below, and with that open every level later.
 
 tsjit down, or a deploy that broke it: go in from your own Mac or phone, which need no
 approval, or with `incus exec core-giga:ts1p`.

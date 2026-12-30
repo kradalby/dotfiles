@@ -5,8 +5,8 @@ servers and [mcp-gate](mcp-gate.md). It holds every hub secret and runs communit
 code, so nothing else belongs here.
 
 - Segment `dmz`: internet and tailnet only.
-- `tag:locked`: root only for the owner's own devices, or for dev.ldn while an
-  approval in [tsjit](../ts1p.giga/README.md#tsjit) is open.
+- `tag:locked`: root only for the owner's own devices, or for dev.ldn while the
+  level `deploy-hub` in [tsjit](../ts1p.giga/README.md#tsjit) is open.
 - `tag:mcphub`: what the hub may reach. Grants are in `tailscale/policy.hujson` in
   the infrastructure repo.
 
