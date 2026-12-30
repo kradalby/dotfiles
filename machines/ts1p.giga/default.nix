@@ -21,7 +21,7 @@ in
   boot.kernelParams = [ "zfs.zfs_arc_max=268435456" ];
 
   # Not tag:server, which dev.ldn may enter as root (README.md).
-  services.tailscale.tags = [ "tag:locked" ];
+  services.tailscale.tags = [ "tag:vault" ];
 
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
   users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
