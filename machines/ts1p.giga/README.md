@@ -42,10 +42,17 @@ half a minute more, for its certificate.
 ## tsjit
 
 [tsjit](https://github.com/kradalby/tsjit) asks a person before a device gets more
-access, at `https://tsjit.dalby.ts.net`. Root on this host can approve everything,
-so whoever gets root here can go around tsjit. Today that includes the agents on
-dev.ldn, which deploys here. Who may ask and approve is in
-`tailscale/policy.hujson` in the infrastructure repo.
+access, at `https://tsjit.dalby.ts.net`. It runs here because root on its host can
+approve everything. Who may ask and approve is in `tailscale/policy.hujson` in the
+infrastructure repo.
+
+Both ts1p hosts and [mcp.giga](../mcp.giga) carry `tag:locked`. An agent on dev.ldn
+gets root there only while a person has approved the level `admin`. Approve it for a
+deploy you expect: root here can also copy the OAuth client below, and with that open
+every level later.
+
+tsjit down, or a deploy that broke it: go in from your own Mac or phone, which need no
+approval, or with `incus exec core-giga:ts1p`.
 
 It stays off until these exist. Make each one with `ragenix`:
 

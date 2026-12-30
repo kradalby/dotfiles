@@ -20,7 +20,8 @@ in
   # ARC cap for this guest's RAM (common/incus-zfs.nix).
   boot.kernelParams = [ "zfs.zfs_arc_max=268435456" ];
 
-  services.tailscale.tags = [ "tag:server" ];
+  # Not tag:server, which dev.ldn may enter as root (README.md).
+  services.tailscale.tags = [ "tag:locked" ];
 
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
   users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
