@@ -2,7 +2,8 @@
 
 Second dev box beside dev.ldn, on core.giga, from `profiles/dev`: same tools,
 tokens and repositories. dev.ldn keeps the standing agents, the subnet routes
-and the LAN duties, and is the only host that deploys. No Syncthing here, by
+and the LAN duties, and deploys. dev.giga deploys only web.giga, and only after an
+approval in tsjit. No Syncthing here, by
 choice.
 
 Its disk is on `scratch`, one disk, no snapshots: work is safe only once
