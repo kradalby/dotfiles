@@ -44,6 +44,9 @@ can deploy web.giga, and only that, while a person allows it:
 3. Before Execute, check the end time. Less than 15 minutes left: ask again after it
    ends. The end of the time can cut a session that is activating.
 
+The hosts with `tag:locked` (`mcp.giga`, `ts1p.giga`, `ts1p.ldn`) are closed to dev.ldn
+too. The same steps apply there, with level `admin`.
+
 A denial is final. Do not look for another way in.
 
 Builds run on the deploying machine (dev.ldn) and fetch from tsnixcache
@@ -162,7 +165,7 @@ option.
 ### Order
 
 1. **x86** — `home.ldn`, `storage.ldn`, `ts1p.ldn`, `ts1p.giga`, `core.tjoda`,
-   `storage.bassan`, `gigabuilder`, `garnix`, `proton.ldn`. A host can be in this list and
+   `storage.bassan`, `mcp.giga`, `gigabuilder`, `garnix`, `proton.ldn`. A host can be in this list and
    still be unreachable; `tailscale status` reports how long one has been
    offline, and a host that has not been seen for weeks is not a deploy
    target. Check before queueing it, not after the push hangs.
