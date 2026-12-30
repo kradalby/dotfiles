@@ -27,6 +27,10 @@
   # Its own key: the profile's file is shared with gigabuilder and core.tjoda.
   age.secrets.headscale-sfiber-client-preauthkey.file = lib.mkForce ../../secrets/headscale-sfiber-dev-giga-preauthkey.age;
 
+  # Agents here ask a person before they deploy or change something. Direct, not
+  # through the hub: tsjit must see the device that asks.
+  home-manager.users.kradalby.my.mcp.extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
+
   # The fleet runs what the cache signs, so only dev.ldn and CI may push.
   services.tsnixcache-client.watch.enable = lib.mkForce false;
 
