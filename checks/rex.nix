@@ -6,6 +6,7 @@ let
   noRex = [
     "hermes"
     "mail-giga"
+    "mcp-giga"
   ];
   valid =
     name: host:
