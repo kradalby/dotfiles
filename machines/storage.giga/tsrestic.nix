@@ -1,5 +1,20 @@
 # Append-only restic server for Jottacloud, on a tailnet node of its own.
 { config, ... }:
+let
+  host = repo: {
+    tailnet = "home";
+    store = "jotta";
+    inherit repo;
+    # A client can push out what only the counts keep, so `within` is the
+    # time there is to notice a break-in.
+    keep = {
+      within = "30d";
+      weekly = 5;
+      monthly = 12;
+      yearly = 75;
+    };
+  };
+in
 {
   # Both work once, for the first login.
   age.secrets.tsrestic-giga-tskey.file = ../../secrets/tsrestic-giga-tskey.age;
@@ -29,19 +44,14 @@
         repo = "probe";
         keep.within = "7d";
       };
-      home-ldn = {
-        tailnet = "home";
-        store = "jotta";
-        repo = "bd1468c246bc9f509f8f423c32e86811";
-        # A client can push out what only the counts keep, so `within` is the
-        # time there is to notice a break-in.
-        keep = {
-          within = "30d";
-          weekly = 5;
-          monthly = 12;
-          yearly = 75;
-        };
-      };
+      core-oracldn = host "f553137cb49962eeb9f01cb958dfcf95";
+      dev-giga = host "d285c069cc970daa5bea235e39bbfddb";
+      dev-ldn = host "24265df668ee1063b968320aa77677cf";
+      dev-oracfurt = host "531e044d80bba9c63ec9d1ff2dd12c96";
+      headscale-giga = host "65cbc9395de1f7abf63f68ad38a1e99e";
+      hermes = host "96acf897aca29ea8856042e67193812f";
+      home-ldn = host "bd1468c246bc9f509f8f423c32e86811";
+      web-giga = host "f1f8b75c3b6ece18356a57852e3feb46";
     };
   };
 
