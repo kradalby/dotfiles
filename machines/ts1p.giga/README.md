@@ -46,16 +46,15 @@ access, at `https://tsjit.dalby.ts.net`. It runs here because root on its host c
 approve everything, and no agent gets root here. Who may ask and approve is in
 `tailscale/policy.hujson` in the infrastructure repo.
 
-It stays off until these exist. Uncomment their lines in `secrets/secrets.nix`, then
-make each one with `ragenix`:
+It stays off until these exist. Make each one with `ragenix`:
 
 | Secret                | From                                                              |
 | --------------------- | ----------------------------------------------------------------- |
 | `tsjit-tskey.age`     | infrastructure repo, `tofu output -raw tsjit_authkey`; works once |
-| `tsjit-tailscale.age` | secret of an OAuth client, scope `devices:posture_attributes`     |
+| `tsjit-tailscale.age` | infrastructure repo, `tofu output -raw tsjit_oauth_client_secret` |
 | `tsjit-discord.age`   | Discord webhook URL                                               |
 
-Put the id of the OAuth client in `tsjit.nix`. Whoever holds that client can open
+The id of the OAuth client is in `tsjit.nix`. Whoever holds that client can open
 every level, so give it no other scope and use it nowhere else.
 
 Nothing is backed up. After losing `/var/lib/tsjit`, make a new tailnet key.
