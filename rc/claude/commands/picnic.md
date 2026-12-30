@@ -2,7 +2,7 @@
 description: Picnic grocery shopping — restock from history, clean-ingredient picks
 ---
 
-Manage the Picnic cart via the `picnic-*` tools of the `hub-personal` MCP server (`mcp__hub-personal__picnic-*`). Never check out or pick a delivery slot unless asked.
+Read Picnic via the `picnic-*` tools of the `hub-personal` MCP server (`mcp__hub-personal__picnic-*`). Tools that change the cart or the saved recipes are in `hub-picnic-write`. Never check out or pick a delivery slot unless asked.
 
 ## Household
 
