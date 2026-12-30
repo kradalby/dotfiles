@@ -523,9 +523,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "hvor",
-    "rev": "655e95f88f76abad025b0f442ff58fc9f5fb90d5",
-    "narHash": "sha256-HQYBln333qXp/XOLdnhYpGIDwA4V/ygZRKWpY1/0cQ4=",
-    "lastModified": 1798568999,
+    "rev": "da880db47083dfa0c9a73ce5bca54c2b9d161689",
+    "narHash": "sha256-IwWTOAHFM9jo/fsUXvXrmVbmWGLEgdI7KRrLNb5vgsg=",
+    "lastModified": 1798603161,
     "public": true
   },
   "isponsorblocktv": {
@@ -565,9 +565,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "leidenquiz",
-    "rev": "0654dd303dc7eda4124703777ae627fa0db5fe0b",
-    "narHash": "sha256-F+ojf8RCtnU2My9/5MbUWHpUkq8Dl2i1/bvVXZbiyKc=",
-    "lastModified": 1798569761,
+    "rev": "1135aa2eebc6117129556f57a602b803ced07a92",
+    "narHash": "sha256-riSOPjCi4RiVhQKPzyUc9FnT3N/WXonB7bVn5FYCNgU=",
+    "lastModified": 1798603166,
     "public": true
   },
   "mcp-gate": {
@@ -667,9 +667,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "nefit-homekit",
-    "rev": "98bee318cd9288c398e4f0edc3daa04edc69f2b1",
-    "narHash": "sha256-BY5ANArwrFQIDFvV8ocwLyTCTEMR3ahqvNnLJlAc3VY=",
-    "lastModified": 1798569007,
+    "rev": "1c00a72aff6213e53efbd3c147db67f1d1a9ca2a",
+    "narHash": "sha256-gnQCVdvS05QTe5Ydi5jNR3C9SWxRG5EiB+K3l4+6COs=",
+    "lastModified": 1798603172,
     "public": true
   },
   "nix-index-database": {
@@ -947,9 +947,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tasmota-homekit",
-    "rev": "53273ac1be9fe837bd568e2aff96eb365e20c232",
-    "narHash": "sha256-e96GKg5PxbUOSIgOkJgJtkx9L3zedMvds/uvytoBq1k=",
-    "lastModified": 1798571351,
+    "rev": "b4675c47955f14b4a2eeeedd5853b8c62f9fd06e",
+    "narHash": "sha256-OL9fxJnVnx/1lfDBsuNuCk7jEfrk5fJJ/f6DFFBVlRQ=",
+    "lastModified": 1798603177,
     "public": true
   },
   "treefmt-nix": {
@@ -974,9 +974,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsfido",
-    "rev": "b921ae47127443942e97979ac621a876ba851452",
-    "narHash": "sha256-nj1wOztSJjSqk5DJRrj6Zq4YcFGzmMjzIYh3rNwkVO0=",
-    "lastModified": 1798528188,
+    "rev": "0f098794c0a378f890958ab5f96f5876cbb49e3b",
+    "narHash": "sha256-+fUZTA52uHpOZ6VUdTTULAWBW6b4EPVZUAdrfybtzG0=",
+    "lastModified": 1798585881,
     "public": true
   },
   "tsidp": {
@@ -1047,9 +1047,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "z2m-homekit",
-    "rev": "2ee9f30934af44480b04efae763a26bb1158ac34",
-    "narHash": "sha256-huQcorzvUo5MbPYCwXV6QQ8Z51+sbTtBKhxmdeDn2u0=",
-    "lastModified": 1798571628,
+    "rev": "da16b8282eb9df183192e7ede7418c6f45244a30",
+    "narHash": "sha256-yYYGiaRFPXypx8MkoifNabgrCU5RE0nKKzt8hN2pTs0=",
+    "lastModified": 1798603156,
     "public": true
   }
 }
