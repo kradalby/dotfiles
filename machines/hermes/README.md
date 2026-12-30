@@ -26,8 +26,19 @@ infra credentials.
 
 Tailnet: you → 22/443/5900/7443/7717/8642 and UDP 32768-60999 (TailRemote video),
 monitoring → 9100/9558. Hermes → setec (`claude/kradalby/oauth-token` only),
-`tag:idp`, `tag:mcp-gate` (hub groups `dev` and `research`), plus `tag:cache` from a broad grant. Only
-`hub-research` is `trust: full`.
+`tag:idp`, `tag:tsjit`, `tag:mcp-gate`, plus `tag:cache` from a broad grant. Only
+`hub-research` and `tsjit` are `trust: full`.
+
+## Temporary access
+
+Hub groups `dev`, `research` and `personal` are always open. The agent asks
+[tsjit](https://github.com/kradalby/tsjit) for the rest, and kradalby answers on a
+phone. No level gives it root SSH.
+
+| Level      | Opens                                   |
+| ---------- | --------------------------------------- |
+| `elevated` | `picnic-write`, `cook-write`, `infra`   |
+| `critical` | `github-write`, the four `kvm-*` groups |
 
 ## Bootstrap
 
