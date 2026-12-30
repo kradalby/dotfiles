@@ -2,9 +2,11 @@
 # production module against a local repository: what restic holds must be what
 # the snapshot held, and a missing, stale or incomplete snapshot must fail the job,
 # but not stop the backup of the other apps. The files site is the second app.
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 pkgs.testers.runNixOSTest {
   name = "web-giga-state";
+
+  node.specialArgs = { inherit inputs; };
 
   nodes.machine =
     { lib, ... }:
@@ -45,6 +47,7 @@ pkgs.testers.runNixOSTest {
               "restic-backups-tjoda"
               "restic-backups-ldn"
               "restic-backups-jotta"
+              "restic-prune-jotta"
             ]
             (_: {
               enable = false;
