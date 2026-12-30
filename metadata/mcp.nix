@@ -17,9 +17,10 @@
       "context7"
     ];
     infra = [ "grafana" ];
-    personal = [
-      "picnic"
-      "cook"
-    ];
+    # Reads. The two groups below hold what changes something, so that the
+    # policy can ask for an approval first. Their tools are listed in mcphub.nix.
+    personal = [ ];
+    picnic-write = [ ];
+    cook-write = [ ];
   };
 }

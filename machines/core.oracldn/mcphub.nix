@@ -114,7 +114,52 @@ let
         "tailscale"
         "unifi"
       ];
-      personal = [ "freshrss" ];
+      personal = [
+        "freshrss"
+        (only "picnic" [
+          "picnic_browse_recipes"
+          "picnic_build_shopping_list"
+          "picnic_find_meal_combinations"
+          "picnic_get_cart"
+          "picnic_get_deliveries"
+          "picnic_get_delivery"
+          "picnic_get_delivery_position"
+          "picnic_get_delivery_scenario"
+          "picnic_get_delivery_slots"
+          "picnic_get_image"
+          "picnic_get_multiple_recipe_ingredients"
+          "picnic_get_order_status"
+          "picnic_get_own_recipes"
+          "picnic_get_product_details"
+          "picnic_get_promotions"
+          "picnic_get_recipe"
+          "picnic_get_recipe_ingredients"
+          "picnic_get_saved_recipes"
+          "picnic_get_suggestions"
+          "picnic_search"
+        ])
+        (only "cook" [
+          "aggregate_nutrition"
+          "auth_status"
+          "branded_lookup"
+          "check_category"
+          "convert_units"
+          "get_nutrition"
+          "import_recipe"
+          "list_recipes"
+          "lookup_ingredient"
+          "pantry_depleted"
+          "pantry_expiring"
+          "pantry_list"
+          "pantry_recipes"
+          "read_recipe"
+          "reference_intakes"
+          "render_report"
+          "search_recipes"
+          "shopping_list"
+          "validate"
+        ])
+      ];
       github-write = [ "github-write" ];
       # Changes the order or the account, or shows payment and personal data.
       picnic-write = [

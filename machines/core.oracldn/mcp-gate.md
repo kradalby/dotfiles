@@ -38,8 +38,12 @@ time is up. The two apps never talk to each other.
 `mail-write` can send mail. For Hermes it must only ever stand in a grant with a
 posture condition.
 
-Until tsjit runs, the dev boxes have their approval columns always open and
-Hermes does without.
+Clients load `picnic-write` and `cook-write` like the groups that are always open,
+so that an agent finds the tool, is refused, and knows what to ask for. The critical
+groups are opt-in per session, with `mcp-hub`.
+
+The policy still leaves the approval columns of dev.ldn always open. Hermes does
+without them until the pilot on dev.giga is done.
 
 ## Changing it
 
