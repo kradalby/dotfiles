@@ -88,7 +88,9 @@ let
       ] (_: "free");
     };
 
-    # The groups that the tailnet policy gives tag:assistant on mcp-gate.
+    # The groups that the tailnet policy gives tag:assistant on mcp-gate. It
+    # opens the later ones only after an approval in tsjit; they are loaded
+    # always, so that the agent finds the tool, is refused and knows what to ask.
     # Untrusted ones ask per call and are refused in cron. Only research is
     # read-only enough to run ungated.
     mcp_servers =
@@ -96,6 +98,17 @@ let
         [
           "dev"
           "research"
+          "personal"
+          # elevated
+          "infra"
+          "picnic-write"
+          "cook-write"
+          # critical
+          "github-write"
+          "kvm-studio-ldn"
+          "kvm-black"
+          "kvm-core-ldn"
+          "kvm-core-tjoda"
         ]
         (
           g:
@@ -103,7 +116,15 @@ let
             url = "${hub.url}/mcp/${g}";
             trust = if g == "research" then "full" else "untrusted";
           }
-        );
+        )
+      // {
+        # Direct, not through the hub: tsjit must see the device that asks.
+        # Asking opens nothing, so it needs no prompt of its own.
+        tsjit = {
+          url = "https://tsjit.dalby.ts.net:8443/mcp";
+          trust = "full";
+        };
+      };
 
     # Behind Tailscale Serve; public_url turns on the auth gate (tsidp SSO).
     webapp = {
