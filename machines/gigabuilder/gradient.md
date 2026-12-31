@@ -119,8 +119,13 @@ all hosts substitute  <----------- tsnixcache
   - The empty mountpoint under it is immutable (`chattr +i`, set before the
     dataset is mounted; mode bits do not stop root).
   - So with disk 2 gone, each build fails while the daemon and the cache run.
+- Boot never waits without limit for disk 2. A disk that hangs, and is not gone,
+  would hold the pool import, and SSH and Tailscale start after it. So each unit
+  in that chain has a timeout ([`builder.nix`](builder.nix)).
 - PostgreSQL and Gradient do depend on their mounts.
-- A quota on `baseDir` and on the build dataset. A reservation for PostgreSQL.
+- A quota on `baseDir` and on the build dataset. PostgreSQL and the logs have
+  `refquota` and `refreservation` for their live data, and a larger `quota` that
+  bounds their snapshots. So snapshots can not stop the database.
 - If disk 2 dies, builds and Gradient stop. Its database is lost (disposable:
   state is declarative, results are in the store). The cache keeps serving.
 - The pool keeps its name `vmpool`. A rename needs every service on it stopped,
@@ -366,9 +371,22 @@ identities. Therefore:
 
 - An nftables owner match for the `gradient-exec` user denies all egress except
   the `tag:ci` SOCKS port, the Gradient API and tsnixcache.
-- The `tag:ci` proxy is its own tailscaled instance on `127.0.0.1:1058`,
-  reachable by `gradient-exec` only. The host's main node uses 1055 and its
-  sfiber node 1056.
+- **The owner match has a hole.** A job can ask nix-daemon for a fixed-output
+  derivation (`NIX_REMOTE=daemon`). That runs as `nixbld*` in the daemon's
+  control group, on the host network. Neither this match nor the
+  `IPAddressDeny` of phase 1 covers it. It reaches loopback, the SOCKS ports of
+  the host's tailscaled instances (no password) and the tailnet as this host.
+  What limits it today:
+  - A job gains nothing over a build. Each branch can put such a derivation into
+    its own packages, as on garnix.
+  - Only people who can push to the repo get builds. Fork PRs are not built.
+  - The build sandbox has its own file system, without the socket files and secrets
+    of the host.
+  - No `tag:ci` proxy exists before phase 2, step 3. From then on the hole
+    reaches it too.
+- The `tag:ci` proxy is its own tailscaled instance on `127.0.0.1:1058`. The
+  match gives it to `gradient-exec` only, except for the hole above. The host's
+  main node uses 1055 and its sfiber node 1056.
 - `headscale-sfiber-ci-preauthkey.age` gains gigabuilder as recipient before
   phase 2 and stays after phase 3.
 - The [phase 2 runbook](gradient-phase2.md) tests that an exec job is refused.
@@ -393,7 +411,7 @@ identities. Therefore:
     deviation.
   - Store paths are rebuildable and not backed up.
   - The `baseDir` dataset is also where staging writes are tuned.
-  - A quota on `baseDir` and a reservation on PostgreSQL. Growth there must
+  - A quota on `baseDir` and reserved space for PostgreSQL. Growth there must
     neither starve `/nix` nor stop the database on a full disk (garnix's one
     documented outage).
 

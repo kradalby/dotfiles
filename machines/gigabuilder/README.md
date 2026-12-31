@@ -48,3 +48,15 @@ The cache and the host go on. Builds fail, Gradient and the VMs are down. After
 a new pool and the datasets of phase 1, restore the PostgreSQL dump from
 `/var/backup/postgresql` or restic **before** Gradient starts: with an empty
 database it deletes its GC roots.
+
+### Disk 2 hangs
+
+The disk is present but does not answer. Boot waits for it before SSH and
+Tailscale start. Each step has a time limit (`builder.nix`), so the host comes up
+late, after up to about ten minutes. Wait before you use the console or reset the
+machine again.
+
+After that it is as with a dead disk, with one difference: `zpool` and `zfs` can
+hang for every pool, because the stuck import holds a lock in the kernel. Remove
+the disk and reboot. If the import was only slow, start what failed:
+`systemctl restart zfs-import-vmpool`, then the mounts and services on it.

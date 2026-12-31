@@ -4,16 +4,17 @@ import json
 import subprocess
 import unittest
 
-from gradient_redeliver import MAX_ATTEMPTS, app_token, plan
+from gradient_redeliver import MAX_ATTEMPTS, app_token, plan, redeliver
 
 NOW = datetime.datetime(2030, 1, 4, tzinfo=datetime.timezone.utc)
 
 
-def delivery(id, when, code, guid=None, event="push", repo=1):
+def delivery(id, when, code, guid=None, event="push", repo=1, again=False):
     return {
         "id": id,
         "guid": guid or f"guid-{id}",
         "delivered_at": f"2030-01-{when}Z",
+        "redelivery": again,
         "status_code": code,
         "event": event,
         "repository_id": repo,
@@ -36,14 +37,16 @@ class Plan(unittest.TestCase):
         deliveries = [
             delivery(1, "03T10:00:00", 200),
             delivery(2, "03T10:00:00", 502, guid="retried"),
-            delivery(3, "03T11:00:00", 202, guid="retried"),
+            delivery(3, "03T11:00:00", 202, guid="retried", again=True),
         ]
         self.assertEqual(plan(deliveries, unused, NOW), [])
 
     def test_newest_attempt_of_each_failure_oldest_push_first(self):
         deliveries = [
             delivery(5, "03T12:00:00", 0, event="check_run"),
-            delivery(3, "03T11:00:00", None, guid="a", event="installation"),
+            delivery(
+                3, "03T11:00:00", None, guid="a", event="installation", again=True
+            ),
             delivery(2, "03T10:00:00", 502, guid="a", event="installation"),
         ]
         self.assertEqual(plan(deliveries, unused, NOW), [3, 5])
@@ -73,10 +76,94 @@ class Plan(unittest.TestCase):
 
     def test_too_old_or_refused_too_often(self):
         deliveries = [delivery(1, "01T00:30:00", 502)] + [
-            delivery(10 + n, f"03T10:{n:02}:00", 401, guid="refused")
+            delivery(10 + n, f"03T10:{n:02}:00", 401, guid="refused", again=n > 0)
             for n in range(MAX_ATTEMPTS)
         ]
         self.assertEqual(plan(deliveries, unused, NOW), [])
+
+
+    def test_without_its_original_a_delivery_is_too_old(self):
+        deliveries = [
+            delivery(1, "03T10:00:00", 502),
+            # Newer attempt of an older push: it must not replace the one above.
+            delivery(2, "03T12:00:00", 401, again=True),
+        ]
+        refs = bodies({1: "refs/heads/a", 2: "refs/heads/a"})
+        self.assertEqual(plan(deliveries, refs, NOW), [1])
+
+    def attempts(self, recovers=None):
+        """Run the timer until long after the window. Return the attempt times."""
+        start = NOW
+        log = [(start, False)]
+        for tick in range(6 * 24 * 7):
+            now = start + tick * datetime.timedelta(minutes=10, seconds=3)
+            # GitHub lists nothing older than the window.
+            listed = [
+                {
+                    **delivery(id, "01T00:00:00", 502, guid="x", event="ping"),
+                    "delivered_at": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "redelivery": id > 0,
+                    "status_code": 200 if done else 502,
+                }
+                for id, (when, done) in enumerate(log)
+                if now - when < datetime.timedelta(days=3)
+            ]
+            if plan(listed, unused, now):
+                log.append((now, recovers is not None and now - start >= recovers))
+        return [when - start for when, _ in log]
+
+    def test_a_refused_delivery_is_given_up_for_good(self):
+        attempts = self.attempts()
+        self.assertEqual(len(attempts), MAX_ATTEMPTS)
+        self.assertGreater(attempts[-1], datetime.timedelta(hours=18))
+
+    def test_recovers_soon_after_a_long_outage(self):
+        outage = datetime.timedelta(hours=12)
+        late = self.attempts(recovers=outage)[-1] - outage
+        self.assertGreaterEqual(late, datetime.timedelta(0))
+        self.assertLess(late, datetime.timedelta(hours=2, minutes=15))
+
+
+class Redeliver(unittest.TestCase):
+    deliveries = [
+        delivery(1, "03T10:00:00", 502),
+        delivery(2, "03T11:00:00", 502),
+        delivery(3, "03T12:00:00", 502),
+    ]
+
+    def run_with(self, bad, empty=None):
+        posted = []
+
+        def call(url, method="GET"):
+            path = url.partition("/deliveries/")[2]
+            if path == bad:
+                raise OSError("422")
+            if method == "POST":
+                posted.append(path)
+                return None, ""
+            ref = {"ref": f"refs/heads/{path}"}
+            repository = {"repository": {"default_branch": "main"}}
+            if path == empty:
+                ref = {}
+            return {"request": {"payload": ref | repository}}, ""
+
+        return redeliver(self.deliveries, call, NOW), posted
+
+    def test_all_good(self):
+        self.assertEqual(
+            self.run_with(None), (True, ["1/attempts", "2/attempts", "3/attempts"])
+        )
+
+    def test_refused_attempt_does_not_stop_the_others(self):
+        self.assertEqual(
+            self.run_with("1/attempts"), (False, ["2/attempts", "3/attempts"])
+        )
+
+    def test_unreadable_payload_does_not_stop_the_others(self):
+        for bad in "123":
+            others = [f"{n}/attempts" for n in "123" if n != bad]
+            self.assertEqual(self.run_with(bad), (False, others))
+            self.assertEqual(self.run_with(None, empty=bad), (False, others))
 
 
 class Token(unittest.TestCase):

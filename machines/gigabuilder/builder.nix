@@ -42,6 +42,29 @@
     ];
   };
 
+  # sysinit.target, and so SSH and Tailscale, waits for each of these. A disk
+  # that is present but does not answer would hold them forever: oneshots have no
+  # start timeout, and `nofail` only covers a job that ends. The import gets
+  # enough time to look for a missing disk and give up by itself.
+  systemd.services.zfs-import-vmpool.serviceConfig = {
+    TimeoutStartSec = "3min";
+    TimeoutStopSec = "10s";
+  };
+  systemd.services.zfs-mount.serviceConfig = {
+    TimeoutStartSec = "1min";
+    TimeoutStopSec = "10s";
+  };
+  # It sets up directories on this disk too.
+  systemd.services.systemd-tmpfiles-setup.serviceConfig = {
+    TimeoutStartSec = "3min";
+    TimeoutStopSec = "10s";
+  };
+  # The same for a reboot.
+  systemd.services.zfs-sync-vmpool.serviceConfig = {
+    TimeoutStartSec = "1min";
+    TimeoutStopSec = "10s";
+  };
+
   # Bound what the builds themselves can take. Defaults are cores = 0 and
   # max-jobs = auto, which on this box means each derivation gets all 32 CPUs
   # and up to 32 run at once — memory demand no dispatch-side limit can restrain,

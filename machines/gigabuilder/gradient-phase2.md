@@ -33,7 +33,9 @@ Run in this order, so the safety tests come before the live identity.
      `multi-user.target`, and it fails and alerts when no VM runs.
    - The VM stays on disk 2 as the fallback.
    - Replace the `IPAddressDeny` of the exec drop-in with the nftables owner
-     match for `gradient-exec`. The `tag:ci` proxy does not exist yet.
+     match for `gradient-exec`. The `tag:ci` proxy does not exist yet. The match
+     does not cover builds that a job starts, see
+     [Notes on exec jobs](#notes-on-exec-jobs).
    - Update the CI-idle check in the deploy skill. It asks the database on the
      garnix VM, which is off from here. Ask Gradient's database on gigabuilder
      instead. The query for open evaluations is in the metrics script in
@@ -199,8 +201,16 @@ commit still counts.
 
 - `gradient-phase` needs a phase name (`gradient-phase poke --abort finish`).
   Each retry sets it again. It does not cover Force Abort or a worker stop.
-- A Nix build started from a job runs as a build user, outside the owner match.
-  The deny rule still allows name resolution.
+- A Nix build started from a job runs as a build user (`nixbld*`), outside the
+  owner match. A fixed-output derivation has the host network, so it reaches
+  loopback, and from step 3 the `tag:ci` proxy on port 1058. The tests in step 2
+  do not show this: they connect from the job itself. Before step 3, decide
+  whether to accept it or to deny port 1058 to the group `nixbld` too. What
+  limits it today: only people who can push to the repo get builds, fork PRs are
+  not built, any build of a branch can do the same without a job, and the build
+  sandbox does not show the socket files and secrets of the host. See
+  [gradient.md](gradient.md#deploy-on-green-sfiber).
+- The deny rule still allows name resolution.
 - `meta.gradient.network` has no effect without a VM.
 - Check in this phase, when exec jobs first run, that the exec drop-in puts
   jobs in `build.slice`.

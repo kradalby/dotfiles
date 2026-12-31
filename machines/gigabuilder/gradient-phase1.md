@@ -85,23 +85,33 @@ Run in this order.
    ```sh
    zfs create -o canmount=off -o mountpoint=none vmpool/data
    zfs create -o canmount=noauto -o mountpoint=/var/lib/nix-build \
-     -o quota=140G -o sync=disabled vmpool/data/nix-build
+     -o quota=130G -o sync=disabled vmpool/data/nix-build
    zfs create -o canmount=noauto -o mountpoint=/var/lib/postgresql \
-     -o quota=30G -o reservation=20G -o recordsize=16K vmpool/data/postgresql
+     -o refquota=20G -o refreservation=20G -o quota=40G \
+     -o recordsize=16K vmpool/data/postgresql
    zfs create -o canmount=noauto -o mountpoint=/var/lib/gradient \
      -o quota=40G vmpool/data/gradient
    zfs create -o canmount=noauto -o mountpoint=/var/lib/gradient/logs \
+     -o refquota=8G -o refreservation=8G -o quota=16G \
      vmpool/data/gradient/logs
    zfs create -o canmount=noauto -o mountpoint=/var/lib/gradient-worker \
      -o quota=25G vmpool/data/gradient-worker
    ```
 
-   The quotas add up to 235 GiB, and `gradient/logs` counts against its parent.
+   `quota` counts snapshots, `refquota` does not. With `refreservation` equal to
+   `refquota`, snapshots can use only the other half of the quota. That half
+   holds a full copy of the live data, which can be rewritten at any time, and
+   everything deleted or rewritten since the oldest snapshot. When it is full,
+   ZFS refuses the next snapshot and the service keeps its space.
+   `ZfsSnapshotStale` then alerts.
+
+   The quotas add up to 235 GiB, snapshots included, and `gradient/logs` counts
+   against its parent: its quota leaves at least 24 GiB there for staging.
    The VM's thin disk must keep about 100 GiB. If this shows less than 335 GiB
    available for `vmpool` before the first `create`, lower the build quota:
 
    ```sh
-   zfs list -o name,used,avail,quota,reservation,canmount,mountpoint -r vmpool
+   zfs list -o name,used,avail,quota,refquota,refreservation,canmount,mountpoint -r vmpool
    ```
 
    **Never run `incus storage delete` on the pool.**
@@ -214,6 +224,22 @@ All items pass before any repo is switched.
        serves, an upload lands.
    - Result:
    - Date:
+
+   A disk 2 that is present but hangs is another case, and this boot does not
+   cover it. Do not provoke it on the host. Read the bounds back instead, none
+   may be `infinity`:
+
+   ```sh
+   systemctl show -p Id,TimeoutStartUSec,TimeoutStopUSec zfs-import-vmpool.service \
+     zfs-mount.service systemd-tmpfiles-setup.service zfs-sync-vmpool.service
+   systemctl show -p Id,TimeoutUSec var-lib-nix\\x2dbuild.mount \
+     var-lib-postgresql.mount var-lib-gradient.mount var-lib-gradient-logs.mount \
+     var-lib-gradient\\x2dworker.mount
+   ```
+
+   - Result:
+   - Date:
+
 7. [ ] Rollback to the previous generation is rehearsed.
    - Result:
    - Date:
@@ -259,7 +285,8 @@ the boot entry). The Git revert follows.
   from cgroupfs.
 - Exec jobs have no network at all in this phase (`IPAddressDeny=any` in the
   drop-in). Phase 2 opens the few addresses a deploy job needs.
-- With disk 2 dead, boot waits for the pool import to give up, then goes on.
+- With disk 2 dead or hanging, boot waits for the pool import to give up or to
+  time out, then goes on. See the [README](README.md#disk-2-died).
 - Raise `build.defaultMaxSilentSecs` (quiet database tests die at 1 h).
 - Set `wait_for_workers = true` on every task (single worker that reboots).
 - `"!*"` as "match nothing" has no upstream test. One tag push and one branch

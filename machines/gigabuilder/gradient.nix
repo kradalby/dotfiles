@@ -42,6 +42,20 @@ let
   uiPort = 8480;
   backend = "http://${cfg.listenAddr}:${toString cfg.port}";
 
+  # Replace X-Forwarded-For, never append: Gradient believes the header from
+  # loopback, and a client can send one. tailscaled forwards plain TCP, so nginx
+  # knows no client address, and everyone on the tailnet shares one sign-in rate
+  # limit. An http endpoint would add the address, but on tcp:443 of a VIP it
+  # does not terminate TLS (tailscale/tailscale#19724).
+  vipLocation = extraConfig: {
+    proxyPass = backend;
+    recommendedProxySettings = false;
+    extraConfig = ''
+      proxy_set_header X-Forwarded-For $remote_addr;
+    ''
+    + extraConfig;
+  };
+
   # The state and the worker must agree on it.
   workerId = "ef6c934b-599c-4a40-9c3e-a6b878e89cf4";
 
@@ -313,8 +327,10 @@ in
           Slice = "build.slice";
           OOMScoreAdjust = 400;
           # Phase 2 replaces this with an nftables rule for the few addresses a
-          # deploy job needs. Until then a job reaches no network at all, not
-          # even loopback.
+          # deploy job needs. Until then a job opens no connection itself, not
+          # even to loopback. It can still ask nix-daemon for a fixed-output
+          # derivation, which runs in the daemon's control group on the host
+          # network (gradient.md, "Deploy on green").
           IPAddressDeny = "any";
         };
 
@@ -348,18 +364,18 @@ in
         root = "${cfg.packages.frontend}/share/gradient-frontend";
         locations = {
           "/".tryFiles = "$uri $uri/ /index.html";
-          "/api/" = {
-            proxyPass = backend;
-            proxyWebsockets = true;
-            extraConfig = ''
+          "/api/" =
+            vipLocation ''
               client_max_body_size ${toString cfg.http.maxSourceUploadSize};
               proxy_buffering off;
               proxy_request_buffering off;
               proxy_read_timeout 1h;
               proxy_send_timeout 1h;
-            '';
-          };
-          "= /metrics".proxyPass = backend;
+            ''
+            // {
+              proxyWebsockets = true;
+            };
+          "= /metrics" = vipLocation "";
         };
         extraConfig = ''
           access_log /var/log/nginx/${vip}.access.log;
@@ -388,11 +404,13 @@ in
       # upload on disk.
       services.sanoid = {
         enable = true;
+        # Snapshots pin rewritten WAL and deleted logs. The datasets give them
+        # limited room (gradient-phase1.md, step 2), so keep few.
         # Every period is set, or sanoid's template adds daily and monthly ones.
         datasets = lib.genAttrs [ "vmpool/data/postgresql" "vmpool/data/gradient/logs" ] (_: {
           autosnap = true;
           autoprune = true;
-          hourly = 48;
+          hourly = 24;
           daily = 0;
           monthly = 0;
           yearly = 0;

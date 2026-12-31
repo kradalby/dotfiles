@@ -6,32 +6,48 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import urllib.request
 
 API = "https://api.github.com"
 # GitHub refuses to redeliver anything older than three days.
 WINDOW = datetime.timedelta(days=3) - datetime.timedelta(hours=1)
-# A delivery the server keeps refusing is not a lost one.
-MAX_ATTEMPTS = 10
+# A delivery the server keeps refusing is not a lost one. The waits double up to
+# the longest, so all attempts together outlast an outage of many hours, and a
+# push does not wait long after the end of it.
+MAX_ATTEMPTS = 15
+FIRST_WAIT = datetime.timedelta(minutes=5)
+LONGEST_WAIT = datetime.timedelta(hours=2)
 
 
 def window_start(now):
     return (now - WINDOW).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def waits(group, now):
+    """Say if it is too early for the next attempt."""
+    wait = min(FIRST_WAIT * 2 ** (len(group) - 1), LONGEST_WAIT)
+    return now - datetime.datetime.fromisoformat(group[-1]["delivered_at"]) < wait
+
+
 def plan(deliveries, payload, now):
     """Return the ids to redeliver, oldest first.
 
-    `payload` gets the body of a delivery by id. It is one API call each, so it
-    is asked only for pushes that can matter.
+    `payload` gets the body of a delivery by id, or None if there is none to
+    get. It is one API call each, so it is asked only for pushes that can matter.
     """
     attempts = {}
     for delivery in deliveries:
         attempts.setdefault(delivery["guid"], []).append(delivery)
     for group in attempts.values():
         group.sort(key=lambda d: d["delivered_at"])
-    groups = sorted(attempts.values(), key=lambda g: g[0]["delivered_at"])
+    # Without its original a delivery is older than the window. Its attempts can
+    # no longer be counted, and its place among the other pushes is not known.
+    groups = sorted(
+        (g for g in attempts.values() if not g[0]["redelivery"]),
+        key=lambda g: g[0]["delivered_at"],
+    )
 
     result = []
     for index, group in enumerate(groups):
@@ -39,29 +55,66 @@ def plan(deliveries, payload, now):
             continue
         if len(group) >= MAX_ATTEMPTS or group[0]["delivered_at"] < window_start(now):
             continue
-        if group[0]["event"] == "push" and superseded(
-            group[0], groups[index + 1 :], payload
-        ):
+        if waits(group, now):
             continue
+        if group[0]["event"] == "push":
+            body = payload(group[0]["id"])
+            if body is None or superseded(
+                group[0], body, groups[index + 1 :], payload
+            ):
+                continue
         result.append(group[-1]["id"])
     return result
 
 
-def superseded(push, later, payload):
+def superseded(push, body, later, payload):
     """Say if a newer push of the same branch exists.
 
     A late old push would abort the evaluation of the newer one. The default
-    branch is different: there each commit needs its own evaluation.
+    branch is different: there each commit needs its own evaluation. A later push
+    without a readable body does not count, or it would hold back all others.
     """
-    body = payload(push["id"])
     if body["ref"] == "refs/heads/" + body["repository"]["default_branch"]:
         return False
     return any(
         group[0]["event"] == "push"
         and group[0]["repository_id"] == push["repository_id"]
-        and payload(group[0]["id"])["ref"] == body["ref"]
+        and (payload(group[0]["id"]) or {}).get("ref") == body["ref"]
         for group in later
     )
+
+
+def redeliver(deliveries, call, now):
+    """Redeliver what `plan` picks. Return False if a delivery had an error.
+
+    One bad delivery must not stop the others, whatever is wrong with it.
+    """
+    ok = True
+    bodies = {}
+
+    def payload(delivery):
+        nonlocal ok
+        if delivery not in bodies:
+            try:
+                detail, _ = call(f"{API}/app/hook/deliveries/{delivery}")
+                body = detail["request"]["payload"]
+                # `plan` needs both, so miss them here.
+                _ = body["ref"], body["repository"]["default_branch"]
+                bodies[delivery] = body
+            except Exception as error:
+                print(f"no payload for {delivery}: {error!r}", file=sys.stderr)
+                bodies[delivery] = None
+                ok = False
+        return bodies[delivery]
+
+    for delivery in plan(deliveries, payload, now):
+        try:
+            call(f"{API}/app/hook/deliveries/{delivery}/attempts", method="POST")
+            print(f"redelivered {delivery}")
+        except Exception as error:
+            print(f"not redelivered {delivery}: {error!r}", file=sys.stderr)
+            ok = False
+    return ok
 
 
 def app_token(app_id, key_file):
@@ -112,17 +165,8 @@ def main():
         following = re.search(r'<([^>]+)>; rel="next"', link)
         url = following.group(1) if following else None
 
-    bodies = {}
-
-    def payload(delivery):
-        if delivery not in bodies:
-            detail, _ = call(f"{API}/app/hook/deliveries/{delivery}")
-            bodies[delivery] = detail["request"]["payload"]
-        return bodies[delivery]
-
-    for delivery in plan(deliveries, payload, now):
-        call(f"{API}/app/hook/deliveries/{delivery}/attempts", method="POST")
-        print(f"redelivered {delivery}")
+    if not redeliver(deliveries, call, now):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
