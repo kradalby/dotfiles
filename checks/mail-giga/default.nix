@@ -1,6 +1,6 @@
 # mail.giga with its own network, storage and Stalwart modules. `net` plays
 # gw.giga on dmz, the provider router on wan, a tailnet peer on a NIC named
-# tailscale0, and the internet behind them.
+# tailscale0, and the internet behind them. It also runs mcp.giga's mail servers.
 { pkgs, inputs }:
 let
   inherit (pkgs) lib;
@@ -63,6 +63,7 @@ pkgs.testers.runNixOSTest {
           lib.genAttrs
             [
               "sanoid"
+              "sanoid-exporter"
               "restic-backups-tjoda"
               "restic-backups-ldn"
               "restic-backups-jotta"
@@ -208,116 +209,132 @@ pkgs.testers.runNixOSTest {
   nodes.net =
     { pkgs, ... }:
     {
-      imports = [ acme ];
-      virtualisation.vlans = [
-        1
-        2
-        3
+      imports = [
+        acme
+        ../../machines/mcp.giga/mail-mcp.nix
       ];
-      networking = {
-        hostName = lib.mkForce "net";
-        useNetworkd = true;
-        firewall.enable = false;
-        hosts."185.243.216.96" = [
-          "mail.kradalby.no"
-          "autoconfig.headscale.no"
-          "autodiscover.headscale.no"
-          "autoconfig.dalby.cc"
-          "autodiscover.dalby.cc"
+      # agenix stand-in.
+      options.age.secrets = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+      config = {
+        age.secrets = lib.genAttrs [ "mail-mcp" "mail-write-mcp" ] (name: {
+          file = lib.mkForce pkgs.emptyFile;
+          path = "/run/${name}.env";
+        });
+        virtualisation.vlans = [
+          1
+          2
+          3
         ];
-        interfaces.eth1.ipv4.addresses = [
-          {
-            address = "10.60.30.1";
-            prefixLength = 24;
-          }
-        ];
-        interfaces.eth1.ipv6.addresses = [
-          {
-            address = "2a03:94e0:200d:30::1";
-            prefixLength = 64;
-          }
-        ];
-        interfaces.eth2.ipv4.addresses = [
-          {
-            address = "185.243.216.1";
-            prefixLength = 24;
-          }
-        ];
-        interfaces.eth2.ipv6.addresses = [
-          {
-            address = "2a03:94e0:ffff:185:243:216:0:1";
-            prefixLength = 118;
-          }
-        ];
-        interfaces.eth3.ipv4.addresses = [
-          {
-            address = "100.64.0.1";
-            prefixLength = 10;
-          }
-        ];
-      };
-      boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
-      # The internet.
-      systemd.network.netdevs.inet.netdevConfig = {
-        Kind = "dummy";
-        Name = "inet";
-      };
-      systemd.network.networks.inet = {
-        matchConfig.Name = "inet";
-        address = [
-          "203.0.113.10/32"
-          "2001:db8::10/128"
-        ];
-      };
-      # Incus serves dmz leases and the IPv6 default route.
-      services.dnsmasq = {
-        enable = true;
-        resolveLocalQueries = false;
-        settings = {
-          port = 0;
-          interface = "eth1";
-          bind-interfaces = true;
-          dhcp-range = [
-            "10.60.30.100,10.60.30.200,1h"
-            "2a03:94e0:200d:30::100,2a03:94e0:200d:30::1ff,64,1h"
+        networking = {
+          hostName = lib.mkForce "net";
+          useNetworkd = true;
+          firewall.enable = false;
+          # The stand-in for the tailnet service; the module names the real one.
+          hosts."100.109.91.206" = lib.mkForce [ ];
+          hosts."185.243.216.96" = [
+            "mail.kradalby.no"
+            "autoconfig.headscale.no"
+            "autodiscover.headscale.no"
+            "autoconfig.dalby.cc"
+            "autodiscover.dalby.cc"
           ];
-          dhcp-host = "10:66:6a:69:30:13,10.60.30.19,[2a03:94e0:200d:30::13]";
-          dhcp-option = "option:router,10.60.30.1";
-          enable-ra = true;
+          interfaces.eth1.ipv4.addresses = [
+            {
+              address = "10.60.30.1";
+              prefixLength = 24;
+            }
+          ];
+          interfaces.eth1.ipv6.addresses = [
+            {
+              address = "2a03:94e0:200d:30::1";
+              prefixLength = 64;
+            }
+          ];
+          interfaces.eth2.ipv4.addresses = [
+            {
+              address = "185.243.216.1";
+              prefixLength = 24;
+            }
+          ];
+          interfaces.eth2.ipv6.addresses = [
+            {
+              address = "2a03:94e0:ffff:185:243:216:0:1";
+              prefixLength = 118;
+            }
+          ];
+          interfaces.eth3.ipv4.addresses = [
+            {
+              address = "100.64.0.1";
+              prefixLength = 10;
+            }
+          ];
         };
+        boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
+        # The internet.
+        systemd.network.netdevs.inet.netdevConfig = {
+          Kind = "dummy";
+          Name = "inet";
+        };
+        systemd.network.networks.inet = {
+          matchConfig.Name = "inet";
+          address = [
+            "203.0.113.10/32"
+            "2001:db8::10/128"
+          ];
+        };
+        # Incus serves dmz leases and the IPv6 default route.
+        services.dnsmasq = {
+          enable = true;
+          resolveLocalQueries = false;
+          settings = {
+            port = 0;
+            interface = "eth1";
+            bind-interfaces = true;
+            dhcp-range = [
+              "10.60.30.100,10.60.30.200,1h"
+              "2a03:94e0:200d:30::100,2a03:94e0:200d:30::1ff,64,1h"
+            ];
+            dhcp-host = "10:66:6a:69:30:13,10.60.30.19,[2a03:94e0:200d:30::13]";
+            dhcp-option = "option:router,10.60.30.1";
+            enable-ra = true;
+          };
+        };
+        systemd.services = {
+          # Started when the test has made their keys.
+          mail-mcp.wantedBy = lib.mkForce [ ];
+          mail-write-mcp.wantedBy = lib.mkForce [ ];
+          # The far mail server: logs the caller and what it sends.
+          sink = {
+            conflicts = [ "echo-25.service" ];
+            serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP4-LISTEN:25,fork,reuseaddr EXEC:${pkgs.writeShellScript "sink" ''
+              echo "peer $SOCAT_PEERADDR" >>/tmp/sink
+              echo "220 mx.example.org"
+              data=
+              while read -r line; do
+                line=''${line%$'\r'}
+                echo "$line" >>/tmp/sink
+                case "$data$line" in
+                  DATA) data=1; echo "354 go" ;;
+                  1.) data=; echo "250 ok" ;;
+                  1*) ;;
+                  QUIT) echo "221 bye"; exit ;;
+                  *) echo "250 ok" ;;
+                esac
+              done
+            ''}";
+          };
+        }
+        # Answers with the caller's address.
+        // lib.genAttrs [ "echo-25" "echo-80" ] (name: {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP6-LISTEN:${lib.removePrefix "echo-" name},ipv6only=0,fork,reuseaddr EXEC:${pkgs.writeShellScript "peer" "echo $SOCAT_PEERADDR"}";
+        });
+        environment.systemPackages = [
+          pkgs.curl
+          pkgs.netcat
+          pkgs.python3
+        ];
       };
-      # Answers with the caller's address.
-      systemd.services = {
-        # The far mail server: logs the caller and what it sends.
-        sink = {
-          conflicts = [ "echo-25.service" ];
-          serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP4-LISTEN:25,fork,reuseaddr EXEC:${pkgs.writeShellScript "sink" ''
-            echo "peer $SOCAT_PEERADDR" >>/tmp/sink
-            echo "220 mx.example.org"
-            data=
-            while read -r line; do
-              line=''${line%$'\r'}
-              echo "$line" >>/tmp/sink
-              case "$data$line" in
-                DATA) data=1; echo "354 go" ;;
-                1.) data=; echo "250 ok" ;;
-                1*) ;;
-                QUIT) echo "221 bye"; exit ;;
-                *) echo "250 ok" ;;
-              esac
-            done
-          ''}";
-        };
-      }
-      // lib.genAttrs [ "echo-25" "echo-80" ] (name: {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = "${pkgs.socat}/bin/socat TCP6-LISTEN:${lib.removePrefix "echo-" name},ipv6only=0,fork,reuseaddr EXEC:${pkgs.writeShellScript "peer" "echo $SOCAT_PEERADDR"}";
-      });
-      environment.systemPackages = [
-        pkgs.curl
-        pkgs.netcat
-        pkgs.python3
-      ];
     };
 
   testScript = ''
@@ -329,6 +346,7 @@ pkgs.testers.runNixOSTest {
 
     PUBLIC, TAILNET = "mail.kradalby.no", "stalwart.dalby.ts.net"
     WAN4, DMZ4, SVC4 = "185.243.216.96", "10.60.30.19", "100.64.0.3"
+    WAN_NET = "185.243.216.1"
     WAN6, DMZ6 = "2a03:94e0:ffff:185:243:216:0:96", "2a03:94e0:200d:30::13"
 
     def seen(target, port, opts=""):
@@ -549,6 +567,193 @@ pkgs.testers.runNixOSTest {
             # The webmail's token does not reach the account's credentials.
             res = net.succeed(f"{get} {auth} -H 'Content-Type: application/json' -d {quote(body)} https://{PUBLIC}/jmap/")
             assert json.loads(res)["methodResponses"][0][0] == answer, res
+
+    # The permission sets in machines/mcp.giga/mail-mcp.md.
+    with subtest("agent keys: read, or also flag, move, draft and send; never delete for good or widen access"):
+        using = ["urn:ietf:params:jmap:" + c for c in ("core", "mail", "submission", "vacationresponse", "sieve")]
+
+        def jmap(auth, method, ip=SVC4, **args):
+            """One JMAP call as the user; the status alone when it is not 200."""
+            body = json.dumps({"using": [*using, "urn:stalwart:jmap"], "methodCalls": [[method, args, "0"]]})
+            out = net.succeed(
+                f"curl -sk -w '\n%{{http_code}}' --resolve {PUBLIC}:443:{ip} {auth}"
+                f" -H 'Content-Type: application/json' -d {quote(body)} https://{PUBLIC}/jmap/"
+            )
+            body, status = out.rsplit("\n", 1)
+            return json.loads(body)["methodResponses"][0] if status == "200" else status
+
+        session = json.loads(net.succeed(f"{get} -L {login_as} https://{PUBLIC}/.well-known/jmap"))
+        mine = {"accountId": session["primaryAccounts"]["urn:ietf:params:jmap:mail"]}
+        may_read = [
+            "authenticate", "jmapMailboxGet", "jmapMailboxQuery", "jmapEmailGet",
+            "jmapEmailQuery", "jmapThreadGet", "jmapSearchSnippetGet",
+        ]
+        may_write = [
+            *may_read, "jmapEmailCreate", "jmapEmailUpdate", "jmapIdentityGet",
+            "jmapEmailSubmissionCreate", "emailSend",
+        ]
+
+        def key(permissions, ip="100.64.0.1"):
+            out = jmap(login_as, "x:ApiKey/set", create={"k": {
+                "description": "agent",
+                "allowedIps": {ip: True},
+                "permissions": {"@type": "Replace", "permissions": dict.fromkeys(permissions, True)},
+            }})
+            return out[1]["created"]["k"]["secret"]
+
+        def bearer(*args):
+            return f"--oauth2-bearer '{key(*args)}'"
+
+        read, write = bearer(may_read), bearer(may_write)
+        boxes = {b["role"]: b["id"] for b in jmap(login_as, "Mailbox/get", **mine, ids=None)[1]["list"]}
+        draft = {
+            "mailboxIds": {boxes["drafts"]: True},
+            "subject": "agent",
+            "bodyValues": {"b": {"value": "hello"}},
+            "textBody": [{"partId": "b", "type": "text/plain"}],
+        }
+
+        def done(out):
+            return bool(out[1].get("updated"))
+
+        out = jmap(write, "Email/set", **mine, create={"m": draft})
+        assert out[1].get("created"), out
+        mail_id = out[1]["created"]["m"]["id"]
+        flag = {mail_id: {"keywords/$flagged": True}}
+        move = {mail_id: {f"mailboxIds/{boxes['trash']}": True, f"mailboxIds/{boxes['drafts']}": None}}
+
+        for auth in (read, write):
+            out = jmap(auth, "Email/get", **mine, ids=[mail_id], properties=["subject"])
+            assert out[1]["list"][0]["subject"] == "agent", out
+        for change in (flag, move):
+            out = jmap(read, "Email/set", **mine, update=change)
+            assert not done(out), out
+            out = jmap(write, "Email/set", **mine, update=change)
+            assert done(out), out
+
+        # The user's own login gets past each of these, so a refusal is the key's.
+        more = {"create": {"k": {"description": "more", "permissions": {"@type": "Inherit"}}}}
+        submit = {"EmailSubmission/set": {**mine, "create": {"s": {"emailId": mail_id, "identityId": "none"}}}}
+        refused = {
+            "VacationResponse/set": {**mine, "update": {"singleton": {"isEnabled": False}}},
+            "Mailbox/set": {**mine, "create": {"b": {"name": "agent"}}},
+            "SieveScript/get": {**mine, "ids": None},
+            "x:ApiKey/set": more,
+            "x:AppPassword/set": more,
+            "Email/set": {**mine, "destroy": [mail_id]},
+        }
+        for auth, allowed, calls in (
+            (read, False, submit | refused),
+            (write, True, submit),
+            (write, False, refused),
+            (login_as, True, submit | refused),
+        ):
+            for method, args in calls.items():
+                out = jmap(auth, method, **args)
+                assert ("not authorized" not in str(out)) == allowed, (method, out)
+
+        elsewhere = bearer(may_read, "100.64.0.9")
+        assert jmap(elsewhere, "Mailbox/get", **mine, ids=None) in ("401", "403")
+        assert jmap(read, "Mailbox/get", WAN4, **mine, ids=None) in ("401", "403")
+
+        # An account may hold only a few keys; the calls above are done with theirs.
+        used = [k["id"] for k in jmap(login_as, "x:ApiKey/get", ids=None)[1]["list"]]
+        out = jmap(login_as, "x:ApiKey/set", destroy=used)
+        assert not out[1].get("notDestroyed"), out
+        read_token, write_token = key(may_read, WAN_NET), key(may_write, WAN_NET)
+
+        # The production units, on the public name, whose certificate jmap-mcp checks.
+        ports_of = {"mail-mcp": 63484, "mail-write-mcp": 63487}
+
+        def serve(unit, token):
+            """Start mcp.giga's unit with this key."""
+            env = f"JMAP_MCP_TOKEN={token}\nSSL_CERT_FILE=/run/root.pem\n"
+            net.succeed(f"printf %s {quote(env)} >/run/{unit}.env", f"systemctl restart {unit}.service")
+            net.wait_for_open_port(ports_of[unit], "127.0.0.1")
+
+        def rpc(unit, method, **params):
+            """One MCP request in its own session, as the hub makes it."""
+            post = (
+                f"curl -sS --max-time 60 http://127.0.0.1:{ports_of[unit]}/mcp -H 'Content-Type: application/json'"
+                " -H 'Accept: application/json, text/event-stream'"
+            )
+            hello = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "vm", "version": "0"},
+            }}
+            head = net.succeed(f"{post} -D - -o /dev/null -d {quote(json.dumps(hello))}")
+            session = re.search(r"(?im)^mcp-session-id: *(\S+)", head)
+            assert session, head
+            post += f" -H 'Mcp-Session-Id: {session[1]}'"
+            net.succeed(f"{post} -d {quote(json.dumps({'jsonrpc': '2.0', 'method': 'notifications/initialized'}))}")
+            out = net.succeed(f"{post} -d {quote(json.dumps({'jsonrpc': '2.0', 'id': 2, 'method': method, 'params': params}))}")
+            lines = [line.removeprefix("data: ") for line in out.splitlines()]
+            return next(m for m in (json.loads(line) for line in lines if line.startswith("{")) if m.get("id") == 2)
+
+        def tool(unit, name, **args):
+            return rpc(unit, "tools/call", name=name, arguments=args)
+
+        def failed(out):
+            return "error" in out or bool(out["result"].get("isError"))
+
+        def flagged():
+            return "$flagged" in str(jmap(login_as, "Email/get", **mine, ids=[mail_id], properties=["keywords"])[1]["list"])
+
+        net.succeed("cp /tmp/root.pem /run/root.pem", "chmod 644 /run/root.pem")
+        serve("mail-write-mcp", write_token)
+        # The owner's login has deleted the first one.
+        mail_id = jmap(login_as, "Email/set", **mine, create={"m": draft})[1]["created"]["m"]["id"]
+        for want in (True, False):
+            out = tool("mail-write-mcp", "update_emails", ids=[mail_id], flagged=want)
+            assert not failed(out) and flagged() == want, out
+
+        # Read-only by its key and by its flag: the second key could write.
+        writes = {
+            "update_emails": {"ids": [mail_id], "flagged": True},
+            "move_emails": {"ids": [mail_id], "mailbox": "inbox"},
+            "delete_emails": {"ids": [mail_id]},
+            "create_draft": {"to": ["user@headscale.no"], "subject": "by-agent", "body": "hello"},
+            "send_email": {
+                "identity": "user@headscale.no", "to": ["user@headscale.no"],
+                "subject": "by-agent", "body": "hello", "confirm": True,
+            },
+        }
+        for token in (read_token, write_token):
+            serve("mail-mcp", token)
+            out = tool("mail-mcp", "get_email", id=mail_id)
+            assert not failed(out) and "agent" in str(out), out
+            listed = {t["name"] for t in rpc("mail-mcp", "tools/list")["result"]["tools"]}
+            assert "get_email" in listed and not listed & writes.keys(), listed
+            for name, args in writes.items():
+                out = tool("mail-mcp", name, **args)
+                assert failed(out), (name, out)
+            assert not flagged()
+
+        # net has no firewall, so only the bind address keeps others out.
+        for unit, port in ports_of.items():
+            bound = {line.split()[3] for line in net.succeed(f"ss -Hltn 'sport = :{port}'").splitlines()}
+            assert bound == {f"127.0.0.1:{port}"}, (unit, bound)
+            net.succeed(f"nc -z -w2 127.0.0.1 {port}")
+            mail.fail(f"nc -z -w2 100.64.0.1 {port}")
+        # The same path is open for a port that does listen there.
+        mail.succeed("nc -z -w2 100.64.0.1 80")
+
+        def send_email(**args):
+            """The send tool, to a client that cannot ask the user."""
+            return tool("mail-write-mcp", "send_email", **writes["send_email"] | {"confirm": False} | args)
+
+        def arrived():
+            """By-agent mails outside Sent."""
+            ids = jmap(login_as, "Email/query", **mine, filter={"subject": "by-agent", "inMailboxOtherThan": [boxes["sent"]]})
+            return ids[1]["ids"]
+
+        out = send_email()
+        assert "confirm" in str(out) and not arrived(), out
+        out = send_email(confirm=True)
+        assert not failed(out) and "submission_id" in str(out), out
+        retry(lambda _: bool(arrived()), timeout_seconds=60)
+        # The next subtest wants an empty inbox.
+        gone = [*arrived(), *jmap(login_as, "Email/query", **mine, filter={"subject": "by-agent"})[1]["ids"]]
+        assert not jmap(login_as, "Email/set", **mine, destroy=list(set(gone)))[1].get("notDestroyed")
 
     net.succeed("printf 'From: boss@headscale.no\r\nSubject: keep me\r\n\r\nhello\r\n' >/tmp/mail")
 
