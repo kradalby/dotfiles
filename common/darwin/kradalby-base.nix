@@ -104,7 +104,10 @@ in
     useGlobalPkgs = true;
     sharedModules = [ inputs.nix-index-database.homeModules.nix-index ];
     users."${machine.username}" = {
-      programs.rex.enable = true;
+      programs.rex = {
+        enable = true;
+        config = (import ../../metadata/rex.nix).config machine.hostname;
+      };
       imports = [
         ../../home
         inputs.rex.homeManagerModules.default
