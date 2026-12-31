@@ -144,8 +144,6 @@ let
     "umami-mcp" = "MCPHub on mcp-giga is its only caller; MCPHubUpstreamNotConnected covers it";
     "rss-api" =
       "Google Reader compatibility probed on the private container link, and MCPHub is its only caller";
-    "proton-bridge" =
-      "login probe writes proton_bridge_* to proton-ldn's textfile collector; no direct scrape (see monitoring.nix)";
     "stalwart" =
       "probed on its public name mail.kradalby.no; the monitoring tag has no grant to the VIP";
     # TODO: give these a blackbox probe and drop the exemption.

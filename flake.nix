@@ -293,13 +293,6 @@
               ];
             };
 
-            # protonmail-bridge (svc:proton-bridge) + the mail-triage agents.
-            "proton.ldn" = box.nixosBox {
-              arch = "x86_64-linux";
-              homeBase = home-manager;
-              name = "proton.ldn";
-            };
-
             # Hermes Agent personal assistant with a VNC-shared desktop. Home
             # Manager only for the hermes user, not kradalby's userland.
             hermes = box.nixosBox {

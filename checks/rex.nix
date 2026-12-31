@@ -33,13 +33,13 @@ let
     else
       host.config.home-manager.users.kradalby.services.rex.enable
       && host.config.users.users.kradalby.linger;
-  personal = self.nixosConfigurations.proton-ldn.extendModules {
+  personal = self.nixosConfigurations.dev-giga.extendModules {
     modules = [ ../profiles/rex-personal.nix ];
   };
   failed = lib.attrNames (lib.filterAttrs (name: host: !(valid name host)) hosts);
 in
 assert !personal.config.services.rex.loginServer.enable;
-assert valid "proton-ldn" personal;
+assert valid "dev-giga" personal;
 assert !personal.config.home-manager.users.kradalby.services.rex.tailscale.enable;
 assert lib.assertMsg (
   failed == [ ]
