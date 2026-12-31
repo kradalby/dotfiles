@@ -51,6 +51,66 @@ Design and rules for every phase: [gradient.md](gradient.md).
   - Result:
   - Date:
 
+## Inventory, 2026-12-31
+
+Read-only. Durations include queue wait, because garnix stamps the start when
+it creates a check.
+
+Private repos garnix builds:
+
+| Repo            | State  | Deploys from CI | Needs aarch64 or darwin |
+| --------------- | ------ | --------------- | ----------------------- |
+| sfiber          | active | yes, pokes      | no                      |
+| infrastructure  | active | no              | no                      |
+| tscap           | active | no              | no                      |
+| headscale-bench | idle   | no              | no                      |
+| betteroako      | idle   | no              | no                      |
+
+- No check is required on any of them. Branch protection is not available on
+  these repos. "Move the required checks" in phase 2 is therefore a no-op, and
+  `release-tag` is the only gate that reads CI results.
+- Only sfiber has a `garnix.yaml`. The others take the instance default.
+- The test repo for the phase 1 build is `betteroako`: idle, three checks.
+- sfiber has 286 open pull requests, all drafts, 163 of them stacked on another
+  branch. Each needs a rebase onto the dual notifier before Gradient gives it a
+  preview. GC roots in phase 1 cover only the pull requests that hold a preview
+  slot.
+- `infrastructure` and `tscap` are active. They have no CI from phase 2 step 1
+  until they move, so they move straight after the sfiber gate.
+
+sfiber durations in minutes:
+
+| Run                     | Median | p90 | Max |
+| ----------------------- | ------ | --- | --- |
+| `main`, start to finish | 21     | 65  | 110 |
+| PR, all checks          | 36     | 68  | 782 |
+
+Slowest checks: `go-race-app`, `go-test`, `go-rapid`, `nixosConfig headscale`.
+
+Disks, both KINGSTON SNV3S500G:
+
+| Disk    | Pool   | Wear  | Written | Spare | Media errors |
+| ------- | ------ | ----- | ------- | ----- | ------------ |
+| nvme1n1 | rpool  | 100 % | 329 TB  | 100 % | 0            |
+| nvme0n1 | vmpool | 62 %  | 104 TB  | 100 % | 0            |
+
+Stop threshold: spare below 50 % or one media error on either disk. Then stop
+the rollout and ask the owner.
+
+Memory, one snapshot, not a peak: 61 GiB total, no swap. The garnix VM holds
+16.5 GiB resident. ARC is at its 8 GiB maximum. tsnixcache uses 0.2 GiB.
+
+Host facts the design relies on, confirmed: nix-daemon has `Delegate=yes` and
+`OOMPolicy=continue`; qemu runs in `system.slice/incus.service` with
+`oom_score_adj` -500; Nix is 2.36.
+
+Longest acceptable wait for `main`: 15 minutes in the queue, proposed, not yet
+confirmed by the owner.
+
+The `tag:ci` key: documented as reusable with a one-year life. Its real
+attributes are not confirmed. `headscale preauthkeys list` on the sfiber
+headscale settles it.
+
 ## Rollback
 
 No host change in this phase. garnix stays the CI.
