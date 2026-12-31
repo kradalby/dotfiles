@@ -13,7 +13,6 @@ code, so nothing else belongs here.
 | Upstream                 | Path                                                                      |
 | ------------------------ | ------------------------------------------------------------------------- |
 | Grafana, Umami, FreshRSS | Tailscale services from [core.oracldn](../core.oracldn/mcp-upstreams.nix) |
-| Uptime Kuma              | its public URL                                                            |
 | cook                     | `svc:cook-mcp` on dev.oracfurt                                            |
 | KVMs, UniFi              | the devices                                                               |
 | the rest                 | units here, or the internet                                               |

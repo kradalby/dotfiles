@@ -291,10 +291,6 @@ tag = "v{version}"
 url = "gh:github/github-mcp-server"
 tag = "v{version}"
 
-[inputs.src.mcp-uptime-kuma]
-url = "gh:DavidFuchs/mcp-uptime-kuma"
-tag = "v{version}"
-
 [inputs.src.freshrss-mcp]
 url = "gh:ni-c/freshrss-mcp"
 tag = "v{version}"
