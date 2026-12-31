@@ -20,23 +20,8 @@ let
       (throw "Restic source preflight is missing")
       guardConfig.config.systemd.services.restic-backups-tjoda.serviceConfig.ExecStartPre;
   coreConfig = core.config;
-  kuma = coreConfig.systemd.services.uptime-kuma.serviceConfig;
+  grafana = coreConfig.systemd.services.grafana.serviceConfig;
   litestream = coreConfig.systemd.services.litestream;
-  kumaTemplate = pkgs.runCommand "kuma-template-test" { nativeBuildInputs = [ pkgs.sqlite ]; } ''
-    mkdir -p "$out/lib/node_modules/uptime-kuma/db"
-    sqlite3 "$out/lib/node_modules/uptime-kuma/db/kuma.db" \
-      'CREATE TABLE items (value INTEGER); INSERT INTO items VALUES (1);'
-  '';
-  kumaConfig =
-    (core.extendModules {
-      modules = [
-        { services.uptime-kuma.package = lib.mkForce kumaTemplate; }
-      ];
-    }).config;
-  kumaBootstrap = pkgs.writeShellScript "kuma-bootstrap-test" (
-    builtins.replaceStrings [ "/var/lib/uptime-kuma" ] [ "fresh-kuma-state" ]
-      kumaConfig.systemd.services.uptime-kuma.preStart
-  );
   databases = coreConfig.my.litestream.databases ++ [
     {
       name = "freshrss";
@@ -66,19 +51,18 @@ assert lib.all (
   lib.elem "/var/lib/freshrss" coreConfig.services.restic.jobs.${job}.paths
   && lib.elem "/var/lib/freshrss/cache" coreConfig.services.restic.backups.${job}.exclude
 ) jobs;
-assert kuma.StateDirectory == "uptime-kuma";
-assert kuma.StateDirectoryMode == "2770";
-assert coreConfig.users.users.uptime-kuma.homeMode == "2770";
-assert kuma.UMask == "0007" && litestream.serviceConfig.UMask == "0007";
-assert kuma.DynamicUser == false && kuma.User == "uptime-kuma" && kuma.Group == "uptime-kuma";
-assert lib.elem "uptime-kuma" coreConfig.users.users.litestream.extraGroups;
-assert lib.elem "uptime-kuma.service" litestream.after;
-assert lib.elem "uptime-kuma.service" litestream.wants;
+assert grafana.StateDirectory == "grafana";
+assert grafana.StateDirectoryMode == "2770";
+assert coreConfig.users.users.grafana.homeMode == "2770";
+assert grafana.UMask == "0007" && litestream.serviceConfig.UMask == "0007";
+assert lib.elem "grafana" coreConfig.users.users.litestream.extraGroups;
+assert lib.elem "grafana.service" litestream.after;
+assert lib.elem "grafana.service" litestream.wants;
 assert lib.all (rule: lib.elem rule coreConfig.systemd.tmpfiles.rules) [
-  "z /var/lib/uptime-kuma 2770 uptime-kuma uptime-kuma - -"
-  "z /var/lib/uptime-kuma/kuma.db 0660 uptime-kuma uptime-kuma - -"
-  "z /var/lib/uptime-kuma/kuma.db-wal 0660 uptime-kuma uptime-kuma - -"
-  "z /var/lib/uptime-kuma/kuma.db-shm 0660 uptime-kuma uptime-kuma - -"
+  "z /var/lib/grafana 2770 grafana grafana - -"
+  "z /var/lib/grafana/data/grafana.db 0660 grafana grafana - -"
+  "z /var/lib/grafana/data/grafana.db-wal 0660 grafana grafana - -"
+  "z /var/lib/grafana/data/grafana.db-shm 0660 grafana grafana - -"
 ];
 assert lib.all (
   job:
@@ -102,7 +86,6 @@ assert lib.all (
 ) jobs;
 pkgs.runCommand "backup-regressions"
   {
-    passthru = { inherit kumaBootstrap; };
     nativeBuildInputs = with pkgs; [
       coreutils
       jq
@@ -148,7 +131,7 @@ pkgs.runCommand "backup-regressions"
     ruff format --check --line-length 100 ${./permissions.py}
     echo '{"typeCheckingMode":"strict"}' > pyrightconfig.json
     pyright --pythonpath ${pkgs.python3}/bin/python3 --project pyrightconfig.json ${./permissions.py}
-    python3 ${./permissions.py} ${kuma.StateDirectoryMode} ${kuma.UMask} ${litestream.serviceConfig.UMask} ${kumaBootstrap} --sandbox
+    python3 ${./permissions.py} ${grafana.StateDirectoryMode} ${grafana.UMask} ${litestream.serviceConfig.UMask} --sandbox
 
     # Mounted children are traversed through the pool root even when absent
     # from the explicit source list. Every excluded tree must stay out.
