@@ -18,7 +18,7 @@ let
   servers = lib.filterAttrs (name: _: config.age.secrets ? ${name}) all;
   all = {
     mail-mcp = {
-      port = 63484;
+      port = 63488;
       args = [ "--read-only" ];
     };
     mail-write-mcp = {

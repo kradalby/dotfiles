@@ -663,7 +663,7 @@ pkgs.testers.runNixOSTest {
         read_token, write_token = key(may_read, WAN_NET), key(may_write, WAN_NET)
 
         # The production units, on the public name, whose certificate jmap-mcp checks.
-        ports_of = {"mail-mcp": 63484, "mail-write-mcp": 63487}
+        ports_of = {"mail-mcp": 63488, "mail-write-mcp": 63487}
 
         def serve(unit, token):
             """Start mcp.giga's unit with this key."""
