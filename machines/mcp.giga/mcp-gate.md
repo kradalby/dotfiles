@@ -42,8 +42,6 @@ Clients load `picnic-write` and `cook-write` like the groups that are always ope
 so that an agent finds the tool, is refused, and knows what to ask for. The critical
 groups are opt-in per session, with `mcp-hub`.
 
-The policy still leaves the approval columns of dev.ldn always open.
-
 ## Changing it
 
 - Grants and their fields, and the rules of the gate: the README of
