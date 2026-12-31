@@ -67,6 +67,8 @@ in
 
   comet-kvm = prev.callPackage ./comet-kvm.nix (pin "comet-kvm");
 
+  jmap-mcp = callGo ./jmap-mcp (pin "jmap-mcp");
+
   authkey = callGo ./authkey { };
 
   rnb = callGo ./rnb { };
