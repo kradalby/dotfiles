@@ -112,6 +112,7 @@ let
       lib.genAttrs'
         [
           "dev"
+          "mail"
           "research"
           "personal"
           # elevated
@@ -120,6 +121,7 @@ let
           "cook-write"
           # critical
           "github-write"
+          "mail-write"
           "kvm-studio-ldn"
           "kvm-black"
           "kvm-core-ldn"
