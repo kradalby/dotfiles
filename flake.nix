@@ -325,6 +325,7 @@
               # Bootstrap by IP: --target-host root@194.32.107.146
               modules = with inputs; [
                 tsnixcache.nixosModules.tsnixcache
+                gradient.nixosModules.default
               ];
             };
 
@@ -461,6 +462,7 @@
             inherit inputs;
           };
           backups = import ./checks/backups { inherit pkgs self; };
+          gradient-redeliver = import ./checks/gradient-redeliver { inherit pkgs; };
           vhost = import ./checks/vhost { inherit pkgs self; };
           sqlite-backup = import ./modules/sqlite-backup/tests.nix { inherit pkgs; };
           sqlite-backup-ordering = import ./modules/sqlite-backup/ordering-test.nix { inherit pkgs; };

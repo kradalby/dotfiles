@@ -171,8 +171,9 @@ evicted first. Therefore Gradient's share is bounded:
 - The real budget is the closure size of `gcroots/gradient-server`: rooted
   paths plus everything they reference, upstream paths and intermediates
   included. Gradient's own limits count only its own NARs.
-- A timer exports the closure size as a metric. Alerts on it and on pool usage
-  are set below tsnixcache's first pressure rule.
+- A timer exports the closure size as a metric, with an alert on it. Pool usage
+  gets no alert of its own: tsnixcache lets the store float at its first
+  pressure rule, so one below that rule would always fire.
 - `keep_evaluations` per task is the main control. Short `gc.narTtlHours`.
 - `cache.maxStorageGb` and per-cache `max_storage_gb` are a second line, set
   from measured numbers. At the limit, new evaluations park and running builds
@@ -262,9 +263,9 @@ Rules:
 - nix-daemon is a shared dependency, not only "builds". tsnixcache reads the
   Nix database through it. Uploads from GitHub Actions and Gradient's imports go
   through it. It runs the only collector.
-- So the limit must kill a build, not throttle the daemon: `MemoryHigh` close
-  to `MemoryMax`, and `OOMPolicy=continue` with `Delegate=yes` confirmed on the
-  host.
+- So the limit must kill a build, not throttle the daemon: no `MemoryHigh`
+  (it slows every member, the daemon too), and `OOMPolicy=continue` with
+  `Delegate=yes` confirmed on the host.
 - `OOMPolicy=continue` on gradient-worker too. Its evaluation subprocesses die
   first by design. Without this, systemd stops the whole worker and every
   running job with it.
@@ -370,8 +371,9 @@ identities. Therefore:
   - worker missing,
   - failed deploy job,
   - backup age.
-- Backup: PostgreSQL and `baseDir` on their own datasets on disk 2 with sanoid
-  snapshots. Fresh dump, then restic.
+- Backup: PostgreSQL and `baseDir` on their own datasets on disk 2. Sanoid
+  snapshots of PostgreSQL and the build logs, not of the rest of `baseDir`: a
+  snapshot would keep every staged upload on disk. Fresh dump, then restic.
   - `services.md` asks for `rpool/data/<svc>`. The other pool is a stated
     deviation.
   - Store paths are rebuildable and not backed up.

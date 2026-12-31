@@ -85,4 +85,25 @@
     publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUU2NXMvaFJuMzR2NVVOaFNJQzgvSk4vNDUyaExkcW4xMzFnVnFxQlRQbmwgcm9vdEBkZXYK";
     hasRosetta = false;
   }
+
+  # gigabuilder via Tailscale. Not root: its builds bypass nix-daemon and so the
+  # limits on that host.
+  {
+    name = "gigabuilder";
+    host = "gigabuilder";
+    hostName = "gigabuilder.dalby.ts.net";
+    systems = [ "x86_64-linux" ];
+    sshUser = "kradalby";
+    sshKey = ""; # Tailscale SSH, no key file
+    maxJobs = 4;
+    speedFactor = 2;
+    supportedFeatures = [
+      "benchmark"
+      "big-parallel"
+      "kvm"
+      "nixos-test"
+    ];
+    publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUlmeHFsNkxhQnJseHZCRHl3SFJXVUxSb2NPOVlvNTdEbHJsc2REQ2tjaXMK";
+    hasRosetta = false;
+  }
 ]

@@ -1,7 +1,6 @@
 { pkgs, ... }: {
   virtualisation.incus.enable = true;
   virtualisation.incus.package = pkgs.incus; # not incus-lts (flagged insecure)
-  users.users.kradalby.extraGroups = [ "incus-admin" ];
 
   # The Incus bridge is the host's trusted LAN; local services bind here, not wan0.
   my.lan = "incusbr0";
@@ -65,7 +64,12 @@
       {
         name = "default";
         driver = "zfs";
-        config.source = "vmpool"; # dedicated NVMe1 zpool
+        config = {
+          source = "vmpool"; # dedicated NVMe1 zpool
+          # The pool holds datasets that are not Incus's. By default Incus
+          # exports it on every shutdown.
+          "zfs.export" = "false";
+        };
       }
     ];
   };

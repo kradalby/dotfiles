@@ -11,17 +11,35 @@
   # the VM's vcpus and incus resets it (~80-min crash-loop under load).
   systemd.services.nix-daemon.serviceConfig.CPUAffinity = "4-31";
 
-  # The same reservation for memory, and the same for kill preference. The VM
-  # lives in incus.service's cgroup and offloaded builds are the largest memory
-  # consumer on the box, so a global OOM picks the qemu process running the VM:
+  # The VM lives in incus.service's cgroup, and offloaded builds are the largest
+  # memory consumer on the box. A global OOM must not pick the qemu process: then
   # the builder kills the coordinator that dispatched the build, taking CI down
-  # and cancelling every in-flight job across every repo. cgroup v2 spares tasks
-  # in a cgroup under its memory.min, and the negative OOMScoreAdjust (inherited
-  # by the qemu children) moves the VM out of the victim shortlist.
+  # and cancelling every in-flight job across every repo. The limit on
+  # build.slice (slices.nix) leaves the VM its memory.
   systemd.services.incus.serviceConfig = {
-    MemoryMin = "20G";
     ManagedOOMPreference = "avoid";
     OOMScoreAdjust = -500;
+  };
+
+  # Dev boxes offload builds here over Tailscale SSH (common/rnb-builders.nix),
+  # and the daemon takes their unsigned inputs only from a trusted user. That is
+  # close to root on this host, and an accepted cost, see gradient.md.
+  nix.settings.trusted-users = [ "kradalby" ];
+
+  # Scratch goes to the second disk, away from the store and the worn disk.
+  # Nix refuses it if it or a parent is world-writable or a symlink.
+  nix.settings.build-dir = "/var/lib/nix-build";
+  # No unit may require this mount: tsnixcache needs the daemon, not the scratch
+  # space. Without the disk the immutable directory below fails each build. The
+  # daemon starts after the attempt, so no build begins below the mount.
+  fileSystems."/var/lib/nix-build" = {
+    device = "vmpool/data/nix-build";
+    fsType = "zfs";
+    options = [
+      "zfsutil"
+      "nofail"
+      "x-systemd.before=systemd-tmpfiles-setup.service"
+    ];
   };
 
   # Bound what the builds themselves can take. Defaults are cores = 0 and
