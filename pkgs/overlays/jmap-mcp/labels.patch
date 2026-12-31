@@ -1,0 +1,163 @@
+diff --git a/README.md b/README.md
+index 06891ce..6733bbb 100644
+--- a/README.md
++++ b/README.md
+@@ -47,7 +47,7 @@ converted to text and truncated with an explicit flag.
+ | `get_email` | Headers, plain-text body (HTML converted when the text part is missing or blank), attachment list. `max_body_length`. |
+ | `get_thread` | A conversation in order, as summaries or full messages. |
+ | `get_attachment` | Read text and small images inline, request base64, or get a download link or private local file. |
+-| `update_emails` | Read, unread, flagged, unflagged. |
++| `update_emails` | Read, unread, flagged, unflagged; add to or remove from mailboxes, keeping the others. |
+ | `move_emails` | Move to a mailbox given by id, role or name. |
+ | `create_folder` | Create a folder, at the top level or inside a parent given by id, role or name. |
+ | `delete_emails` | Trash by default; `permanent` destroys after the user's confirmation. |
+diff --git a/internal/tools/write.go b/internal/tools/write.go
+index 8493bf4..a53051a 100644
+--- a/internal/tools/write.go
++++ b/internal/tools/write.go
+@@ -28,8 +28,9 @@ const maxIDs = 200
+
+ func (s *Server) registerWriteTools() {
+ 	mcp.AddTool(s.Server, &mcp.Tool{
+-		Name:        "update_emails",
+-		Description: "Mark emails as read or unread, flagged or unflagged.",
++		Name: "update_emails",
++		Description: "Mark emails as read or unread, flagged or unflagged, and add them to or remove them from mailboxes. " +
++			"The other mailboxes of an email stay, unlike with move_emails, so this is how to label emails.",
+ 		Annotations: &mcp.ToolAnnotations{Title: "Update flags", IdempotentHint: true, DestructiveHint: ptr(false)},
+ 	}, handler(s.updateEmails))
+
+@@ -65,6 +66,9 @@ type updateInput struct {
+ 	IDs     []string `json:"ids" jsonschema:"email ids"`
+ 	Read    *bool    `json:"read,omitempty" jsonschema:"true to mark as read, false to mark as unread"`
+ 	Flagged *bool    `json:"flagged,omitempty" jsonschema:"true to flag, false to unflag"`
++
++	AddMailboxes    []string `json:"add_mailboxes,omitempty" jsonschema:"mailboxes to add the emails to, each given by id, role, path or name"`
++	RemoveMailboxes []string `json:"remove_mailboxes,omitempty" jsonschema:"mailboxes to remove the emails from, each given by id, role, path or name; an email must stay in at least one"`
+ }
+
+ func checkIDs(ids []string) error {
+@@ -118,13 +122,35 @@ func (s *Server) updateEmails(ctx context.Context, req *mcp.CallToolRequest, in
+ 	if in.Flagged != nil {
+ 		patch["keywords/$flagged"] = keyword(*in.Flagged)
+ 	}
+-	if len(patch) == 0 {
+-		return nil, errors.New("set read and/or flagged")
++	if len(patch)+len(in.AddMailboxes)+len(in.RemoveMailboxes) == 0 {
++		return nil, errors.New("set read, flagged, add_mailboxes and/or remove_mailboxes")
+ 	}
+ 	m, res, err := s.mail(ctx, newDialog(req), in.Account)
+ 	if err != nil || res != nil {
+ 		return res, err
+ 	}
++	if len(in.AddMailboxes)+len(in.RemoveMailboxes) > 0 {
++		list, err := m.mailboxes(ctx)
++		if err != nil {
++			return nil, err
++		}
++		for _, change := range []struct {
++			refs []string
++			add  bool
++		}{{in.AddMailboxes, true}, {in.RemoveMailboxes, false}} {
++			for _, ref := range change.refs {
++				mb, err := findMailbox(list, ref)
++				if err != nil {
++					return nil, err
++				}
++				path := "mailboxIds/" + string(mb.ID)
++				if _, ok := patch[path]; ok {
++					return nil, fmt.Errorf("mailbox %q is given more than once", ref)
++				}
++				patch[path] = keyword(change.add)
++			}
++		}
++	}
+ 	out, err := m.patchEmails(ctx, in.IDs, patch)
+ 	if err != nil {
+ 		return nil, err
+diff --git a/internal/tools/write_test.go b/internal/tools/write_test.go
+new file mode 100644
+index 0000000..e6952ae
+--- /dev/null
++++ b/internal/tools/write_test.go
+@@ -0,0 +1,80 @@
++package tools
++
++import (
++	"encoding/json"
++	"io"
++	"net/http"
++	"net/http/httptest"
++	"reflect"
++	"strings"
++	"testing"
++
++	"github.com/kOlapsis/jmap-mcp/internal/jmapc"
++)
++
++// mailboxServer has an inbox, an archive and a label folder, and keeps the patch of the last Email/set.
++func mailboxServer(t *testing.T, patch *map[string]any) string {
++	t.Helper()
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		w.Header().Set("Content-Type", "application/json")
++		if r.Method == http.MethodGet {
++			_, _ = io.WriteString(w, `{"capabilities":{"urn:ietf:params:jmap:core":{},"urn:ietf:params:jmap:mail":{}},`+
++				`"accounts":{"a":{"name":"x","isPersonal":true}},"primaryAccounts":{"urn:ietf:params:jmap:mail":"a"},"apiUrl":"/jmap/","state":"s"}`)
++			return
++		}
++		var req struct{ MethodCalls [][]json.RawMessage }
++		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
++			t.Error(err)
++			return
++		}
++		var name, id string
++		_ = json.Unmarshal(req.MethodCalls[0][0], &name)
++		_ = json.Unmarshal(req.MethodCalls[0][2], &id)
++		result := `{"accountId":"a","state":"s","list":[{"id":"i","name":"Inbox","role":"inbox"},{"id":"r","name":"Archive","role":"archive"},` +
++			`{"id":"l","name":"Labels"},{"id":"t","name":"Travel","parentId":"l"}]}`
++		if name == "Email/set" {
++			var set struct{ Update map[string]map[string]any }
++			_ = json.Unmarshal(req.MethodCalls[0][1], &set)
++			*patch = set.Update["e1"]
++			result = `{"accountId":"a","newState":"s","updated":{"e1":null}}`
++		}
++		_, _ = io.WriteString(w, `{"methodResponses":[["`+name+`",`+result+`,"`+id+`"]],"sessionState":"s"}`)
++	}))
++	t.Cleanup(srv.Close)
++	return srv.URL
++}
++
++func TestUpdateEmailsMailboxes(t *testing.T) {
++	var patch map[string]any
++	acct := &Account{Email: "alice@example.test", Client: &jmapc.Client{HTTP: http.DefaultClient, SessionURL: mailboxServer(t, &patch)}}
++	cs := connect(t, New(Options{Backend: &staticBackend{accounts: []*Account{acct}}}), nil)
++	for _, tc := range []struct {
++		name string
++		args map[string]any
++		want map[string]any
++		err  string
++	}{
++		{"label", map[string]any{"add_mailboxes": []string{"Labels/Travel"}}, map[string]any{"mailboxIds/t": true}, ""},
++		{
++			"archive with a label",
++			map[string]any{"add_mailboxes": []string{"archive", "Travel"}, "remove_mailboxes": []string{"inbox"}, "read": true},
++			map[string]any{"mailboxIds/r": true, "mailboxIds/t": true, "mailboxIds/i": nil, "keywords/$seen": true},
++			"",
++		},
++		{"unknown", map[string]any{"add_mailboxes": []string{"Nowhere"}}, nil, "unknown mailbox"},
++		{"added and removed", map[string]any{"add_mailboxes": []string{"inbox"}, "remove_mailboxes": []string{"Inbox"}}, nil, "more than once"},
++		{"nothing", map[string]any{}, nil, "set read"},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			patch = nil
++			tc.args["ids"] = []string{"e1"}
++			txt, isErr := call(t, cs, "update_emails", tc.args)
++			if isErr != (tc.err != "") || !strings.Contains(txt, tc.err) {
++				t.Fatalf("result: %s", txt)
++			}
++			if !reflect.DeepEqual(patch, tc.want) {
++				t.Errorf("patch: got %v, want %v", patch, tc.want)
++			}
++		})
++	}
++}
