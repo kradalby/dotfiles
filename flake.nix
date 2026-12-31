@@ -469,6 +469,7 @@
           formatting = treefmtEval.config.build.check self;
           opencode-aperture-models = import ./checks/opencode-aperture-models.nix { inherit pkgs; };
           rex-access = import ./checks/rex.nix { inherit pkgs self; };
+          hermes-skills = import ./checks/hermes-skills.nix { inherit pkgs self; };
           prometheus-rules = import ./checks/prometheus-rules { inherit pkgs self inputs; };
           # The pinned asparges' promtool tests of the rules core.oracldn loads.
           asparges-alerts = inputs.asparges.checks.${system}.alerts;

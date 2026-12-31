@@ -27,6 +27,17 @@ let
     exec ${lib.getExe pkgs.master.claude-code} "$@"
   '';
 
+  # Every personal skill in rc/. Real files, not links: Hermes warns about a
+  # skill that resolves outside its directory.
+  skills = pkgs.runCommand "hermes-skills" { } ''
+    cp -r --no-preserve=mode ${../../rc/skills} $out
+    ${lib.concatStrings (
+      lib.mapAttrsToList (name: dir: "cp -r ${dir} $out/${name}\n") (
+        import ../../home/command-skills.nix { inherit lib pkgs; }
+      )
+    )}
+  '';
+
   claudePlugin = "${inputs.hermes-official-plugins}/claude-subscription-directsdk";
   settings = {
     # ChatGPT via device-code OAuth (`hermes auth add openai-codex`).
@@ -70,6 +81,13 @@ let
       cron_mode = "approve";
       single_query_mode = "deny";
       unattended_mode = "deny";
+    };
+
+    # Read-only to Hermes; its own ~/.hermes/skills wins on a name clash.
+    skills = {
+      external_dirs = [ "${skills}" ];
+      # The default of 60 cuts off what a skill is not for.
+      index_desc_limit = 120;
     };
 
     # The headed Chromium below, which a remote viewer also sees.

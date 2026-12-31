@@ -29,6 +29,12 @@ monitoring → 9100/9558. Hermes → setec (`claude/kradalby/oauth-token` only),
 `tag:idp`, `tag:tsjit`, `tag:mcp-gate`, plus `tag:cache` from a broad grant. Only
 `hub-research` and `tsjit` are `trust: full`.
 
+## Skills
+
+Every skill in `rc/claude/commands` and `rc/skills` is in the prompt of each new
+session, read-only. Hermes writes its own skills to `~/.hermes/skills`. Some
+need tools that this host does not have, such as Mail.app or `rex`.
+
 ## Temporary access
 
 Hub groups `dev`, `research` and `personal` are always open. The agent asks
