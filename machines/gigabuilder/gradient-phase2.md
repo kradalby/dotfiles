@@ -103,13 +103,34 @@ Full exit, also:
 4. Turn off the App's webhook.
 5. Roll back the generation.
 
+## Contract with sfiber
+
+sfiber commits carry these values, and old commits keep them. Do not change
+one without an sfiber change first.
+
+| What                              | Value                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| Project and task names            | `sfiber`; `main`, `branch`, `release`                                          |
+| Exec apps                         | `apps.x86_64-linux.notify-deployd`, `apps.x86_64-linux.notify-deployd-preview` |
+| `tag:ci` SOCKS5 proxy, from a job | `127.0.0.1:1058`                                                               |
+| Cache, from a job                 | `http://tsnixcache`                                                            |
+| API for `release-tag`             | Tailscale VIP `gradient`, read from `GRADIENT_URL`                             |
+| API key for `release-tag`         | read-only, `viewProject` on sfiber, in setec, read from `GRADIENT_API_KEY`     |
+| Worker caps for exec jobs         | `retries` 0, `timeout` 1800 s, `maxSilent` 600 s                               |
+
+Add to step 2: from an exec job, `nix path-info --store http://tsnixcache`
+works, `nix` is on `PATH` and `HOME` is writable.
+
+Add to step 4: `release-tag` refuses a commit whose job is `aborted`, and
+accepts it after a person runs the job again.
+
 ## Notes on exec jobs
 
 - `gradient-phase` needs a phase name (`gradient-phase poke --abort finish`).
   Each retry sets it again. It does not cover Force Abort or a worker stop.
 - A Nix build started from a job runs as a build user, outside the owner match.
   The deny rule still allows name resolution.
-- Whether `meta.gradient.network` does anything without a VM is unverified.
+- `meta.gradient.network` has no effect without a VM.
 - Check in this phase, when exec jobs first run, that the exec drop-in puts
   jobs in `build.slice`.
 - The redelivery timer authenticates as the GitHub App, so it reads the App's

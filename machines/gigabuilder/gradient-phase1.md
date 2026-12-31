@@ -16,10 +16,14 @@ Design and rules for every phase: [gradient.md](gradient.md).
 
 Run in this order.
 
-1. [ ] Add GC roots for:
-   - the sfiber production and rollback releases,
-   - the current closures of beta, preview, monitor and headscale,
-   - the guests of open PRs.
+1. [ ] GC roots under `/nix/var/nix/gcroots/sfiber-releases/<commit>/<host>`
+       hold:
+   - the sfiber production and rollback releases, pinned by tag,
+   - the current closures of beta, preview, monitor and headscale.
+
+   The unit that makes them comes from the garnix cleanup fix (branch
+   `garnix-gc-keep`); this step only checks them. The guests of open PRs are
+   not rooted: a push rebuilds them.
 
    Check that `nix-store --gc --print-dead` lists none of them.
 

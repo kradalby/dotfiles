@@ -191,6 +191,12 @@ evicted first. Therefore Gradient's share is bounded:
 | `release` | tags, `branches = [ "!*" ]`                       | `all`       | none                                                                                                           | generous                                                                     |
 
 - An empty pattern list matches everything, so every list is explicit.
+- Every exec app that a task's wildcard selects gets a job. So `main` excludes
+  `notify-deployd-preview`, and `release` excludes both notifiers: an exec app
+  in a task without `exec_enabled` fails the whole evaluation.
+- garnix patterns do not carry over. `nixosConfigurations.*` selects nothing;
+  write `nixosConfigurations.*.config.system.build.toplevel`.
+- `wait_for_workers = true` and `report_status = true` on every task.
 - `main` is never `auto`. `auto` aborts the older evaluation of a branch.
   - An aborted commit has no green evidence, so `release-tag` then refuses it.
   - A newer push could abort a running deploy.
@@ -311,13 +317,23 @@ authority as today: deployd, not CI, decides what a host may run.
 - Exec apps run on the local worker with `exec.runWithoutVm`. Both set
   `meta.gradient.network = true`.
 - `notify-deployd` depends on the full build patterns of the repo.
+  It excludes the preview app, and names no pattern without a match (such a
+  pattern fails the job).
 - Its guards before the poke:
   - zero evaluation errors,
-  - expected entry points complete,
+  - every attribute of its own list complete. The list is written into the
+    script by Nix: a retried evaluation forgets attributes that failed to
+    evaluate, so Gradient cannot supply it,
   - full closure present on tsnixcache (the cache deployd uses).
-- The poke runs under `gradient-phase --abort finish`.
-- `release-tag` accepts the Gradient App. From phase 3 it requires the finished
-  **live** `notify-deployd` job for the exact commit, not any green check.
+- The poke runs under `gradient-phase poke --abort finish`, called once.
+- The job fails when sfiber's `main` host did not take the poke.
+- **A green GitHub check on `notify-deployd` proves nothing.** The program
+  build and the exec job share one check run, and it is green before the job
+  starts. `release-tag` asks the Gradient API for a `completed` job instead.
+- A job that finishes after an abort request ends `aborted` although the pokes
+  went out. A person runs the job again; `release-tag` refuses until then.
+- From phase 3 `release-tag` requires the finished **live** `notify-deployd`
+  job for the exact commit.
   Until then either system's complete evidence counts (see
   [phase 0](gradient-phase0.md)). Ancestry and signed-tag checks stay.
 - Notifiers work under both CI systems until phase 3, so the fallback to garnix
@@ -334,8 +350,9 @@ identities. Therefore:
 
 - An nftables owner match for the `gradient-exec` user denies all egress except
   the `tag:ci` SOCKS port, the Gradient API and tsnixcache.
-- The `tag:ci` proxy is its own tailscaled instance and port (the host's sfiber
-  node already uses 1056), reachable by `gradient-exec` only.
+- The `tag:ci` proxy is its own tailscaled instance on `127.0.0.1:1058`,
+  reachable by `gradient-exec` only. The host's main node uses 1055 and its
+  sfiber node 1056.
 - `headscale-sfiber-ci-preauthkey.age` gains gigabuilder as recipient before
   phase 2 and stays after phase 3.
 - The [phase 2 runbook](gradient-phase2.md) tests that an exec job is refused.
