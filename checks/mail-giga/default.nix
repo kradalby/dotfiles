@@ -66,6 +66,7 @@ pkgs.testers.runNixOSTest {
               "restic-backups-tjoda"
               "restic-backups-ldn"
               "restic-backups-jotta"
+              "restic-prune-jotta"
             ]
             (_: {
               enable = false;
