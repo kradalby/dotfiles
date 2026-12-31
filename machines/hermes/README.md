@@ -26,8 +26,9 @@ infra credentials.
 
 Tailnet: you → 22/443/5900/7443/7717/8642 and UDP 32768-60999 (TailRemote video),
 monitoring → 9100/9558. Hermes → setec (`claude/kradalby/oauth-token` only),
-`tag:idp`, `tag:tsjit`, `tag:mcp-gate`, plus `tag:cache` from a broad grant. Only
-`hub-research` and `tsjit` are `trust: full`.
+`tag:idp`, `tag:tsjit`, `tag:mcp-gate`, plus `tag:cache` from a broad grant. All
+hub groups and `tsjit` are `trust: full`: tsjit limits access,
+not a prompt per call.
 
 ## Skills
 
