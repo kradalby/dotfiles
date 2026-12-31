@@ -228,6 +228,8 @@ in
           eval = {
             maxConcurrent = 1;
             forkWorkers = 4;
+            # All evaluation subprocesses together. Above it they leave the
+            # pool largest first, so a heavy flake evaluates slower, not never.
             maxMemory = 8 * 1024; # MiB
           };
           nar.maxConcurrentUploads = 4;

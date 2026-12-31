@@ -218,6 +218,8 @@ All items pass before any repo is switched.
      of one upload:
    - Server, database, tsnixcache, nginx and the garnix VM stay healthy.
    - One evaluation killed by memory: the worker and its other jobs continue.
+   - One full sfiber evaluation (about 4 GiB at its peak under garnix)
+     finishes under `eval.maxMemory`; record its peak and its time.
    - Result:
    - Date:
 6. [ ] One boot with the build dataset not mounted: a build fails, tsnixcache

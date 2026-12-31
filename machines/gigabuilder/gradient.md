@@ -20,11 +20,14 @@ Each phase has a runbook with its steps and its gate:
   store.
 - garnix (unmaintained fork) shows four faults on sfiber:
   1. The timeout counts queue time.
-  2. Hourly cleanup removes queued work.
+  2. Evaluations are killed for memory: one sfiber evaluation peaks near
+     4 GiB, several run at once in the 16 GiB VM, and earlyoom kills one.
   3. Release builds vanish from the cache.
   4. `main` waits behind PR builds.
-- Gradient's source avoids the first three (the third with config). It does not
-  give `main` priority.
+- Gradient's source avoids the first and the third (the third with config).
+  It bounds the second: one evaluation at a time, and its subprocesses leave
+  the pool, largest first, above `eval.maxMemory`. It does not give `main`
+  priority.
 
 Outcome:
 
