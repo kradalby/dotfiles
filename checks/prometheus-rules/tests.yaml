@@ -2476,3 +2476,171 @@ tests:
             exp_annotations:
               summary: "Stalwart is up but stalwart_queue_messages is absent"
               description: "The licence is not valid, or an upgrade renamed the metric. The queue alerts are blind until fixed."
+
+  # Gradient: each alert fires on its own signal, and the canary covers both
+  # the scrape and the textfile.
+  - name: Gradient alerts
+    interval: 1m
+    input_series:
+      - series: 'up{job="gradient", instance="gradient.dalby.ts.net:443", host="gradient.dalby.ts.net", target="gigabuilder"}'
+        values: "1x400"
+      - series: 'gradient_workers_connected{job="gradient", instance="gradient.dalby.ts.net:443", host="gradient.dalby.ts.net", target="gigabuilder"}'
+        values: "1x100 0x20 1x280"
+      - series: 'gradient_cache_nar_bytes{job="gradient", instance="gradient.dalby.ts.net:443", host="gradient.dalby.ts.net", target="gigabuilder"}'
+        values: "79x100 85x300"
+      - series: 'gradient_cache_limit_bytes{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "100x400"
+      - series: 'gradient_closure_bytes{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "2048x100 4096x300"
+      - series: 'gradient_closure_budget_bytes{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "2048x400"
+      - series: 'gradient_open_evaluation_idle_seconds{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "14400x100 14460x300"
+      - series: 'gradient_nars_blocked{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "0x100 2x300"
+      - series: 'gradient_exec_jobs_failed_last_hour{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "0x100 1x59 0x240"
+      # The collector stops after 200 minutes.
+      - series: 'gradient_textfile_collected_seconds{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "0+60x200 12000x200"
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: GradientWorkerMissing
+        exp_alerts: []
+      - eval_time: 115m
+        alertname: GradientWorkerMissing
+        exp_alerts:
+          - exp_labels: &gradient
+              severity: warning
+              job: gradient
+              instance: gradient.dalby.ts.net:443
+              host: gradient.dalby.ts.net
+              target: gigabuilder
+            exp_annotations:
+              summary: "Gradient has no worker"
+              description: "Nothing evaluates or builds. Check gradient-worker on gigabuilder, and that worker.id and the worker_id in the state still match."
+      - eval_time: 100m
+        alertname: GradientEvaluationStuck
+        exp_alerts: []
+      - eval_time: 140m
+        alertname: GradientEvaluationStuck
+        exp_alerts:
+          - exp_labels: &gigabuilder
+              severity: warning
+              job: nodes
+              instance: gigabuilder:9100
+              host: gigabuilder
+              target: gigabuilder
+            exp_annotations:
+              summary: "A Gradient evaluation has not moved for 4h 1m 0s"
+              description: "It waits for a worker or for cache space, or the server hangs. Its page has the reason. Abort it and start it again if there is none."
+      - eval_time: 100m
+        alertname: GradientCacheNearLimit
+        exp_alerts: []
+      - eval_time: 140m
+        alertname: GradientCacheNearLimit
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Gradient's cache is at 85% of its limit"
+              description: "At the limit new evaluations wait and running builds fail at upload. Nothing is evicted. Lower keep_evaluations or raise the limit in machines/gigabuilder/gradient.nix."
+      - eval_time: 100m
+        alertname: GradientClosureOverBudget
+        exp_alerts: []
+      - eval_time: 140m
+        alertname: GradientClosureOverBudget
+        exp_alerts:
+          - exp_labels: *gigabuilder
+            exp_annotations:
+              summary: "Gradient's roots hold 4kiB of the store on gigabuilder"
+              description: "tsnixcache can not collect these paths and evicts those of the fleet first. Lower keep_evaluations in machines/gigabuilder/gradient.nix."
+      - eval_time: 100m
+        alertname: GradientNarsBlocked
+        exp_alerts: []
+      - eval_time: 140m
+        alertname: GradientNarsBlocked
+        exp_alerts:
+          - exp_labels: *gigabuilder
+            exp_annotations:
+              summary: "2 Gradient import(s) into the store on gigabuilder are blocked"
+              description: "The store already has the path with other content. The Storage tab of the administration page has the error. Remove the other variant with nix-store --delete."
+      - eval_time: 100m
+        alertname: GradientExecJobFailed
+        exp_alerts: []
+      - eval_time: 140m
+        alertname: GradientExecJobFailed
+        exp_alerts:
+          - exp_labels: *gigabuilder
+            exp_annotations:
+              summary: "1 Gradient deploy job(s) failed in the last hour"
+              description: "deployd did not get its poke, or the job was aborted after it. The check on GitHub can be green all the same. A person runs the job again in Gradient."
+      - eval_time: 200m
+        alertname: GradientExecJobFailed
+        exp_alerts: []
+      - eval_time: 250m
+        alertname: GradientMetricsMissing
+        exp_alerts: []
+      - eval_time: 300m
+        alertname: GradientMetricsMissing
+        exp_alerts:
+          - exp_labels: *gradient
+            exp_annotations:
+              summary: "Gradient is up but some of its metrics are absent or old"
+              description: "The Gradient alerts are blind. Check gradient-textfile-metrics.service on gigabuilder, and the metric names after a re-pin."
+
+  - name: Gradient metric-rename canary, silent while nothing scrapes Gradient
+    interval: 1m
+    input_series:
+      - series: 'up{job="gradient", instance="gradient.dalby.ts.net:443", host="gradient.dalby.ts.net", target="gigabuilder"}'
+        values: "_x60 1x60"
+      - series: 'gradient_workers_connected{job="gradient", instance="gradient.dalby.ts.net:443", host="gradient.dalby.ts.net", target="gigabuilder"}'
+        values: "_x60 1x60"
+      - series: 'gradient_textfile_collected_seconds{job="nodes", instance="gigabuilder:9100", host="gigabuilder", target="gigabuilder"}'
+        values: "0+60x120"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: GradientMetricsMissing
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: GradientMetricsMissing
+        exp_alerts:
+          - exp_labels: *gradient
+            exp_annotations:
+              summary: "Gradient is up but some of its metrics are absent or old"
+              description: "The Gradient alerts are blind. Check gradient-textfile-metrics.service on gigabuilder, and the metric names after a re-pin."
+
+  # /metrics fails without the database, so a dead database also shows here.
+  - name: Gradient, its database or its dump is down
+    interval: 1m
+    input_series:
+      - series: 'up{job="gradient", instance="gradient.dalby.ts.net:443", host="gradient.dalby.ts.net", target="gigabuilder"}'
+        values: "1x10 0x20"
+      - series: 'pg_up{job="postgres", instance="gigabuilder:9187", host="gigabuilder", target="gigabuilder"}'
+        values: "1x10 0x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ExporterDown
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: ExporterDown
+        exp_alerts:
+          - exp_labels: *gradient
+            exp_annotations:
+              summary: "Exporter gradient down on gradient.dalby.ts.net:443"
+              description: "The gradient exporter on gradient.dalby.ts.net:443 has been unreachable for more than 5 minutes."
+      - eval_time: 10m
+        alertname: PostgreSQLDown
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: PostgreSQLDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: postgres
+              instance: gigabuilder:9187
+              host: gigabuilder
+              target: gigabuilder
+            exp_annotations:
+              summary: "PostgreSQL is down on gigabuilder:9187"
+              description: "The PostgreSQL database on gigabuilder:9187 is unreachable."
