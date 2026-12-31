@@ -1,5 +1,5 @@
 ---
-description: Triage homelab health: firing alerts, down hosts, backups, certificates, CI
+description: Triage homelab health, firing alerts, down hosts, backups, certificates, CI
 ---
 
 Triage the fleet. Report only what needs a human. Be brief.
