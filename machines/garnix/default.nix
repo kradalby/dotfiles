@@ -93,11 +93,10 @@ in
   # The VM is disposable (durable copies live on gigabuilder), so both collectors
   # below are free to be aggressive about reclaiming it.
   #
-  # Neither collector knows about queued-but-unstarted derivations: whichever one
-  # fires mid-build collects them out from under their own builds ("failed to
-  # obtain derivation"), failing CI across every repo at once. So both thresholds
-  # must sit far enough above the settled store that a full-fleet rebuild (every
-  # drv new, e.g. a flake bump — roughly 50GiB) never reaches them. That headroom
+  # The fork roots the derivation of every build that waits, but not what other
+  # Nix commands on this VM evaluated. So both thresholds must sit far enough
+  # above the settled store that a full-fleet rebuild (every drv new, e.g. a
+  # flake bump — roughly 50GiB) never reaches them. That headroom
   # comes from the root disk size in infrastructure/incus, which is sized against
   # these two numbers; raise it there before raising either of these.
   nix.settings = {
@@ -218,9 +217,11 @@ in
 
   systemd.services.garnixServer.environment = {
     GARNIX_DEFAULT_CONFIG = garnixDefaultConfig;
-    # garnix's SaaS-sized pools OOM this 16 GiB VM on big repos (headscale fans
-    # out ~50 evals at ~0.5 GiB each); cap them. Raise if the VM grows.
-    GARNIX_NIX_EVAL_POOL_SIZE = "6";
+    # garnix's SaaS-sized pools OOM this 16 GiB VM; cap them. Sized for sfiber's
+    # notify-deployd, which evaluates every host at once. earlyoom kills an eval
+    # that does not fit, and the check then fails with "unexpected format".
+    # Raise if the VM grows.
+    GARNIX_NIX_EVAL_POOL_SIZE = "3";
     GARNIX_FOD_CHECK_POOL_SIZE = "4";
     # Cap concurrent `nix build` dispatch (fork feature). Previously unbounded —
     # every attribute of a flake fired `nix build` at once, oversubscribing the
@@ -235,6 +236,15 @@ in
     # Public repos build on GitHub Actions, with kranix's workflow (fork feature).
     GARNIX_PRIVATE_REPOS_ONLY = "true";
   };
+
+  # Before an action runs, garnix evaluates its app outside the eval pool, so
+  # nothing caps how many run at once. Disk swap behind the zram absorbs those.
+  swapDevices = [
+    {
+      device = "/var/lib/swapfile";
+      size = 16 * 1024; # MiB
+    }
+  ];
 
   # OOM containment. eval/build subprocesses inherit garnixServer's oom_score_adj,
   # so a memory spike there makes garnix's own tree the kernel's preferred victim
