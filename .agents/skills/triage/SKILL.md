@@ -1,11 +1,11 @@
 ---
 name: triage
-description: Brief for the standing dotfiles:triage role session. Not for ad-hoc triage; use kra-triage for that.
+description: Brief for the standing dotfiles:triage role session. Not for ad-hoc triage; use homelab-triage for that.
 ---
 
 # Triage the fleet
 
-Claude leads: run `/loop 12h /kra-triage` now.
+Claude leads: run `/loop 12h /homelab-triage` now.
 
 Also run `/loop 24h /session-sweep`, without a session name: you sweep every
 session that has no triage agent of its own.

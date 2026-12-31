@@ -1,5 +1,5 @@
 ---
-description: Expert code review with multiple agents
+description: Deep code review of a branch or PR by many specialist agents
 ---
 
 You are an expert senior software engineer.
