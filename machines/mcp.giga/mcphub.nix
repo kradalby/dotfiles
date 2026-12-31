@@ -80,6 +80,9 @@ let
     unifi = local 63480;
     # TODO: Gradient (`gradient mcp`, read-only without --control) when it replaces garnix.
   }
+  # The owner's mail (mail-mcp.nix). Its units exist only with their secrets.
+  // lib.optionalAttrs (config.age.secrets ? mail-mcp) { mail = local 63484; }
+  // lib.optionalAttrs (config.age.secrets ? mail-write-mcp) { mail-write = local 63487; }
   // lib.mapAttrs' (name: c: lib.nameValuePair "kvm-${name}" (local c.port)) comets
   // lib.mapAttrs' (
     name: host:
@@ -191,6 +194,10 @@ let
         ])
       ];
     }
+    (lib.genAttrs (lib.filter (name: servers ? ${name}) [
+      "mail"
+      "mail-write"
+    ]) (name: [ name ]))
     (lib.genAttrs' kvms (name: lib.nameValuePair "kvm-${name}" [ "kvm-${name}" ]))
   ];
 

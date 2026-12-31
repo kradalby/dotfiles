@@ -10,6 +10,7 @@ in
     ../../common/postgres.nix
     ../../common/systemd-exporter.nix
     ../../common/tailscale.nix
+    ./mail-mcp.nix
     ./mcp-gate.nix
     ./mcphub.nix
     ./metrics.nix
