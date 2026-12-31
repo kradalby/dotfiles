@@ -204,9 +204,11 @@ commit still counts.
 - A Nix build started from a job runs as a build user (`nixbld*`), outside the
   owner match. A fixed-output derivation has the host network, so it reaches
   loopback, and from step 3 the `tag:ci` proxy on port 1058. The tests in step 2
-  do not show this: they connect from the job itself. Before step 3, decide
-  whether to accept it or to deny port 1058 to the group `nixbld` too. What
-  limits it today: only people who can push to the repo get builds, fork PRs are
+  do not show this: they connect from the job itself. So the rule on port
+  1058 accepts the user `gradient-exec` and rejects every other user, the
+  build users included; step 2 tests it with a fixed-output build. Loopback
+  and the host's own proxies stay reachable from builds, as today. What
+  limits that: only people who can push to the repo get builds, fork PRs are
   not built, any build of a branch can do the same without a job, and the build
   sandbox does not show the socket files and secrets of the host. See
   [gradient.md](gradient.md#deploy-on-green-sfiber).
