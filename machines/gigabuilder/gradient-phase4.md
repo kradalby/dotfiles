@@ -18,8 +18,8 @@ and no workflow changes its cache settings.
   - DNS,
   - monitoring targets,
   - `common/rnb-builders.nix`,
-  - infrastructure (12 files).
-- [ ] Keep the old DNS name as an alias until the gate passes.
+  - infrastructure (`git grep gigabuilder` lists the files).
+- [ ] Keep the old DNS name as an alias. It goes last, after the gate.
 - [ ] The first deploy names the config explicitly (`-H`), because nh picks it
       by target host name.
 - [ ] Check the Jotta relabel rule in `machines/core.oracldn/monitoring.nix`.
@@ -40,8 +40,14 @@ and no workflow changes its cache settings.
 - [ ] Alerts carry the new name.
   - Result:
   - Date:
-- [ ] No reference to the old name is left outside restic history and dated
-      runbooks.
+- [ ] No reference to the old name is left outside restic history, dated
+      runbooks and the DNS alias.
+  - Result:
+  - Date:
+
+## After the gate
+
+- [ ] Remove the DNS alias. This is the last step.
   - Result:
   - Date:
 

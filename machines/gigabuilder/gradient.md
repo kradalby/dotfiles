@@ -152,14 +152,17 @@ Decided: every dev box may offload builds to this box.
   - The push policy withholds that right from `tag:dev` today.
 - The setting lives in this host's module only, never in `common/`.
 - `kradalby` leaves the `incus-admin` group in phase 1
-  ([`incus.nix`](incus.nix), line 4; that group is root through Incus today).
-  First check that nobody uses the local `incus` command as that user.
+  (that group is root through Incus). First check that nobody uses the local
+  `incus` command as that user.
 - Builds as `kradalby` go through nix-daemon, so they sit in `build.slice`
   under the same limits.
-- Root over SSH opens the store directly and would run outside the slice. The
-  registry needs no root entry (dev.ldn may log in as `kradalby` too).
-- `--build-host root@...` in the deploy skill stays. It is forced through the
-  daemon store, and the phase 1 gate tests that path.
+- Builds as root bypass nix-daemon, because root opens the store directly. They
+  run outside the slice and its limits, unless `NIX_REMOTE=daemon` is set for
+  them. The phase 1 gate checks both cases.
+- So the registry entry uses `kradalby` and there is no root entry (dev.ldn may
+  log in as `kradalby` too).
+- `--build-host root@...` in the deploy skill stays. What it builds has no
+  limits. A normal deploy substitutes what GitHub Actions built.
 
 ### Who frees disk space
 
@@ -210,12 +213,20 @@ evicted first. Therefore Gradient's share is bounded:
   evaluation references it.
 - The count is of finished evaluations, not successes (`eval.maxKeep` raised if
   needed).
+- `release-tag` needs the job evidence of a commit, and Gradient deletes that
+  with the evaluation. So once a commit is older than the evaluations that
+  `main` keeps (`keep` of `main` in [`gradient.nix`](gradient.nix)),
+  `release-tag` refuses it, also as a rollback target. Until phase 3 complete
+  garnix evidence for that commit still counts.
 - Before Gradient starts, what sfiber's hosts run or may roll back to gets
   explicit GC roots (list in [phase 1](gradient-phase1.md)). Gradient's disk
-  use can trip tsnixcache's own pressure rule.
-- Refresh those roots at each sfiber release until the `main` and `release`
-  tasks hold them. Outputs garnix builds are not rooted today
-  ([`cache.nix`](cache.nix), lines 9-11).
+  use can trip tsnixcache's own pressure rule, and outputs garnix builds have no
+  other root (see `nix.gc` in [`cache.nix`](cache.nix)).
+- **Deviation from the approved plan:** the guests of open PRs are not rooted. A
+  push rebuilds them.
+- Those roots are refreshed at each sfiber release until phase 3 ends, also when
+  the `main` and `release` tasks hold the same paths. A full exit removes
+  Gradient's roots, and then only these are left.
 
 ### Builds must not take the box down
 
@@ -269,14 +280,15 @@ Rules:
 - `OOMPolicy=continue` on gradient-worker too. Its evaluation subprocesses die
   first by design. Without this, systemd stops the whole worker and every
   running job with it.
+- Phase 1 reads both settings back for both units.
 - The real work is done by the hard limit on `build.slice` and the OOM scores.
   `MemoryMin` protects reclaimable memory (file cache) only. The host has no
   swap.
 - Worker limits are explicit: `build.maxConcurrent`, `build.maxCores`,
   `eval.maxConcurrent = 1`, `eval.forkWorkers`, `eval.maxMemory`,
   `nar.maxConcurrentUploads`. Defaults (32 builds, all cores) are wrong here.
-- The worker sends its core count per build. Phase 1 checks whether that
-  overrides the host's `nix.settings.cores`.
+- The worker sends its core count (`build.maxCores`) with each build. By its
+  source that overrides the host's `nix.settings.cores`. Phase 1 checks it.
 - If `build.metrics` is enabled, `build.cgroup` follows the new slice.
 
 The garnix VM until phase 3 (stopped from phase 2, fallback only):
@@ -324,7 +336,9 @@ authority as today: deployd, not CI, decides what a host may run.
   - zero evaluation errors,
   - every attribute of its own list complete. The list is written into the
     script by Nix: a retried evaluation forgets attributes that failed to
-    evaluate, so Gradient cannot supply it,
+    evaluate, so Gradient cannot supply it. The list comes from the same commit,
+    so a check that the commit removes is not noticed. garnix does not notice it
+    either,
   - full closure present on tsnixcache (the cache deployd uses).
 - The poke runs under `gradient-phase poke --abort finish`, called once.
 - The job fails when sfiber's `main` host did not take the poke.
@@ -345,7 +359,8 @@ authority as today: deployd, not CI, decides what a host may run.
   instead.
 
 Host execution is weaker than the garnix VM. Without a VM, exec jobs use the
-host network and `exec.allow` rules do not apply. Branch code would reach
+host network and the network rules of `exec.allow` do not apply. Its caps for
+`retries`, `timeout` and `maxSilent` do. Branch code would reach
 loopback (PostgreSQL, postfix, Gradient, tsnixcache) and the host's own tailnet
 identities. Therefore:
 

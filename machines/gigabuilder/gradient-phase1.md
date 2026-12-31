@@ -9,6 +9,14 @@ Design and rules for every phase: [gradient.md](gradient.md).
 
 - One announced, CI-idle window.
 - The garnix VM keeps running (idle during the pressure test).
+- [ ] The unit that makes the sfiber GC roots is merged and deployed. It is not
+      part of this branch: it comes from the garnix cleanup fix (branch
+      `garnix-gc-keep`, file `machines/gigabuilder/sfiber-roots.nix`).
+- [ ] Nobody uses the local `incus` command on gigabuilder as `kradalby`. The
+      deploy takes that user out of `incus-admin`. OpenTofu and remote clients
+      use the API and are not affected.
+  - Result:
+  - Date:
 - [x] This runbook holds the exact `zfs create` steps and their order against
       the deploy (step 2).
 
@@ -21,11 +29,33 @@ Run in this order.
    - the sfiber production and rollback releases, pinned by tag,
    - the current closures of beta, preview, monitor and headscale.
 
-   The unit that makes them comes from the garnix cleanup fix (branch
-   `garnix-gc-keep`); this step only checks them. The guests of open PRs are
-   not rooted: a push rebuilds them.
+   This step only checks them. The guests of open PRs are not rooted: a push
+   rebuilds them.
 
-   Check that `nix-store --gc --print-dead` lists none of them.
+   As root in `bash` on gigabuilder. The `print-dead` run reads the whole store
+   and deletes nothing.
+
+   ```sh
+   (
+     set -euo pipefail
+     work=$(mktemp -d)
+     trap 'rm -r "$work"' EXIT
+     # Each expected commit and host must be in this list.
+     find /nix/var/nix/gcroots/sfiber-releases -type l | sort | tee "$work/links"
+     while read -r link; do
+       target=$(readlink -e "$link")
+       nix path-info -r "$target"
+     done <"$work/links" | sort -u >"$work/closure"
+     test -s "$work/closure"
+     nix-store --gc --print-dead | sort -u >"$work/dead"
+     comm -12 "$work/closure" "$work/dead" >"$work/both"
+     cat "$work/both"
+     test ! -s "$work/both"
+   ) && echo passed || echo FAILED
+   ```
+
+   - Result:
+   - Date:
 
 2. [ ] Disk 2. As root in `bash` on gigabuilder, in this order, all of it before
        step 3. The mounts are in the config, so a deploy without the datasets
@@ -37,6 +67,16 @@ Run in this order.
    ```sh
    incus storage set default zfs.export=false
    incus storage get default zfs.export   # false
+   ```
+
+   Make the empty build mountpoint immutable. Do it before the dataset exists:
+   once that is mounted, `chattr` would change the dataset and not the directory
+   below it.
+
+   ```sh
+   mkdir -m 0755 /var/lib/nix-build
+   nix shell nixpkgs#e2fsprogs -c chattr +i /var/lib/nix-build
+   touch /var/lib/nix-build/x   # must fail: Operation not permitted
    ```
 
    Create the datasets. `canmount=noauto` leaves mounting to systemd, so nothing
@@ -64,15 +104,6 @@ Run in this order.
    zfs list -o name,used,avail,quota,reservation,canmount,mountpoint -r vmpool
    ```
 
-   Make the empty build mountpoint immutable. Do it now: once the dataset is
-   mounted, `chattr` would change the dataset and not the directory below it.
-
-   ```sh
-   mkdir -m 0755 /var/lib/nix-build
-   nix shell nixpkgs#e2fsprogs -c chattr +i /var/lib/nix-build
-   touch /var/lib/nix-build/x   # must fail: Operation not permitted
-   ```
-
    **Never run `incus storage delete` on the pool.**
 
    Then the secrets. Gradient stays off, with a warning at evaluation, until all
@@ -94,7 +125,22 @@ Run in this order.
    by hand to `https://gradient.kradalby.no/api/v1/hooks/github`: Gradient's own
    App setup fills in the tailnet name, which GitHub can not reach.
 
-3. [ ] One deploy with `nh os boot`, then one reboot. It brings:
+3. [ ] Record the generation that runs before Gradient. A full exit in phase 2
+       goes back to it.
+
+   ```sh
+   nixos-rebuild list-generations | head
+   readlink -f /run/current-system
+   nixos-version --json
+   ```
+
+   - Generation number, store path and Git commit:
+   - Date:
+
+   The weekly `prune-system-generations` removes old generations. After that,
+   the way back is a Git revert and a deploy.
+
+   Then one deploy with `nh os boot` and one reboot. It brings:
    - the two slices,
    - `build-dir` on disk 2,
    - PostgreSQL 19,
@@ -109,8 +155,8 @@ Run in this order.
 
    No fleet cache has Gradient, so the first build compiles it, about a thousand
    derivations. Build it before the window, on gigabuilder with
-   `NIX_REMOTE=daemon`. Without that, root builds directly and misses the
-   daemon's CPU limit, and so does `--build-host root@gigabuilder`.
+   `NIX_REMOTE=daemon`. Without that, root builds bypass nix-daemon and its CPU
+   limit. That includes `--build-host root@gigabuilder`.
 
    The worker has one fixed UUID in `services.gradient.worker.id` and, with
    `mkForce`, in `services.gradient.state.workers.local.worker_id`. **They must
@@ -128,7 +174,11 @@ Run in this order.
 All items pass before any repo is switched.
 
 1. [ ] Effective cgroup values read from cgroupfs match the config. No global
-       OOM in the kernel log.
+       OOM in the kernel log. Also read back with `systemctl show`:
+   - `OOMPolicy=continue` on nix-daemon and gradient-worker,
+   - `Delegate=yes` on nix-daemon. On gradient-worker record the value: the
+     config sets none, and it needs none while `build.metrics` is off,
+   - `MemoryMin=0` on `incus.service` (the old reservation is gone).
    - Result:
    - Date:
 2. [ ] tsnixcache serves on both tailnets. An upload from GitHub Actions lands.
@@ -143,12 +193,19 @@ All items pass before any repo is switched.
    - `--print-dead` does not list it.
    - Result:
    - Date:
-4. [ ] A remote build over Tailscale SSH from a dev box as `kradalby`, and one
-       from dev.ldn as root, both run inside `build.slice`.
+4. [ ] Remote builds over Tailscale SSH. Read `/proc/<pid>/cgroup` of a builder
+       process in each case:
+   - as `kradalby` from a dev box: inside `build.slice`,
+   - as root from dev.ldn (`--build-host root@gigabuilder`): expected outside,
+     because it bypasses nix-daemon,
+   - as root on the host with `NIX_REMOTE=daemon`: inside `build.slice`.
    - Result:
    - Date:
 5. [ ] Pressure: memory, CPU and disk load from builds at once, raised in
        steps, aborted when a tsnixcache probe fails.
+   - Written down **before the test starts**, the limits for the p99 response
+     time of tsnixcache, of Gradient and of a database commit, and for the time
+     of one upload:
    - Server, database, tsnixcache, nginx and the garnix VM stay healthy.
    - One evaluation killed by memory: the worker and its other jobs continue.
    - Result:
@@ -160,6 +217,25 @@ All items pass before any repo is switched.
 7. [ ] Rollback to the previous generation is rehearsed.
    - Result:
    - Date:
+8. [ ] The rendered `/etc/nix/nix.conf` and `nix config show` agree with the
+       design:
+   - `trusted-users` has `kradalby`, `gradient` and `gradient-worker`,
+   - `build-dir` is `/var/lib/nix-build`,
+   - `experimental-features`: `common/nix.nix` sets it again through
+     `extraOptions` and may drop the `ca-derivations` that Gradient's module
+     adds. Record the effective value, and that Gradient evaluates and builds
+     with it.
+   - Result:
+   - Date:
+9. [ ] The core count of a build that Gradient starts is known: print
+       `NIX_BUILD_CORES` in the test build. Expected is the worker's
+       `build.maxCores`, not `nix.settings.cores`. Size `build.maxConcurrent`
+       with the value found.
+   - Result:
+   - Date:
+10. [ ] `id kradalby` on gigabuilder does not show `incus-admin`.
+    - Result:
+    - Date:
 
 ## Rollback
 
@@ -174,8 +250,9 @@ the boot entry). The Git revert follows.
   test records database commit latency.
 - `CPUAffinity = "4-31"` stays until phase 3 (it keeps builds off the garnix
   VM's CPUs). Then it goes, and builds get all CPUs.
-- Builds run as root over SSH (`--build-host root@...` in the deploy skill) may
-  bypass the daemon and the slice. Check it in this phase.
+- Root builds bypass nix-daemon and the slice unless `NIX_REMOTE=daemon` is set.
+  Gate item 4 checks it. The remote builder entry uses `kradalby` for this
+  reason.
 - Exec jobs take limits only from a unit drop-in, not from the app's own
   request. The drop-in is part of the module config.
 - Numbers come from measurement. Every phase reads the effective values back

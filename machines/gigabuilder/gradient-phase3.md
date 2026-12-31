@@ -17,7 +17,7 @@ Run in this order.
 
 1. [ ] Move the remaining clients:
    - `dev.oracfurt` keeps `max-jobs` (set today in its `garnix-builder.nix`;
-     without it [`lib/box.nix`](../../lib/box.nix), line 50, gives 0).
+     without it `buildOnTarget` in [`lib/box.nix`](../../lib/box.nix) gives 0).
    - `dev.oracfurt` and kratail2's rosetta VM push to tsnixcache as
      `tag:garnix-builder`. Both move to `tag:cache-pusher`.
 2. [ ] tsnixcache's listener leaves the bridge and the `incusbr0` wait unit goes
@@ -26,11 +26,35 @@ Run in this order.
    - Result:
    - Date:
 3. [ ] OpenTofu, **before Incus leaves the host** (or the whole `incus/` root
-       stops planning). **First re-key the garnix App secrets (step 5):**
+       stops planning).
+
+   **Never run `incus storage delete` on the pool, and let no OpenTofu plan
+   delete it.** It would destroy the pool with PostgreSQL, Gradient and the
+   build datasets.
+
+   First:
+   - [ ] kradalby's key decrypts every `garnix-*.age`
+         (`nix run nixpkgs#age -- -d -i <key> <file> >/dev/null`).
+         `secrets/secrets.nix` encrypts them to that key already, so no re-key is
+         needed.
+     - Result:
+     - Date:
+   - [ ] The live pool still has `zfs.export` off, or the removal of Incus
+         exports it below the running services:
+         `incus storage get default zfs.export` prints `false`.
+     - Result:
+     - Date:
+   - [ ] A fresh PostgreSQL dump exists on disk 1 and in restic
+         (`postgresqlBackup-gradient.service`, then the restic job).
+     - Result:
+     - Date:
+
+   Then:
    - `tofu apply`: destroy the garnix instance.
    - Then drop this host's certificates from state (OpenTofu connects with one
      of them).
    - Review the plan so `ldn` and `core-giga` are untouched.
+
 4. [ ] Remove from the host everything in the [removal list](#removal-list).
        Open CPUs 0-3 and the 20 GiB to builds. Then rerun the pressure test
        (phase 1 gate item 5) before the limits are final; phase 1 tested with
@@ -39,36 +63,54 @@ Run in this order.
    - Date:
 5. [ ] Keep on purpose:
    - The garnix GitHub App and its secrets, to redeploy garnix from Git
-     history. They are encrypted to the VM's host key, which dies with the VM,
-     so **re-key them to kradalby's key first** (before step 3 destroys the
-     VM).
+     history. kradalby's key decrypts them (checked in step 3). The VM's host
+     key dies with the VM. Dropping it as a recipient is optional.
    - The sfiber `tag:ci` key.
    - `tag:incus` on core-ldn and core-giga.
 
-   `AGENTS.md` and the deploy skill describe Gradient.
+   `AGENTS.md` and the rest of the deploy skill describe Gradient (its CI-idle
+   check changed in phase 2).
 
 6. [ ] A follow-up sfiber change:
    - `release-tag` requires the live Gradient `notify-deployd` job only,
    - the notifiers lose the garnix path.
 
+7. [ ] Last: the explicit GC roots go, with the unit that makes them. First check
+       that `gcroots/gradient-server` holds the production and rollback releases
+       and what the other sfiber hosts run.
+   - Result:
+   - Date:
+
 ## Removal list
 
+Find what is left with `git grep -i garnix`, here and in infrastructure.
+
 - [ ] [`incus.nix`](incus.nix)
-- [ ] `machines/garnix/`
-- [ ] `garnixlogs`
-- [ ] `common/garnix-build-target.nix` with its import in
-      `machines/kratail2/default.nix`
+- [ ] `machines/garnix/` and the `garnix` host in `flake.nix`
+- [ ] `garnixlogs`, with its module in `flake.nix`, its auth key, tag and grants
+      in infrastructure
+- [ ] `common/garnix-build-target.nix` with its three imports:
+  - [`builder.nix`](builder.nix),
+  - `machines/kratail2/default.nix` (the rosetta VM),
+  - `machines/dev.oracfurt/garnix-builder.nix`. The second SSH port there goes
+    too. `max-jobs` stays (step 1).
+- [ ] `CPUAffinity` of nix-daemon in [`builder.nix`](builder.nix), and
+      `AllowedCPUs` of `build.slice` in [`slices.nix`](slices.nix)
+- [ ] `MemoryMax` of `build.slice` in [`slices.nix`](slices.nix): from 26G to 46G
+- [ ] `cores` and `max-jobs` in [`builder.nix`](builder.nix): not removed, but
+      sized for the garnix pool and the CPUs it left. Set them again.
 - [ ] `my.lan = "incusbr0"` and its `trustedInterfaces`
 - [ ] The advertised `10.68.0.0/16` route and its UniFi static routes
       (`ldn_unifi`, `tjoda_unifi`)
 - [ ] `tag:incus` on this host only
-- [ ] The OOM shield
+- [ ] The OOM shield (service and timer) and the OOM settings of
+      `incus.service` in [`builder.nix`](builder.nix)
 - [ ] The garnix vhost and its DNS record
 - [ ] Monitoring jobs and probes for garnix, `garnixlogs` and this host's
       Incus, with their tests in `checks/`
-- [ ] Entries in `rc/claude/commands/kra-triage.md` and
-      `profiles/dev/repos.nix`
-- [ ] garnix pins
+- [ ] Entries in `rc/claude/commands/kra-triage.md`, `profiles/dev/repos.nix`
+      and `.envrc`
+- [ ] garnix pins (`garnix-ci`, `garnixlogs`)
 
 ## Gate
 

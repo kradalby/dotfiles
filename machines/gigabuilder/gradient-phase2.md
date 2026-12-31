@@ -7,10 +7,18 @@ Design and rules for every phase: [gradient.md](gradient.md).
 
 ## Before starting
 
-- `headscale-sfiber-ci-preauthkey.age` has gigabuilder as a recipient.
-- Deadline: **no live poke for `main` within 4 hours of stopping garnix means
-  fallback.** Phase 0 checks the 4 hours against the measured check durations
-  (step 2 needs several full evaluations, run one after another).
+- [ ] `headscale-sfiber-ci-preauthkey.age` has gigabuilder as a recipient.
+- [ ] That file holds the `tag:ci` key that phase 0 found valid. Decrypt it and
+      compare it with `headscale auth keys list` on the sfiber headscale.
+  - Result:
+  - Date:
+- [ ] It is known whether a new node with this key waits for approval (the key is
+      not preapproved), and who approves it. That person is there in step 3.
+  - Result:
+  - Date:
+- Deadline: **no live poke for `main` within 6 hours of stopping garnix means
+  fallback.** The arithmetic is in
+  [phase 0](gradient-phase0.md#fallback-deadline-for-phase-2).
 - Open PRs branched before the sfiber change get no preview until rebased.
 
 ## Steps
@@ -20,22 +28,62 @@ Run in this order, so the safety tests come before the live identity.
 1. [ ] Switch sfiber:
    - Stop the garnix VM through OpenTofu (`running = false`). A manual stop
      does not survive a reboot.
-   - Turn the OOM shield timer off in the configuration (it fails and alerts
-     when no VM runs).
+   - Turn the OOM shield off in the configuration, **service and timer**
+     (`incus-guest-oom-shield`). The service also starts at boot through
+     `multi-user.target`, and it fails and alerts when no VM runs.
    - The VM stays on disk 2 as the fallback.
-   - Install the App on sfiber and apply the three tasks.
+   - Replace the `IPAddressDeny` of the exec drop-in with the nftables owner
+     match for `gradient-exec`. The `tag:ci` proxy does not exist yet.
+   - Update the CI-idle check in the deploy skill. It asks the database on the
+     garnix VM, which is off from here. Ask Gradient's database on gigabuilder
+     instead. The query for open evaluations is in the metrics script in
+     [`gradient.nix`](gradient.nix).
+   - `AGENTS.md` tells agents to read CI through `garnixlogs`, which runs on
+     the garnix VM. Point it at Gradient in the same change.
+   - Install the App on sfiber. Its three tasks are in the configuration since
+     the App was set up in phase 1, and get no webhook before this.
 
    From here the other private repos have no CI until they move.
 
 2. [ ] Safety tests, **with no `tag:ci` identity yet**:
-   - From an exec job, PostgreSQL (port and unix socket, which nftables does
-     not cover), port 25 and a tailnet host are refused.
-   - On throwaway branches, a red check, a throwing attribute and a removed
-     check each end with the commit red and no poke sent. After a removed check
-     the job may start; its own guard must refuse.
-   - Result:
-   - Date:
-3. [ ] Give exec its live `tag:ci` identity. Move the required checks.
+   - [ ] From an exec job, PostgreSQL (port and unix socket, which nftables does
+         not cover), port 25 and a tailnet host are refused.
+     - Result:
+     - Date:
+   - [ ] From an exec job, `nix path-info --store http://tsnixcache` works on a
+         path that the cache has, `nix` is on `PATH` and `HOME` is writable.
+     - Result:
+     - Date:
+   - [ ] A job reads its own evaluation through the nftables rule. It gets
+         `$GRADIENT_API/api/v1/evals/$GRADIENT_EVALUATION` with
+         `$GRADIENT_TOKEN`. The address is the VIP that this same host serves,
+         so this also proves that the host reaches its own VIP.
+     - Result:
+     - Date:
+
+   The next three run on throwaway branches. **A failed poke proves nothing
+   here**, because no job can poke without the identity. Each result is the
+   reason that the job log or the API shows, and the job ends `failed`.
+   - [ ] A red check: the job never starts. Its message in the API is
+         `an attribute of dependsOn failed`.
+     - Result:
+     - Date:
+   - [ ] An attribute that throws: the guard refuses. The job log has
+         `refusing to poke:` with the evaluation errors and the attribute as
+         `not built`.
+     - Result:
+     - Date:
+   - [ ] The same evaluation, retried by a person: the retry has no evaluation
+         errors and has lost the attribute. The guard still refuses. The job log
+         has `refusing to poke: not built:` with the attribute.
+     - Result:
+     - Date:
+
+   A check that the commit removes is not tested, because the guard cannot
+   notice it. Its list comes from the same commit.
+
+3. [ ] Give exec its live `tag:ci` identity: deploy its own tailscaled instance
+       on `127.0.0.1:1058`.
 4. [ ] Through the real deployd:
    - [ ] A PR push builds, and its preview deploys.
      - Result:
@@ -46,6 +94,14 @@ Run in this order, so the safety tests come before the live identity.
      - Date:
    - [ ] `release-tag` makes a release of a green `main` commit and production
          deploys. It refuses a red commit.
+     - Result:
+     - Date:
+   - [ ] `release-tag` refuses a commit whose job is `aborted`, and accepts it
+         after a person runs the job again.
+     - Result:
+     - Date:
+   - [ ] After the release, the explicit GC roots are refreshed and pass the check
+         of [phase 1](gradient-phase1.md), step 1.
      - Result:
      - Date:
    - [ ] Rollback: make two releases A and B close together, with no schema
@@ -75,6 +131,8 @@ the deadline above.
 ## After the gate
 
 - [ ] Move the other private repos from the inventory, one at a time.
+- [ ] At each sfiber release until phase 3 ends: refresh the explicit GC roots and
+      repeat the check of [phase 1](gradient-phase1.md), step 1.
 - [ ] Watch in the first weeks, each with an alert:
   - closure size of `gcroots/gradient-server`,
   - cache limit at 80 %,
@@ -87,42 +145,55 @@ the deadline above.
 
 Available at any point until phase 3.
 
-1. Stop the Gradient server and worker.
-2. Start the garnix VM and the OOM shield timer.
-3. Restore the required checks.
-4. Re-run in garnix every commit pushed since the stop (deployd holds a commit
+1. Turn Gradient off **in the configuration** and deploy: set `enabled = false`
+   in [`gradient.nix`](gradient.nix). That one gate stops the server, the worker,
+   the redelivery timer, PostgreSQL and the vhosts. A manual stop does not
+   survive a reboot. Database, state and GC roots stay. Deploy core.oracldn too,
+   or its Gradient alerts fire.
+2. Start the garnix VM through OpenTofu (`running = true`), and turn the OOM
+   shield on again in the configuration, service and timer. The CI-idle check in
+   the deploy skill goes back to garnix.
+3. Re-run in garnix every commit pushed since the stop (deployd holds a commit
    without a poke). If garnix has no check suite for a commit it never saw, a
    new push is the backup.
 
 Full exit, also:
 
-1. Remove `gcroots/gradient-server` and the worker's `gcroots/gradient`. Left
+1. Refresh the explicit GC roots and run the check of
+   [phase 1](gradient-phase1.md), step 1. Do not go on until it passes: after the
+   next step only these roots hold the sfiber releases.
+2. Remove `gcroots/gradient-server` and the worker's `gcroots/gradient`. Left
    behind, they pin the store and fleet paths are evicted first.
-2. Drop the database.
-3. Clear both state directories.
+3. Destroy the datasets `vmpool/data/postgresql`, `vmpool/data/gradient` (with
+   `logs` below it) and `vmpool/data/gradient-worker`, with their snapshots. They
+   hold the database and both state directories. Touch nothing else on the pool: the garnix VM is on
+   it.
 4. Turn off the App's webhook.
-5. Roll back the generation.
+5. Roll back to the generation from before Gradient, recorded in
+   [phase 1](gradient-phase1.md), step 3. Once it is pruned, the way is a Git
+   revert of the Gradient commits and a deploy. Then revert in Git in any case,
+   or the next deploy brings Gradient back.
 
 ## Contract with sfiber
 
 sfiber commits carry these values, and old commits keep them. Do not change
 one without an sfiber change first.
 
-| What                              | Value                                                                          |
-| --------------------------------- | ------------------------------------------------------------------------------ |
-| Project and task names            | `sfiber`; `main`, `branch`, `release`                                          |
-| Exec apps                         | `apps.x86_64-linux.notify-deployd`, `apps.x86_64-linux.notify-deployd-preview` |
-| `tag:ci` SOCKS5 proxy, from a job | `127.0.0.1:1058`                                                               |
-| Cache, from a job                 | `http://tsnixcache`                                                            |
-| API for `release-tag`             | Tailscale VIP `gradient`, read from `GRADIENT_URL`                             |
-| API key for `release-tag`         | read-only, `viewProject` on sfiber, in setec, read from `GRADIENT_API_KEY`     |
-| Worker caps for exec jobs         | `retries` 0, `timeout` 1800 s, `maxSilent` 600 s                               |
+| What                              | Value                                                                                                 |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Project and task names            | `sfiber`; `main`, `branch`, `release`                                                                 |
+| Exec apps                         | `apps.x86_64-linux.notify-deployd`, `apps.x86_64-linux.notify-deployd-preview`                        |
+| `tag:ci` SOCKS5 proxy, from a job | `127.0.0.1:1058`                                                                                      |
+| Cache, from a job                 | `http://tsnixcache`                                                                                   |
+| API, from a job                   | `$GRADIENT_API`, which is the server's `serveUrl`: `https://gradient.dalby.ts.net`, without `/api/v1` |
+| API for `release-tag`             | Tailscale VIP `gradient`, read from `GRADIENT_URL`                                                    |
+| API key for `release-tag`         | read-only, `viewProject` on sfiber, in setec, read from `GRADIENT_API_KEY`                            |
+| Worker caps for exec jobs         | `retries` 0, `timeout` 1800 s, `maxSilent` 600 s                                                      |
 
-Add to step 2: from an exec job, `nix path-info --store http://tsnixcache`
-works, `nix` is on `PATH` and `HOME` is writable.
-
-Add to step 4: `release-tag` refuses a commit whose job is `aborted`, and
-accepts it after a person runs the job again.
+`release-tag` finds the evidence of a commit only while `main` keeps its
+evaluation (`keep` of `main` in [`gradient.nix`](gradient.nix)). It refuses older
+commits, also for a rollback. Until phase 3 complete garnix evidence for the
+commit still counts.
 
 ## Notes on exec jobs
 
