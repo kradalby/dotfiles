@@ -36,9 +36,9 @@ pushes once overran the hourly GC and hit 100%, crashing postgres into recovery
 `garnix.custom-gc.targetPercent = 90`). Recover:
 
 ```bash
-incus exec gigabuilder:garnix -- df -h /nix          # confirm 100%
-incus exec gigabuilder:garnix -- nix-collect-garbage  # or start the custom-gc unit
-incus exec gigabuilder:garnix -- systemctl restart postgresql garnixServer
+ssh root@garnix df -h /nix          # confirm 100%
+ssh root@garnix nix-collect-garbage  # or start the custom-gc unit
+ssh root@garnix systemctl restart postgresql garnixServer
 ```
 
 This VM's store is disposable (durable copies live on gigabuilder/tsnixcache), so
@@ -94,7 +94,7 @@ The policy is read from the older
 commit's own `garnix.yaml`. Manual reset is still SQL on `builds`:
 
 ```bash
-incus exec gigabuilder:garnix -- bash -lc "sudo -u postgres psql -d garnix"
+ssh root@garnix "sudo -u postgres psql -d garnix"
 ```
 
 `denylist(repo_user, repo_name)` stops a repo entirely.
