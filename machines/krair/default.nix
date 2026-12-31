@@ -21,6 +21,9 @@
 
     my.packages.ai.codex = true;
     my.mcp.hub = true;
+    # Reads the mailbox: machines/mcp.giga/mail-mcp.md. Changes are opt-in
+    # per session: `claude --mcp-config "$(mcp-hub mail-write)"`.
+    my.mcp.extraServers.hub-mail.url = "${(import ../../metadata/mcp.nix).url}/mcp/mail";
     my.cooklang.recipes = "/Users/kradalby/cooklang";
 
     # Keep AutoUpdate independent of Office's online features.
