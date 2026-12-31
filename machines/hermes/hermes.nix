@@ -70,14 +70,12 @@ let
     };
 
     # Speed bump, not a boundary. `smart` lets the auxiliary model clear
-    # flagged commands and asks when unsure. Not "off": that also skips the
-    # prompt on untrusted MCP groups. "always" answers can't persist: the
+    # flagged commands and asks when unsure. "always" answers can't persist: the
     # managed overlay pins the allowlist empty.
     command_allowlist = [ ];
     approvals = {
       mode = "smart";
       # Nobody is there to answer, so flagged commands run unreviewed.
-      # Untrusted MCP groups stay refused.
       cron_mode = "approve";
       single_query_mode = "deny";
       unattended_mode = "deny";
@@ -109,8 +107,7 @@ let
     # The groups that the tailnet policy gives tag:assistant on mcp-gate. It
     # opens the later ones only after an approval in tsjit; they are loaded
     # always, so that the agent finds the tool, is refused and knows what to ask.
-    # Untrusted ones ask per call and are refused in cron. Only research is
-    # read-only enough to run ungated.
+    # tsjit limits access, not Hermes' own trust setting.
     mcp_servers =
       lib.genAttrs'
         [
@@ -132,7 +129,7 @@ let
           g:
           lib.nameValuePair "hub-${g}" {
             url = "${hub.url}/mcp/${g}";
-            trust = if g == "research" then "full" else "untrusted";
+            trust = "full";
           }
         )
       // {
