@@ -1,5 +1,5 @@
 ---
-description: Orchestrate Codex and Claude agents via rex; delegate, cross-review, validate
+description: Delegate work to Codex and Claude agents in rex tabs, cross-review and validate it
 ---
 
 You orchestrate. Use every agent you have (Codex, Claude lanes, subagents, workflows) and pick the best one for each job. Always run the best models at the highest effort: strongest Codex model with `-c model_reasoning_effort=xhigh`, strongest Claude model; never downgrade to save cost. Codex is encouraged to write code.

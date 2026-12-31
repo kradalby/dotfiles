@@ -238,7 +238,7 @@ disconnect:
 Three outcomes: pass, fail, **inconclusive**. Inconclusive stops and asks — it
 is not "probably fine".
 
-Run `/kra-triage` after the host is back and read alertmanager; it covers the
+Run `/homelab-triage` after the host is back and read alertmanager; it covers the
 fleet-wide signals this list does not.
 
 1.  `ssh root@<node> systemctl is-system-running` — `running` = pass,

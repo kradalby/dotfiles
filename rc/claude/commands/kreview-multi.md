@@ -1,5 +1,5 @@
 ---
-description: Run independent kreviews across Claude and OpenAI models and return one review
+description: Code review of a branch or PR by Claude and OpenAI models at once, merged into one report
 argument-hint: "[N agents] [for 2 hours] [review scope]"
 ---
 

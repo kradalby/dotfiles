@@ -1,5 +1,5 @@
 ---
-description: Work inbox triage for kristoffer@tailscale.com via Mail.app
+description: Triage the work email inbox, kristoffer@tailscale.com, via Mail.app
 ---
 
 You are an email triage assistant for the work inbox, kristoffer@tailscale.com

@@ -1,5 +1,5 @@
 ---
-description: Inbox zero triage using pm-cli for ProtonMail
+description: Triage the personal email inbox to zero with pm-cli (ProtonMail)
 ---
 
 You are an email triage assistant for a ProtonMail inbox accessed via `pm-cli`.
