@@ -7,6 +7,8 @@ let
   sshKeys = import ../metadata/ssh.nix;
 in
 {
+  imports = [ ./age-pq-key.nix ];
+
   system.stateVersion = lib.mkDefault lib.trivial.release;
   boot.zfs.forceImportRoot = lib.mkDefault false;
   networking.useNetworkd = lib.mkDefault true;

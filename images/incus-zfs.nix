@@ -19,6 +19,7 @@ let
           imports = [
             (modulesPath + "/virtualisation/lxc-image-metadata.nix")
             ../common/incus-zfs.nix
+            ../common/age-pq-key.nix
           ];
 
           # Declared by common/network.nix, which the image leaves out: it
@@ -40,8 +41,7 @@ let
                 linkConfig.RequiredForOnline = "routable";
               };
             };
-            # For the host keys agenix needs, and the root authorized_keys
-            # Incus pushes. Closed on the segment like every giga guest.
+            # For the root authorized_keys Incus pushes. Closed on the segment like every giga guest.
             services.openssh = {
               enable = true;
               openFirewall = false;

@@ -66,6 +66,8 @@ pkgs.testers.runNixOSTest {
     ssh = "ssh -o BatchMode=yes -o PubkeyAuthentication=no -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new root@" + first["TailscaleIPs"][0] + " "
     control.wait_until_succeeds(ssh + "true", timeout=120)
     fingerprint = remote("ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub")
+    age = remote("cat /etc/age/host-pq.pub")
+    assert age.startswith("age1pq1"), age
     remote("parted -s /dev/vda mklabel gpt mkpart ESP fat32 1MiB 513MiB set 1 esp on mkpart root ext4 513MiB 100% && udevadm settle")
     remote("mkfs.fat -F 32 -n ESP /dev/vda1 && mkfs.ext4 -q -L nixos /dev/vda2 && mount -t ext4 /dev/vda2 /mnt && mount -t vfat --mkdir /dev/vda1 /mnt/boot")
     remote("systemctl start --no-block install-bootstrap")
@@ -74,6 +76,7 @@ pkgs.testers.runNixOSTest {
     target.start()
     control.wait_until_succeeds(ssh + "tailscale status", timeout=180)
     assert remote("ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub") == fingerprint
+    assert remote("cat /etc/age/host-pq.pub") == age
     remote("test ! -e /run/test-join-key && ! mountpoint -q /iso")
     after = json.loads(remote("tailscale status --json"))["Self"]
     assert (after["ID"], after["TailscaleIPs"]) == (first["ID"], first["TailscaleIPs"])

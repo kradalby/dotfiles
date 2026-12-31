@@ -40,8 +40,10 @@ IMAGE_CONFIG=$HOME/edge-01 nix build --impure .#installer-iso
    mount --mkdir /dev/nvme0n1p1 /mnt/boot
    ```
 
-4. Run `systemctl start --no-block install-bootstrap`. This repo's ISO service runs standard `nixos-install` with your prebuilt system and bootloader, copies the live SSH host keys and Tailscale state, then powers off. The service keeps running when SSH disconnects.
+4. Run `systemctl start --no-block install-bootstrap`. This repo's ISO service runs standard `nixos-install` with your prebuilt system and bootloader, copies the live SSH host keys, age key and Tailscale state, then powers off. The service keeps running when SSH disconnects.
 5. Eject the ISO, boot the disk, and reconnect with the same SSH command. The installed system is the bootstrap profile you built into the ISO.
+
+Before the first deploy, [add the host as a recipient](../secrets/README.md#add-a-host).
 
 If installation stops before poweroff, check `journalctl -u install-bootstrap` on the live system. Use each personalized ISO for one host.
 
@@ -55,4 +57,4 @@ Substitute one of these outputs in the same build command:
 | `packages.aarch64-linux.rpi4`   | Raspberry Pi 4 SD |
 | `packages.aarch64-linux.rpi5`   | Raspberry Pi 5 SD |
 
-Flash the image and power on. The node generates its own SSH host keys and joins Tailscale. Both Pi SD images include the [low-write profile](../profiles/sd-card.nix). Import it in the permanent host configuration to keep those settings. Fleet Prometheus then monitors writes to `mmcblk0` for scraped hosts. Override `monitoring.sdCardDevice` if the SD card has a different device name.
+Flash the image and power on. The node generates its own SSH host keys and age key, and joins Tailscale. Before its first deploy, [add it as a recipient](../secrets/README.md#add-a-host). Both Pi SD images include the [low-write profile](../profiles/sd-card.nix). Import it in the permanent host configuration to keep those settings. Fleet Prometheus then monitors writes to `mmcblk0` for scraped hosts. Override `monitoring.sdCardDevice` if the SD card has a different device name.
