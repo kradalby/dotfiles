@@ -59,7 +59,8 @@ in='incus exec core-giga:hermes --env PATH=/run/current-system/sw/bin --'
 ```
 
 1. Infrastructure: apply `tailscale/` (tag, grants, `hermes_authkey`).
-2. `$in cat /etc/ssh/ssh_host_ed25519_key.pub` → `hermes = [ … ]` in
+2. The stock image has no age key: [make one](../../secrets/README.md#add-a-host).
+   Its public half → `secrets/pq/hermes.pub`, recipient list `hermes` in
    `secrets/secrets.nix` (never `hosts`: that joins `global`). Join key →
    `hermes-tskey.age`.
 3. Secrets: `hermes-env.age` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS`,

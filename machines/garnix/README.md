@@ -191,8 +191,8 @@ the laptop (which has the `gigabuilder` incus remote). `type = virtual-machine`,
 
 ### Secrets (agenix)
 
-Twelve `garnix-*.age` secrets, encrypted to the garnix host key (added as a
-recipient in `secrets/secrets.nix`):
+Twelve `garnix-*.age` secrets, encrypted to the garnix age key (`secrets/pq/garnix.pub`,
+a recipient in `secrets/secrets.nix`):
 
 | secret (`secrets/`)                | how to make it                                           |
 | ---------------------------------- | -------------------------------------------------------- |

@@ -188,7 +188,7 @@ Setup:
 1. In `/admin`, create a normal user for the probe only, in `headscale.no`, with
    a long random password. No 2FA, no `allowedIps`, no other address.
 2. Uncomment `mail-roundtrip.age` in `secrets/secrets.nix`, then
-   `ragenix --rules secrets/secrets.nix -e secrets/mail-roundtrip.age`:
+   `AGENIX_RULES=secrets/secrets.nix agenix -e mail-roundtrip.age`:
 
    ```sh
    PROBE_ADDRESS=<address>
@@ -239,7 +239,7 @@ tailnet. It is off until `secrets/stalwart-metrics.age` exists:
    (infrastructure, `tailscale/policy.hujson`).
 2. Uncomment `stalwart-metrics.age` in `secrets/secrets.nix`, then put one line of
    random text in it (`openssl rand -hex 32`):
-   `ragenix --rules secrets/secrets.nix -e secrets/stalwart-metrics.age`.
+   `AGENIX_RULES=secrets/secrets.nix agenix -e stalwart-metrics.age`.
 3. Deploy mail.giga, which restarts Stalwart, then core.oracldn.
 
 `StalwartMetricsMissing` means the scrape works but the queue is not in it: only a
@@ -322,8 +322,9 @@ incus exec core-giga:mail --env PATH=/run/current-system/sw/bin -- bash
    the tailnet admin, revoke setec's access to 1Password, for both hosts:
    [ts1p.ldn](../ts1p.ldn/README.md). That cuts off every host, not only this
    one, and only once ts1p is stopped on both: it goes on from memory.
-3. Replace what the root disk holds in plain. First the VM's SSH host key, also
-   in `secrets/secrets.nix`, and `ragenix --rules secrets/secrets.nix -r`: this
+3. Replace what the root disk holds in plain. First the VM's SSH host key and
+   its age key (delete `/etc/age/host-pq.*`, run `/run/current-system/activate`,
+   then `age-update-key mail.giga` and `age-rekey`): this
    repo is public, and the old key decrypts every new secret made for it. Then
    the recovery admin password, which also works from the internet, the restic
    password, the Anthropic key, the licence, and the TLS key in
