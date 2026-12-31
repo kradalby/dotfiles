@@ -51,6 +51,17 @@ in
       headscale-giga = host "65cbc9395de1f7abf63f68ad38a1e99e";
       hermes = host "96acf897aca29ea8856042e67193812f";
       home-ldn = host "bd1468c246bc9f509f8f423c32e86811";
+      # Mail its owner deleted leaves the backups too, after 90 days.
+      mail-giga = {
+        tailnet = "home";
+        store = "jotta";
+        repo = "72ce7253189662a50681294b2094af9a";
+        keep = {
+          within = "7d";
+          within-daily = "30d";
+          within-weekly = "90d";
+        };
+      };
       web-giga = host "f1f8b75c3b6ece18356a57852e3feb46";
     };
   };
