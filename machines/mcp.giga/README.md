@@ -13,6 +13,7 @@ code, so nothing else belongs here.
 | Upstream                 | Path                                                                      |
 | ------------------------ | ------------------------------------------------------------------------- |
 | Grafana, Umami, FreshRSS | Tailscale services from [core.oracldn](../core.oracldn/mcp-upstreams.nix) |
+| mail                     | `svc:stalwart` on mail.giga ([mail-mcp.md](mail-mcp.md))                  |
 | cook                     | `svc:cook-mcp` on dev.oracfurt                                            |
 | KVMs, UniFi              | the devices                                                               |
 | the rest                 | units here, or the internet                                               |

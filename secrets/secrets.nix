@@ -237,6 +237,10 @@ with builtins;
   # nefit-homekit
   "nefit-homekit-env.age".publicKeys = u ++ [ hosts.home-ldn ];
   "picnic-mcp-env.age".publicKeys = u ++ mcp;
+  # Stalwart keys for agents (machines/mcp.giga/mail-mcp.md). Need their
+  # files: secrets-sync fails on a line without one.
+  "mail-mcp.age".publicKeys = u ++ mcp;
+  # "mail-write-mcp.age".publicKeys = u ++ mcp;
 
   # ts1p (setec) — OP_SERVICE_ACCOUNT_TOKEN (+ optional TS_AUTHKEY) EnvironmentFile
   "ts1p-op-token.age".publicKeys = u ++ [ hosts.ts1p-ldn ];
