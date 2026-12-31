@@ -61,10 +61,15 @@ truth.
 garnix hard-codes SaaS-sized concurrency; on the 16 GiB VM a big repo (headscale,
 ~170 targets) fans out ~50 concurrent evals (~0.5–1 GiB each) → global OOM that
 kills OpenSearch and nix. The fork makes the pools env-configurable — set in
-`default.nix`: `GARNIX_NIX_EVAL_POOL_SIZE = "6"`, `GARNIX_FOD_CHECK_POOL_SIZE = "4"`.
+`default.nix`: `GARNIX_NIX_EVAL_POOL_SIZE = "3"`, `GARNIX_FOD_CHECK_POOL_SIZE = "4"`.
 Keep the VM at 16 GiB; gigabuilder needs its 64 GiB for the offloaded builds.
 `services.systemd` OOMScoreAdjust (garnixServer `+500`, postgres/opensearch `-800`)
 makes garnix's own tree the OOM victim instead of the datastores.
+
+An app check that fails with "failed parsing nix outputs for app: unexpected
+format", or an action that "could not find the derivation", can be `earlyoom`
+killing the eval: look for `sending SIGTERM` in `journalctl -u earlyoom`. Action evals
+bypass the pool; the swapfile in `default.nix` is their headroom.
 
 ### Build concurrency / starvation
 
