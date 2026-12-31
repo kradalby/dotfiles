@@ -300,7 +300,7 @@ let
       # core-tjoda proxy for every host EXCEPT storage-ldn (which uploads to
       # Jottacloud directly → leave unset) and the clients of tsrestic below. A
       # host missing here has jotta alerts that escape the core-tjoda inhibition.
-      regex = "jotta;(core-tjoda|storage-bassan|mail-giga)";
+      regex = "jotta;(core-tjoda|storage-bassan)";
       target_label = "target";
       replacement = "core-tjoda";
     }
@@ -310,7 +310,7 @@ let
         "instance"
       ];
       # Clients of tsrestic.
-      regex = "jotta;(home-ldn|hermes|core-oracldn|dev-.*|gigabuilder|web-giga|headscale-giga)";
+      regex = "jotta;(home-ldn|hermes|core-oracldn|dev-.*|gigabuilder|web-giga|headscale-giga|mail-giga)";
       target_label = "target";
       replacement = "storage-giga";
     }

@@ -261,8 +261,8 @@ identity can read the mail. The rest of the root disk is plain.
   `systemctl start stalwart stalwart-provision`.
 - Undo: sanoid keeps 48 hourly snapshots of the dataset.
 - Backup: restic copies the newest snapshot at ten past every hour to tjoda,
-  ldn and jotta. Kept: hourly for 2 days, daily for 30, weekly for 90. The
-  prune is weekly, so the oldest goes up to a week later.
+  ldn and jotta. Kept: hourly for 2 days (7 on jotta), daily for 30, weekly for 90. The prune is weekly, so the oldest goes up to a week later. On jotta
+  storage.giga prunes when this host asks; this host cannot delete there.
 
 A new repository needs `restic-<site> init` once. Before the ldn one,
 storage.ldn must run a config that excludes it from its own Jotta backup.
