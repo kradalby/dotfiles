@@ -3,13 +3,23 @@ import datetime
 import json
 import subprocess
 import unittest
+from collections.abc import Callable
+from typing import NoReturn
 
-from gradient_redeliver import MAX_ATTEMPTS, app_token, plan, redeliver
+from gradient_redeliver import MAX_ATTEMPTS, Body, Delivery, app_token, plan, redeliver
 
-NOW = datetime.datetime(2030, 1, 4, tzinfo=datetime.timezone.utc)
+NOW = datetime.datetime(2030, 1, 4, tzinfo=datetime.UTC)
 
 
-def delivery(id, when, code, guid=None, event="push", repo=1, again=False):
+def delivery(
+    id: int,
+    when: str,
+    code: int | None,
+    guid: str | None = None,
+    event: str = "push",
+    repo: int = 1,
+    again: bool = False,
+) -> Delivery:
     return {
         "id": id,
         "guid": guid or f"guid-{id}",
@@ -21,19 +31,19 @@ def delivery(id, when, code, guid=None, event="push", repo=1, again=False):
     }
 
 
-def bodies(refs):
+def bodies(refs: dict[int, str]) -> Callable[[int], Body]:
     return lambda id: {
         "ref": refs[id],
         "repository": {"default_branch": "main"},
     }
 
 
-def unused(id):
+def unused(id: int) -> NoReturn:
     raise AssertionError(f"asked for the body of {id}")
 
 
 class Plan(unittest.TestCase):
-    def test_delivered_and_later_delivered_are_left_alone(self):
+    def test_delivered_and_later_delivered_are_left_alone(self) -> None:
         deliveries = [
             delivery(1, "03T10:00:00", 200),
             delivery(2, "03T10:00:00", 502, guid="retried"),
@@ -41,22 +51,20 @@ class Plan(unittest.TestCase):
         ]
         self.assertEqual(plan(deliveries, unused, NOW), [])
 
-    def test_newest_attempt_of_each_failure_oldest_push_first(self):
+    def test_newest_attempt_of_each_failure_oldest_push_first(self) -> None:
         deliveries = [
             delivery(5, "03T12:00:00", 0, event="check_run"),
-            delivery(
-                3, "03T11:00:00", None, guid="a", event="installation", again=True
-            ),
+            delivery(3, "03T11:00:00", None, guid="a", event="installation", again=True),
             delivery(2, "03T10:00:00", 502, guid="a", event="installation"),
         ]
         self.assertEqual(plan(deliveries, unused, NOW), [3, 5])
 
-    def test_every_commit_of_the_default_branch(self):
+    def test_every_commit_of_the_default_branch(self) -> None:
         deliveries = [delivery(1, "03T10:00:00", 502), delivery(2, "03T11:00:00", 502)]
         refs = bodies({1: "refs/heads/main", 2: "refs/heads/main"})
         self.assertEqual(plan(deliveries, refs, NOW), [1, 2])
 
-    def test_only_the_newest_push_of_another_branch(self):
+    def test_only_the_newest_push_of_another_branch(self) -> None:
         deliveries = [
             delivery(1, "03T10:00:00", 502),
             delivery(2, "03T11:00:00", 502),
@@ -67,22 +75,21 @@ class Plan(unittest.TestCase):
         )
         self.assertEqual(plan(deliveries, refs, NOW), [2])
 
-    def test_same_branch_name_in_another_repository(self):
+    def test_same_branch_name_in_another_repository(self) -> None:
         deliveries = [
             delivery(1, "03T10:00:00", 502),
             delivery(2, "03T11:00:00", 200, repo=2),
         ]
         self.assertEqual(plan(deliveries, bodies({1: "refs/heads/a"}), NOW), [1])
 
-    def test_too_old_or_refused_too_often(self):
+    def test_too_old_or_refused_too_often(self) -> None:
         deliveries = [delivery(1, "01T00:30:00", 502)] + [
             delivery(10 + n, f"03T10:{n:02}:00", 401, guid="refused", again=n > 0)
             for n in range(MAX_ATTEMPTS)
         ]
         self.assertEqual(plan(deliveries, unused, NOW), [])
 
-
-    def test_without_its_original_a_delivery_is_too_old(self):
+    def test_without_its_original_a_delivery_is_too_old(self) -> None:
         deliveries = [
             delivery(1, "03T10:00:00", 502),
             # Newer attempt of an older push: it must not replace the one above.
@@ -91,14 +98,14 @@ class Plan(unittest.TestCase):
         refs = bodies({1: "refs/heads/a", 2: "refs/heads/a"})
         self.assertEqual(plan(deliveries, refs, NOW), [1])
 
-    def attempts(self, recovers=None):
+    def attempts(self, recovers: datetime.timedelta | None = None) -> list[datetime.timedelta]:
         """Run the timer until long after the window. Return the attempt times."""
         start = NOW
         log = [(start, False)]
         for tick in range(6 * 24 * 7):
             now = start + tick * datetime.timedelta(minutes=10, seconds=3)
             # GitHub lists nothing older than the window.
-            listed = [
+            listed: list[Delivery] = [
                 {
                     **delivery(id, "01T00:00:00", 502, guid="x", event="ping"),
                     "delivered_at": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -112,12 +119,12 @@ class Plan(unittest.TestCase):
                 log.append((now, recovers is not None and now - start >= recovers))
         return [when - start for when, _ in log]
 
-    def test_a_refused_delivery_is_given_up_for_good(self):
+    def test_a_refused_delivery_is_given_up_for_good(self) -> None:
         attempts = self.attempts()
         self.assertEqual(len(attempts), MAX_ATTEMPTS)
         self.assertGreater(attempts[-1], datetime.timedelta(hours=18))
 
-    def test_recovers_soon_after_a_long_outage(self):
+    def test_recovers_soon_after_a_long_outage(self) -> None:
         outage = datetime.timedelta(hours=12)
         late = self.attempts(recovers=outage)[-1] - outage
         self.assertGreaterEqual(late, datetime.timedelta(0))
@@ -131,10 +138,10 @@ class Redeliver(unittest.TestCase):
         delivery(3, "03T12:00:00", 502),
     ]
 
-    def run_with(self, bad, empty=None):
-        posted = []
+    def run_with(self, bad: str | None, empty: str | None = None) -> tuple[bool, list[str]]:
+        posted: list[str] = []
 
-        def call(url, method="GET"):
+        def call(url: str, method: str = "GET") -> tuple[object, str]:
             path = url.partition("/deliveries/")[2]
             if path == bad:
                 raise OSError("422")
@@ -149,17 +156,13 @@ class Redeliver(unittest.TestCase):
 
         return redeliver(self.deliveries, call, NOW), posted
 
-    def test_all_good(self):
-        self.assertEqual(
-            self.run_with(None), (True, ["1/attempts", "2/attempts", "3/attempts"])
-        )
+    def test_all_good(self) -> None:
+        self.assertEqual(self.run_with(None), (True, ["1/attempts", "2/attempts", "3/attempts"]))
 
-    def test_refused_attempt_does_not_stop_the_others(self):
-        self.assertEqual(
-            self.run_with("1/attempts"), (False, ["2/attempts", "3/attempts"])
-        )
+    def test_refused_attempt_does_not_stop_the_others(self) -> None:
+        self.assertEqual(self.run_with("1/attempts"), (False, ["2/attempts", "3/attempts"]))
 
-    def test_unreadable_payload_does_not_stop_the_others(self):
+    def test_unreadable_payload_does_not_stop_the_others(self) -> None:
         for bad in "123":
             others = [f"{n}/attempts" for n in "123" if n != bad]
             self.assertEqual(self.run_with(bad), (False, others))
@@ -167,14 +170,12 @@ class Redeliver(unittest.TestCase):
 
 
 class Token(unittest.TestCase):
-    def test_signature(self):
+    def test_signature(self) -> None:
         subprocess.run(["openssl", "genrsa", "-out", "key", "2048"], check=True)
-        subprocess.run(
-            ["openssl", "rsa", "-in", "key", "-pubout", "-out", "pub"], check=True
-        )
+        subprocess.run(["openssl", "rsa", "-in", "key", "-pubout", "-out", "pub"], check=True)
         unsigned, _, signature = app_token("42", "key").rpartition(".")
 
-        def decode(part):
+        def decode(part: str) -> bytes:
             return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
 
         with open("signature", "wb") as file:

@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 import urllib.request
+from collections.abc import Callable
+from typing import Protocol, TypedDict, cast
 
 API = "https://api.github.com"
 # GitHub refuses to redeliver anything older than three days.
@@ -21,23 +23,59 @@ FIRST_WAIT = datetime.timedelta(minutes=5)
 LONGEST_WAIT = datetime.timedelta(hours=2)
 
 
-def window_start(now):
+class Delivery(TypedDict):
+    id: int
+    guid: str
+    delivered_at: str
+    redelivery: bool
+    status_code: int | None
+    event: str
+    repository_id: int
+
+
+class Repository(TypedDict):
+    default_branch: str
+
+
+class Body(TypedDict):
+    ref: str
+    repository: Repository
+
+
+class Request(TypedDict):
+    payload: Body
+
+
+class Detail(TypedDict):
+    request: Request
+
+
+class Call(Protocol):
+    def __call__(self, url: str, method: str = "GET") -> tuple[object, str]:
+        """Return the decoded response body and the Link header."""
+        ...
+
+
+type Payload = Callable[[int], Body | None]
+
+
+def window_start(now: datetime.datetime) -> str:
     return (now - WINDOW).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def waits(group, now):
+def waits(group: list[Delivery], now: datetime.datetime) -> bool:
     """Say if it is too early for the next attempt."""
     wait = min(FIRST_WAIT * 2 ** (len(group) - 1), LONGEST_WAIT)
     return now - datetime.datetime.fromisoformat(group[-1]["delivered_at"]) < wait
 
 
-def plan(deliveries, payload, now):
+def plan(deliveries: list[Delivery], payload: Payload, now: datetime.datetime) -> list[int]:
     """Return the ids to redeliver, oldest first.
 
     `payload` gets the body of a delivery by id, or None if there is none to
     get. It is one API call each, so it is asked only for pushes that can matter.
     """
-    attempts = {}
+    attempts: dict[str, list[Delivery]] = {}
     for delivery in deliveries:
         attempts.setdefault(delivery["guid"], []).append(delivery)
     for group in attempts.values():
@@ -49,7 +87,7 @@ def plan(deliveries, payload, now):
         key=lambda g: g[0]["delivered_at"],
     )
 
-    result = []
+    result: list[int] = []
     for index, group in enumerate(groups):
         if any(200 <= (d["status_code"] or 0) < 300 for d in group):
             continue
@@ -59,15 +97,13 @@ def plan(deliveries, payload, now):
             continue
         if group[0]["event"] == "push":
             body = payload(group[0]["id"])
-            if body is None or superseded(
-                group[0], body, groups[index + 1 :], payload
-            ):
+            if body is None or superseded(group[0], body, groups[index + 1 :], payload):
                 continue
         result.append(group[-1]["id"])
     return result
 
 
-def superseded(push, body, later, payload):
+def superseded(push: Delivery, body: Body, later: list[list[Delivery]], payload: Payload) -> bool:
     """Say if a newer push of the same branch exists.
 
     A late old push would abort the evaluation of the newer one. The default
@@ -84,20 +120,20 @@ def superseded(push, body, later, payload):
     )
 
 
-def redeliver(deliveries, call, now):
+def redeliver(deliveries: list[Delivery], call: Call, now: datetime.datetime) -> bool:
     """Redeliver what `plan` picks. Return False if a delivery had an error.
 
     One bad delivery must not stop the others, whatever is wrong with it.
     """
     ok = True
-    bodies = {}
+    bodies: dict[int, Body | None] = {}
 
-    def payload(delivery):
+    def payload(delivery: int) -> Body | None:
         nonlocal ok
         if delivery not in bodies:
             try:
                 detail, _ = call(f"{API}/app/hook/deliveries/{delivery}")
-                body = detail["request"]["payload"]
+                body = cast(Detail, detail)["request"]["payload"]
                 # `plan` needs both, so miss them here.
                 _ = body["ref"], body["repository"]["default_branch"]
                 bodies[delivery] = body
@@ -117,8 +153,8 @@ def redeliver(deliveries, call, now):
     return ok
 
 
-def app_token(app_id, key_file):
-    def encode(raw):
+def app_token(app_id: str, key_file: str) -> str:
+    def encode(raw: bytes) -> bytes:
         return base64.urlsafe_b64encode(raw).rstrip(b"=")
 
     now = int(time.time())
@@ -134,13 +170,13 @@ def app_token(app_id, key_file):
     return (unsigned + b"." + encode(signature)).decode()
 
 
-def main():
+def main() -> None:
     token = app_token(
         os.environ["GRADIENT_APP_ID"],
         os.path.join(os.environ["CREDENTIALS_DIRECTORY"], "app-key"),
     )
 
-    def call(url, method="GET"):
+    def call(url: str, method: str = "GET") -> tuple[object, str]:
         request = urllib.request.Request(
             url,
             method=method,
@@ -151,14 +187,15 @@ def main():
             },
         )
         with urllib.request.urlopen(request, timeout=30) as response:
-            body = json.loads(response.read() or b"null")
+            body: object = json.loads(response.read() or b"null")
             return body, response.headers.get("Link", "")
 
-    now = datetime.datetime.now(datetime.timezone.utc)
-    deliveries = []
+    now = datetime.datetime.now(datetime.UTC)
+    deliveries: list[Delivery] = []
     url = f"{API}/app/hook/deliveries?per_page=100"
     while url:
-        page, link = call(url)
+        body, link = call(url)
+        page = cast(list[Delivery], body)
         deliveries += page
         if not page or page[-1]["delivered_at"] < window_start(now):
             break
