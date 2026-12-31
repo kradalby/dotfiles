@@ -39,4 +39,16 @@ wt rm kra/feat 2>/dev/null
   echo "rm left $dir"
   exit 1
 }
+# The default base is what origin has now, not the local branch.
+git clone -q "$HOME/repo" "$HOME/clone"
+git commit -q --allow-empty -m newer
+dir=$(cd "$HOME/clone" && wt create fresh 2>/dev/null)
+[[ "$(git -C "$dir" rev-parse HEAD)" == "$(git rev-parse HEAD)" ]] || {
+  echo "create started from an old base"
+  exit 1
+}
+if git -C "$dir" rev-parse '@{u}' >/dev/null 2>&1; then
+  echo "create tracks its base"
+  exit 1
+fi
 echo ok
