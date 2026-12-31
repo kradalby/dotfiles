@@ -47,7 +47,6 @@
     "mcp-gate": "github:kradalby/mcp-gate/initial",
     "mcp-picnic": "github:ivo-toby/mcp-picnic",
     "mcp-remote": "github:geelen/mcp-remote",
-    "mcp-uptime-kuma": "github:DavidFuchs/mcp-uptime-kuma",
     "mcphub": "github:samanhappy/mcphub",
     "mqtt-exporter": "github:kpetremann/mqtt-exporter",
     "munin": "github:kradalby/munin",
@@ -608,21 +607,6 @@
     "public": true,
     "tag": "v0.20.0",
     "version": "0.20.0"
-  },
-  "mcp-uptime-kuma": {
-    "type": "github",
-    "owner": "DavidFuchs",
-    "repo": "mcp-uptime-kuma",
-    "rev": "c09ea0e5d3f9be0b2ed18ed52553adbc61a332ab",
-    "narHash": "sha256-/pMDgehd9Mj1w9majiBbkERKOsSI20yPtwtLySSNUrw=",
-    "lastModified": 1796860243,
-    "archive": {
-      "hash": "sha256-r8h3M4a5L9/rUFmPadnHYaStxJ70TGk20TA6uDk1ONQ=",
-      "outHash": "sha256-RaNt2lUiAnuhbUSXzZjtJW/1Vi4p2nGBSncJ0Lqvzcc="
-    },
-    "public": true,
-    "tag": "v0.18.3",
-    "version": "0.18.3"
   },
   "mcphub": {
     "type": "github",

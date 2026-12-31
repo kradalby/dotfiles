@@ -73,8 +73,6 @@ let
       headers.Authorization = "Bearer \${GITHUB_RW_TOKEN}";
     };
     # TODO: community MCP — check periodically for an official alternative
-    uptime-kuma = local 63477;
-    # TODO: community MCP — check periodically for an official alternative
     freshrss = local 63478;
     # TODO: community MCP — check periodically for an official alternative
     tailscale = local 63479;
@@ -110,7 +108,6 @@ let
       dev = [ "github" ];
       infra = [
         "umami"
-        "uptime-kuma"
         "tailscale"
         "unifi"
       ];
@@ -272,7 +269,6 @@ in
       (
         [
           "mcphub-env"
-          "mcphub-uptime-kuma"
           "mcphub-freshrss"
           "mcphub-tailscale"
           "mcphub-unifi"
@@ -310,12 +306,6 @@ in
     } null;
     mcp-github = unit (github 63475 [ "--read-only" ]) { } null;
     mcp-github-write = unit (github 63476 [ ]) { } null;
-    mcp-uptime-kuma = unit "${lib.getExe pkgs.mcp-uptime-kuma} -t streamable-http" {
-      HOST = "127.0.0.1";
-      PORT = "63477";
-      UPTIME_KUMA_URL = "https://uptime.kradalby.no";
-      UPTIME_KUMA_READ_ONLY = "true";
-    } "mcphub-uptime-kuma";
     mcp-freshrss = unit (proxied 63478 pkgs.freshrss-mcp) {
       FRESHRSS_URL = "http://rss-api.dalby.ts.net";
       FRESHRSS_READ_ONLY = "true";

@@ -59,8 +59,6 @@ in
 
   github-mcp-server = callGo ./github-mcp-server.nix (pin "github-mcp-server");
 
-  mcp-uptime-kuma = prev.callPackage ./mcp-uptime-kuma.nix (pin "mcp-uptime-kuma");
-
   freshrss-mcp = prev.callPackage ./freshrss-mcp.nix (pin "freshrss-mcp");
 
   tailscale-mcp = prev.callPackage ./tailscale-mcp.nix (pin "tailscale-mcp");

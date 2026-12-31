@@ -104,7 +104,6 @@ with builtins;
   "grafana-secret-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "grafana-mcp-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "mcphub-env.age".publicKeys = u ++ mcp;
-  "mcphub-uptime-kuma.age".publicKeys = u ++ mcp;
   "mcphub-freshrss.age".publicKeys = u ++ mcp;
   "mcphub-tailscale.age".publicKeys = u ++ mcp;
   "mcphub-unifi.age".publicKeys = u ++ mcp;
