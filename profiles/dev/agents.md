@@ -4,6 +4,12 @@
 - Git worktrees live in `~/worktrees`. Ask before removing unsaved work.
 - New repo of mine: add it to `profiles/dev/repos.nix` in dotfiles. Every dev box clones it on its next deploy.
 
+### Other dev box
+
+- `rex hosts` lists it. `rex -S <host> ls`, `capture` and `send` read and drive its sessions. New work there: `/rex-handover`.
+- Same user, same work. Sync code through git, not `rex cp`.
+- Its rights are not yours. Refused here? Ask me, never go through the other box.
+
 ### Scratch
 
 - `/tmp` shares the root disk. One disposable directory per task. Remove it when done.
