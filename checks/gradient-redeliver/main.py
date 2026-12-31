@@ -138,7 +138,13 @@ class Redeliver(unittest.TestCase):
         delivery(3, "03T12:00:00", 502),
     ]
 
-    def run_with(self, bad: str | None, empty: str | None = None) -> tuple[bool, list[str]]:
+    def run_with(
+        self,
+        bad: str | None,
+        empty: str | None = None,
+        default: str = "main",
+        deliveries: list[Delivery] | None = None,
+    ) -> tuple[bool, list[str]]:
         posted: list[str] = []
 
         def call(url: str, method: str = "GET") -> tuple[object, str]:
@@ -149,12 +155,12 @@ class Redeliver(unittest.TestCase):
                 posted.append(path)
                 return None, ""
             ref = {"ref": f"refs/heads/{path}"}
-            repository = {"repository": {"default_branch": "main"}}
+            repository = {"repository": {"default_branch": default}}
             if path == empty:
                 ref = {}
             return {"request": {"payload": ref | repository}}, ""
 
-        return redeliver(self.deliveries, call, NOW), posted
+        return redeliver(deliveries or self.deliveries, call, NOW), posted
 
     def test_all_good(self) -> None:
         self.assertEqual(self.run_with(None), (True, ["1/attempts", "2/attempts", "3/attempts"]))
@@ -162,11 +168,23 @@ class Redeliver(unittest.TestCase):
     def test_refused_attempt_does_not_stop_the_others(self) -> None:
         self.assertEqual(self.run_with("1/attempts"), (False, ["2/attempts", "3/attempts"]))
 
-    def test_unreadable_payload_does_not_stop_the_others(self) -> None:
+    def test_payload_without_a_ref_does_not_stop_the_others(self) -> None:
         for bad in "123":
             others = [f"{n}/attempts" for n in "123" if n != bad]
-            self.assertEqual(self.run_with(bad), (False, others))
             self.assertEqual(self.run_with(None, empty=bad), (False, others))
+
+    def test_unread_payload_holds_back_older_pushes_only(self) -> None:
+        # The unread push can be a newer one of the same branch.
+        for bad in "123":
+            newer = [f"{n}/attempts" for n in "123" if n > bad]
+            self.assertEqual(self.run_with(bad), (False, newer))
+
+    def test_unread_payload_does_not_hold_back_the_default_branch(self) -> None:
+        self.assertEqual(self.run_with("3", default="1"), (False, ["1/attempts"]))
+
+    def test_unread_payload_does_not_hold_back_another_repository(self) -> None:
+        deliveries = [delivery(1, "03T10:00:00", 502), delivery(2, "03T11:00:00", 502, repo=2)]
+        self.assertEqual(self.run_with("2", deliveries=deliveries), (False, ["1/attempts"]))
 
 
 class Token(unittest.TestCase):

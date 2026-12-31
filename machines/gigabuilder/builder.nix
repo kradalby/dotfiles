@@ -46,9 +46,14 @@
   # that is present but does not answer would hold them forever: oneshots have no
   # start timeout, and `nofail` only covers a job that ends. The import gets
   # enough time to look for a missing disk and give up by itself.
-  systemd.services.zfs-import-vmpool.serviceConfig = {
-    TimeoutStartSec = "3min";
-    TimeoutStopSec = "10s";
+  systemd.services.zfs-import-vmpool = {
+    # A new ZFS package changes this unit. A stop would take the mounts with it
+    # through Requires=, and so PostgreSQL and Gradient, in a live switch.
+    restartIfChanged = false;
+    serviceConfig = {
+      TimeoutStartSec = "3min";
+      TimeoutStopSec = "10s";
+    };
   };
   systemd.services.zfs-mount.serviceConfig = {
     TimeoutStartSec = "1min";
@@ -59,8 +64,13 @@
     TimeoutStartSec = "3min";
     TimeoutStopSec = "10s";
   };
-  # The same for a reboot.
+  # The same for a reboot. A stuck import of one pool holds a lock that the
+  # commands for every pool need, so the healthy one can hang too.
   systemd.services.zfs-sync-vmpool.serviceConfig = {
+    TimeoutStartSec = "1min";
+    TimeoutStopSec = "10s";
+  };
+  systemd.services.zfs-sync-rpool.serviceConfig = {
     TimeoutStartSec = "1min";
     TimeoutStopSec = "10s";
   };

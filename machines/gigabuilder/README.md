@@ -52,11 +52,23 @@ database it deletes its GC roots.
 ### Disk 2 hangs
 
 The disk is present but does not answer. Boot waits for it before SSH and
-Tailscale start. Each step has a time limit (`builder.nix`), so the host comes up
-late, after up to about ten minutes. Wait before you use the console or reset the
-machine again.
+Tailscale start. After stage 1 each step has a time limit (`builder.nix`), so the
+host comes up late, after up to about ten minutes. Wait before you use the
+console or reset the machine again.
 
-After that it is as with a dead disk, with one difference: `zpool` and `zfs` can
-hang for every pool, because the stuck import holds a lock in the kernel. Remove
-the disk and reboot. If the import was only slow, start what failed:
-`systemctl restart zfs-import-vmpool`, then the mounts and services on it.
+Stage 1 has no time limit. The import of `rpool` there scans every disk, and a
+disk that hangs can hold it forever. If the host is still away after that time,
+remove the disk and reset the machine.
+
+When the host is up, two things differ from a dead disk:
+
+- **The cache is down too.** Incus opens its storage before it makes the bridge,
+  and hangs there. Without the bridge address tsnixcache does not start. The
+  cache comes back when the disk is removed and the host rebooted.
+  [Phase 3, step 2](gradient-phase3.md#steps) ends this dependency.
+- `zpool` and `zfs` can hang for every pool, because the stuck import holds a
+  lock in the kernel.
+
+Remove the disk and reboot. If the import was only slow, start what failed:
+`systemctl restart zfs-import-vmpool`, then the mounts and services on it, then
+`incus` and `tsnixcache`.

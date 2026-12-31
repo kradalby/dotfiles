@@ -33,9 +33,11 @@ Run in this order, so the safety tests come before the live identity.
      `multi-user.target`, and it fails and alerts when no VM runs.
    - The VM stays on disk 2 as the fallback.
    - Replace the `IPAddressDeny` of the exec drop-in with the nftables owner
-     match for `gradient-exec`. The `tag:ci` proxy does not exist yet. The match
-     does not cover builds that a job starts, see
-     [Notes on exec jobs](#notes-on-exec-jobs).
+     match for `gradient-exec`. The match does not cover builds that a job
+     starts, see [Notes on exec jobs](#notes-on-exec-jobs).
+   - Beside it, add the rule for port 1058 on loopback: accept the user
+     `gradient-exec`, reject every other user, build users included. The `tag:ci`
+     proxy does not exist yet. The rule must be there before it.
    - Update the CI-idle check in the deploy skill. It asks the database on the
      garnix VM, which is off from here. Ask Gradient's database on gigabuilder
      instead. The query for open evaluations is in the metrics script in
@@ -63,6 +65,35 @@ Run in this order, so the safety tests come before the live identity.
      - Result:
      - Date:
 
+   - [ ] Port 1058 is open to an exec job and closed to a fixed-output build.
+         Nothing listens there yet, so start a throwaway listener on
+         gigabuilder:
+
+         ```sh
+         systemd-run --collect --unit=port-1058-test -p RuntimeMaxSec=1h -p DynamicUser=yes \
+           "$(nix build --print-out-paths --no-link nixpkgs#python3^out)/bin/python3" \
+           -m http.server 1058 --bind 127.0.0.1 --directory /var/empty
+         ```
+
+         From an exec job, `curl http://127.0.0.1:1058/` gets an answer. Without
+         this result the next one proves nothing.
+
+         Then run the fixed-output build, as `kradalby` on gigabuilder. The
+         build always fails. Its log must show `curl exit: 7` (no connection):
+
+         ```sh
+         nix build --impure --no-link -L --expr '
+           with (builtins.getFlake "nixpkgs").legacyPackages.x86_64-linux;
+           runCommand "port-1058-${toString builtins.currentTime}" {
+             nativeBuildInputs = [ curl ];
+             outputHash = lib.fakeHash;
+           } "curl -sS -m 10 http://127.0.0.1:1058/ || echo curl exit: $?; exit 1"'
+         ```
+
+         Stop the listener: `systemctl stop port-1058-test`.
+     - Result:
+     - Date:
+
    The next three run on throwaway branches. **A failed poke proves nothing
    here**, because no job can poke without the identity. Each result is the
    reason that the job log or the API shows, and the job ends `failed`.
@@ -86,6 +117,10 @@ Run in this order, so the safety tests come before the live identity.
 
 3. [ ] Give exec its live `tag:ci` identity: deploy its own tailscaled instance
        on `127.0.0.1:1058`.
+   - [ ] Before step 4, run the fixed-output build of step 2 again, now against
+         the proxy. Its log must show `curl exit: 7`.
+     - Result:
+     - Date:
 4. [ ] Through the real deployd:
    - [ ] A PR push builds, and its preview deploys.
      - Result:
@@ -127,7 +162,7 @@ Run in this order, so the safety tests come before the live identity.
 
 ## Gate
 
-The result lines in steps 2 and 4 to 6 are the gate. All of them pass, inside
+The result lines in steps 2 to 6 are the gate. All of them pass, inside
 the deadline above.
 
 ## After the gate
@@ -203,11 +238,9 @@ commit still counts.
   Each retry sets it again. It does not cover Force Abort or a worker stop.
 - A Nix build started from a job runs as a build user (`nixbld*`), outside the
   owner match. A fixed-output derivation has the host network, so it reaches
-  loopback, and from step 3 the `tag:ci` proxy on port 1058. The tests in step 2
-  do not show this: they connect from the job itself. So the rule on port
-  1058 accepts the user `gradient-exec` and rejects every other user, the
-  build users included; step 2 tests it with a fixed-output build. Loopback
-  and the host's own proxies stay reachable from builds, as today. What
+  loopback. The port rule of step 1 keeps it away from the `tag:ci` proxy on
+  port 1058, and steps 2 and 3 test that with a fixed-output build. The rest of
+  loopback and the host's own proxies stay reachable from builds, as today. What
   limits that: only people who can push to the repo get builds, fork PRs are
   not built, any build of a branch can do the same without a job, and the build
   sandbox does not show the socket files and secrets of the host. See

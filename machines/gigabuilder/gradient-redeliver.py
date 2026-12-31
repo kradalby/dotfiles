@@ -56,6 +56,10 @@ class Call(Protocol):
         ...
 
 
+class UnreadError(Exception):
+    """GitHub did not give the body of a delivery this time."""
+
+
 type Payload = Callable[[int], Body | None]
 
 
@@ -72,8 +76,9 @@ def waits(group: list[Delivery], now: datetime.datetime) -> bool:
 def plan(deliveries: list[Delivery], payload: Payload, now: datetime.datetime) -> list[int]:
     """Return the ids to redeliver, oldest first.
 
-    `payload` gets the body of a delivery by id, or None if there is none to
-    get. It is one API call each, so it is asked only for pushes that can matter.
+    `payload` gets the body of a delivery by id, or None if that is not the body
+    of a push. It raises UnreadError if it could not read it. It is one API call
+    each, so it is asked only for pushes that can matter.
     """
     attempts: dict[str, list[Delivery]] = {}
     for delivery in deliveries:
@@ -96,8 +101,12 @@ def plan(deliveries: list[Delivery], payload: Payload, now: datetime.datetime) -
         if waits(group, now):
             continue
         if group[0]["event"] == "push":
-            body = payload(group[0]["id"])
-            if body is None or superseded(group[0], body, groups[index + 1 :], payload):
+            try:
+                body = payload(group[0]["id"])
+                if body is None or superseded(group[0], body, groups[index + 1 :], payload):
+                    continue
+            except UnreadError:
+                # A newer push of the branch may exist. The next run asks again.
                 continue
         result.append(group[-1]["id"])
     return result
@@ -108,7 +117,7 @@ def superseded(push: Delivery, body: Body, later: list[list[Delivery]], payload:
 
     A late old push would abort the evaluation of the newer one. The default
     branch is different: there each commit needs its own evaluation. A later push
-    without a readable body does not count, or it would hold back all others.
+    whose body has no ref does not count, or it would hold back all others.
     """
     if body["ref"] == "refs/heads/" + body["repository"]["default_branch"]:
         return False
@@ -126,28 +135,42 @@ def redeliver(deliveries: list[Delivery], call: Call, now: datetime.datetime) ->
     One bad delivery must not stop the others, whatever is wrong with it.
     """
     ok = True
-    bodies: dict[int, Body | None] = {}
+    bodies: dict[int, Body | UnreadError | None] = {}
+
+    def read(delivery: int) -> Body | UnreadError | None:
+        nonlocal ok
+        try:
+            detail, _ = call(f"{API}/app/hook/deliveries/{delivery}")
+        except Exception as error:
+            print(f"not read {delivery}: {error!r}", file=sys.stderr)
+            ok = False
+            return UnreadError(delivery)
+        try:
+            body = cast(Detail, detail)["request"]["payload"]
+            # `plan` needs both, so miss them here.
+            _ = body["ref"], body["repository"]["default_branch"]
+            return body
+        except Exception as error:
+            print(f"no push in {delivery}: {error!r}", file=sys.stderr)
+            ok = False
+            return None
 
     def payload(delivery: int) -> Body | None:
-        nonlocal ok
         if delivery not in bodies:
-            try:
-                detail, _ = call(f"{API}/app/hook/deliveries/{delivery}")
-                body = cast(Detail, detail)["request"]["payload"]
-                # `plan` needs both, so miss them here.
-                _ = body["ref"], body["repository"]["default_branch"]
-                bodies[delivery] = body
-            except Exception as error:
-                print(f"no payload for {delivery}: {error!r}", file=sys.stderr)
-                bodies[delivery] = None
-                ok = False
-        return bodies[delivery]
+            bodies[delivery] = read(delivery)
+        body = bodies[delivery]
+        if isinstance(body, UnreadError):
+            raise body
+        return body
 
     for delivery in plan(deliveries, payload, now):
         try:
             call(f"{API}/app/hook/deliveries/{delivery}/attempts", method="POST")
             print(f"redelivered {delivery}")
         except Exception as error:
+            # GitHub records no attempt for a refused request, so it does not
+            # count toward MAX_ATTEMPTS. Every run tries again and fails, and the
+            # unit alerts, until the delivery leaves the window. Accepted.
             print(f"not redelivered {delivery}: {error!r}", file=sys.stderr)
             ok = False
     return ok

@@ -103,7 +103,7 @@ Run in this order.
    holds a full copy of the live data, which can be rewritten at any time, and
    everything deleted or rewritten since the oldest snapshot. When it is full,
    ZFS refuses the next snapshot and the service keeps its space.
-   `ZfsSnapshotStale` then alerts.
+   `ZfsSnapshotStale` alerts after about a day without a new one.
 
    The quotas add up to 235 GiB, snapshots included, and `gradient/logs` counts
    against its parent: its quota leaves at least 24 GiB there for staging.
@@ -231,7 +231,8 @@ All items pass before any repo is switched.
 
    ```sh
    systemctl show -p Id,TimeoutStartUSec,TimeoutStopUSec zfs-import-vmpool.service \
-     zfs-mount.service systemd-tmpfiles-setup.service zfs-sync-vmpool.service
+     zfs-mount.service systemd-tmpfiles-setup.service zfs-sync-vmpool.service \
+     zfs-sync-rpool.service
    systemctl show -p Id,TimeoutUSec var-lib-nix\\x2dbuild.mount \
      var-lib-postgresql.mount var-lib-gradient.mount var-lib-gradient-logs.mount \
      var-lib-gradient\\x2dworker.mount
@@ -283,10 +284,15 @@ the boot entry). The Git revert follows.
   request. The drop-in is part of the module config.
 - Numbers come from measurement. Every phase reads the effective values back
   from cgroupfs.
-- Exec jobs have no network at all in this phase (`IPAddressDeny=any` in the
-  drop-in). Phase 2 opens the few addresses a deploy job needs.
-- With disk 2 dead or hanging, boot waits for the pool import to give up or to
-  time out, then goes on. See the [README](README.md#disk-2-died).
+- An exec job opens no connection itself in this phase, not even to loopback
+  (`IPAddressDeny=any` in the drop-in). It can still ask nix-daemon for a
+  fixed-output derivation, which runs in the daemon's control group on the host
+  network, see [gradient.md](gradient.md#deploy-on-green-sfiber). Phase 2 opens
+  the few addresses a deploy job needs.
+- With disk 2 dead or hanging, stage 2 of the boot waits for the pool import to
+  give up or to time out, then goes on. A disk that hangs can also hold stage 1,
+  without a limit, and it takes the cache down. See the
+  [README](README.md#disk-2-died).
 - Raise `build.defaultMaxSilentSecs` (quiet database tests die at 1 h).
 - Set `wait_for_workers = true` on every task (single worker that reboots).
 - `"!*"` as "match nothing" has no upstream test. One tag push and one branch
