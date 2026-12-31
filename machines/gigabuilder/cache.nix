@@ -7,7 +7,7 @@
 }:
 {
   # This /nix/store IS the cache tsnixcache serves, and CI outputs here aren't
-  # gcroots — the fleet's time-based nix-collect-garbage would wipe them. Let
+  # gcroots (except ./sfiber-roots.nix) — the fleet's time-based nix-collect-garbage would wipe them. Let
   # tsnixcache's disk-pressure GC (below) be the sole collector instead.
   nix.gc.automatic = lib.mkForce false;
   # Same reason: the fleet's disk-pressure GC would evict cache contents the
