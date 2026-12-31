@@ -109,7 +109,7 @@
       push = "${pkgs.git}/bin/git push origin -u (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
       yolo = "${pkgs.git}/bin/git push -f origin (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
 
-      # Stores <host>'s post-quantum age recipient; run from secrets/.
+      # Stores <host>'s post-quantum age recipient (secrets/README.md).
       age-update-key = ''
         set host $argv[1]
         set hostDash (echo $host | ${pkgs.gnused}/bin/sed 's/\./-/g')
@@ -121,9 +121,32 @@
           echo "$hostDash: no post-quantum recipient" >&2
           return 1
         end
-        mkdir -p pq
-        and echo $pub >pq/$hostDash.pub
-        and echo "pq/$hostDash.pub: "(head -c 20 pq/$hostDash.pub)…
+        set out (${pkgs.git}/bin/git rev-parse --show-toplevel)/secrets/pq/$hostDash.pub; or return
+        echo $pub >$out
+        and echo "$out: "(string sub -l 20 -- $pub)…
+      '';
+
+      # Re-encrypts every secret, or only the names given, to the recipients in
+      # secrets.nix. The identity and the cleartext stay in RAM where there is a
+      # tmpfs (not on macOS).
+      age-rekey = ''
+        set root (${pkgs.git}/bin/git rev-parse --show-toplevel); or return
+        test -d /dev/shm; and set -lx TMPDIR /dev/shm
+        set -lx TMPDIR (mktemp -d); or return
+        set -lx AGENIX_RULES $root/secrets/secrets.nix
+        op document get age-pq-kradalby --out-file $TMPDIR/id >/dev/null
+        set ids -i $TMPDIR/id
+        test -f ~/.ssh/id_ed25519; and set -a ids -i ~/.ssh/id_ed25519
+        set ret 0
+        if test (count $argv) -eq 0
+          ${pkgs.agenix}/bin/agenix -r $ids; or set ret 1
+        else
+          for f in $argv
+            EDITOR=: ${pkgs.agenix}/bin/agenix -e $f $ids; or set ret 1
+          end
+        end
+        rm -rf $TMPDIR
+        return $ret
       '';
 
       depspush = ''
