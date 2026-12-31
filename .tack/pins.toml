@@ -308,6 +308,10 @@ tag = "v{version}"
 [inputs.src.comet-kvm]
 url = "gh:AVGVSTVS96/comet-kvm-plugin"
 
+[inputs.src.jmap-mcp]
+url = "gh:kOlapsis/jmap-mcp"
+tag = "v{version}"
+
 [inputs.src.pm-cli]
 url = "gh:bscott/pm-cli"
 tag = "v{version}"

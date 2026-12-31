@@ -40,6 +40,7 @@
     "hugin": "github:kradalby/hugin",
     "hvor": "github:kradalby/hvor",
     "isponsorblocktv": "github:dmunozv04/iSponsorBlockTV",
+    "jmap-mcp": "github:kOlapsis/jmap-mcp",
     "kranix": "github:kradalby/kranix",
     "krapage": "github:kradalby/kra",
     "leidenquiz": "github:kradalby/leidenquiz",
@@ -532,6 +533,21 @@
     "public": true,
     "tag": "v2.11.0",
     "version": "2.11.0"
+  },
+  "jmap-mcp": {
+    "type": "github",
+    "owner": "kOlapsis",
+    "repo": "jmap-mcp",
+    "rev": "1933f845bb05f360569194f9383d0bb0e8a05b9a",
+    "narHash": "sha256-jeld41bB10C8coggsYUCvyrTw//nUBN5M6P6hkbERWk=",
+    "lastModified": 1797763126,
+    "archive": {
+      "hash": "sha256-FdsJNKtNi7hPMx+isOo4nGYg+yPWIiUnc01AE6feSj8=",
+      "outHash": "sha256-SxOlUDBvrpB89UiWIai04Xkc4CF2bIUMemQ8lxR5tVY="
+    },
+    "public": true,
+    "tag": "v0.5.0",
+    "version": "0.5.0"
   },
   "kranix": {
     "type": "github",
