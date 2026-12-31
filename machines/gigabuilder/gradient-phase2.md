@@ -67,7 +67,8 @@ Run in this order, so the safety tests come before the live identity.
 
    - [ ] Port 1058 is open to an exec job and closed to a fixed-output build.
          Nothing listens there yet, so start a throwaway listener on
-         gigabuilder:
+         gigabuilder. On a rerun after step 3 the proxy itself is the
+         listener: skip the command.
 
          ```sh
          systemd-run --collect --unit=port-1058-test -p RuntimeMaxSec=1h -p DynamicUser=yes \
@@ -118,7 +119,9 @@ Run in this order, so the safety tests come before the live identity.
 3. [ ] Give exec its live `tag:ci` identity: deploy its own tailscaled instance
        on `127.0.0.1:1058`.
    - [ ] Before step 4, run the fixed-output build of step 2 again, now against
-         the proxy. Its log must show `curl exit: 7`.
+         the proxy. First confirm that the proxy listens
+         (`ss -ltn 'sport = :1058'`); else the result proves nothing. Its log
+         must show `curl exit: 7`.
      - Result:
      - Date:
 4. [ ] Through the real deployd:
