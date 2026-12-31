@@ -521,6 +521,7 @@
           # secrets/ and secrets/secrets.nix must stay 1:1 — an orphan file is
           # unrotatable cruft, a missing file breaks decryption. ANY stray file
           # (renamed .age.bak, editor droppings) counts, not just *.age.
+          secrets-pq = import ./checks/secrets-pq.nix { inherit pkgs; };
           secrets-sync =
             let
               allFiles = builtins.attrNames (builtins.readDir ./secrets);
@@ -531,6 +532,7 @@
                 !(pkgs.lib.elem n [
                   "secrets.nix"
                   ".gitattributes"
+                  "README.md"
                   "pq"
                 ])
               ) allFiles;
