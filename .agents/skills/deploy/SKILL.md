@@ -35,18 +35,22 @@ the flake. Everything after `--` goes to `nix build`.
 | Fresh cache answers                                | append `-- --option narinfo-cache-negative-ttl 0`          |
 | Generations on a host                              | `ssh root@<target> nixos-rebuild list-generations`         |
 
-Of the dev boxes, only dev.ldn can deploy: root SSH needs `tag:deployer`. dev.giga
-can deploy web.giga, and only that, while a person allows it:
+Only dev.ldn and dev.giga can deploy, and only while a person allows it. dev.giga
+reaches web.giga alone. Levels:
+
+| Target                             | Level        |
+| ---------------------------------- | ------------ |
+| `mcp.giga`                         | `deploy-hub` |
+| `ts1p.giga`, `ts1p.ldn`            | `admin`      |
+| `hermes`, over Incus               | `admin`      |
+| every other host                   | `deploy`     |
+| dev.ldn on itself (`nh os switch`) | none         |
 
 1. Do the preconditions first, so that the time is not spent waiting for CI.
-2. Call `request_access` of the `tsjit` MCP server with level `deploy` and say what
-   lands. Show its link to the user, then wait with `wait_for_access`.
+2. Call `request_access` of the `tsjit` MCP server and say what lands. Show its link to
+   the user, then wait as its answer says. The preview needs the access too.
 3. Before Execute, check the end time. Less than 15 minutes left: ask again after it
    ends. The end of the time can cut a session that is activating.
-
-The hosts with `tag:vault` (`mcp.giga`, `ts1p.giga`, `ts1p.ldn`) are closed to dev.ldn
-too. The same steps apply there, with level `deploy-hub` for `mcp.giga` and `admin` for
-the ts1p hosts.
 
 A denial is final. Do not look for another way in.
 
