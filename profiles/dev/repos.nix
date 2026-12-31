@@ -35,6 +35,7 @@ let
       "hvor"
       "infrastructure"
       "kra"
+      "leidenquiz"
       "libdns-gigahost"
       "map.kradalby.no"
       "mcp-gate"
@@ -59,7 +60,6 @@ let
     ] own
     // {
       flake-checks = own "kranix";
-      quizmaster-page = own "leidenquiz";
       garnix = copyOf "garnix" "garnix-io/garnix-ci";
       headscale = copyOf "headscale" "juanfont/headscale";
       nixpkgs = {
