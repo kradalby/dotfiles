@@ -47,7 +47,7 @@ Design and rules for every phase: [gradient.md](gradient.md).
 - [ ] The Gradient GitHub App exists.
   - Result:
   - Date:
-- [ ] The `tag:ci` key is confirmed valid.
+- [x] The `tag:ci` key is confirmed valid.
   - Result:
   - Date:
 
@@ -107,9 +107,11 @@ Host facts the design relies on, confirmed: nix-daemon has `Delegate=yes` and
 Longest acceptable wait for `main`: 15 minutes in the queue, proposed, not yet
 confirmed by the owner.
 
-The `tag:ci` key: documented as reusable with a one-year life. Its real
-attributes are not confirmed. `headscale preauthkeys list` on the sfiber
-headscale settles it.
+The `tag:ci` key (`headscale auth keys list` on the sfiber headscale): valid,
+reusable, not ephemeral, expires 2027-07-10. It is the only `tag:ci` key and
+the garnix node joined with it. Not checked: that
+`headscale-sfiber-ci-preauthkey.age` holds this key, and whether a new node
+waits for approval (the key is not preapproved).
 
 ## Rollback
 
