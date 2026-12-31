@@ -1,9 +1,10 @@
 # mail.giga's restore test against a local repository. It must pass on a good
 # backup, fail on a stale, changed or missing one and without space, and never
 # leave its copy of the mail behind.
-{ pkgs, ... }:
+{ pkgs, inputs }:
 pkgs.testers.runNixOSTest {
   name = "mail-restore-test";
+  node.specialArgs = { inherit inputs; };
 
   nodes.machine =
     { lib, ... }:
