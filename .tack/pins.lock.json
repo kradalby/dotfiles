@@ -967,9 +967,9 @@
     "type": "github",
     "owner": "kradalby",
     "repo": "tsjit",
-    "rev": "1aa2da77292d88699de121df9ea2f483846f4409",
-    "narHash": "sha256-NHuS0sPWeufr8Q6WZU+n6/dhZ2Yqmo1Gz+tJlRvFNRA=",
-    "lastModified": 1798653389,
+    "rev": "ea14a008b3a312b4a2e6181c885a61170834f40c",
+    "narHash": "sha256-7sdRY75iFZJg/+EP4NoBLYpKSdjFQchswj5GxCTkQJM=",
+    "lastModified": 1798723435,
     "public": true
   },
   "tsnixcache": {
