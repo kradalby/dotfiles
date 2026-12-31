@@ -1,251 +1,260 @@
 with builtins;
 let
+  # Post-quantum recipients, one file per host or person (README.md).
+  pq = name: head (filter isString (split "\n" (readFile (./pq + "/${name}.pub"))));
+  isPq = key: substring 0 7 key == "age1pq1";
+  # A host without a post-quantum key yet. Its file in pq/ replaces the SSH key.
+  pending = name: ssh: if pathExists (./pq + "/${name}.pub") then pq name else ssh;
+
+  # age refuses to mix the two kinds in one file, so the kind of the hosts
+  # decides which of our own keys can open it.
   users = {
+    kradalby = pq "kradalby";
+  };
+  pendingUsers = {
     kradalby = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBV4ZjlUvRDs70qHD/Ldi6OTkFpDEFgfbXbqSnaL2Qup";
     kratail = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJjAKM+WX/sNJwMcgOv87DXfeXD/fGG7RyCF8svQNbLL";
     kraairm2 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH9CaLKIYSLK4qvaWDcqFZOTdI+oPSN+dOA1u531sJG9";
   };
+  to = keys: attrValues (if all isPq keys then users else pendingUsers) ++ keys;
 
   hosts = {
     # Leiden hosts
-    home-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHfmOgoC9GlB9r1lTBEnDp6YO8/FDgGRMEAv+A9sB7de";
-    dev-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHNrRieVfrCvnqNbuxEr06c6D1/lhGlEIvS8NNQhrmJt";
-    storage-bassan = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJTZ76SNK6QJ2ptArkXstRNOdY1PxNHHon9gh3k+fDo+";
-    storage-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICj6c1im2tC/E1ZYlFtryyqNui58+onflUqBiVOuc1on";
-    rpi5-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHCZ2YG1xvb9BJjYbv9MWWeqhjCNzZROWkwaPQFM76/T";
-    ts1p-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXka6MsWIgSNxAyhdILZ7+hWbR4CvWgKdBCVQWQM/MV";
+    home-ldn = pq "home-ldn";
+    dev-ldn = pq "dev-ldn";
+    storage-bassan = pending "storage-bassan" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJTZ76SNK6QJ2ptArkXstRNOdY1PxNHHon9gh3k+fDo+";
+    storage-ldn = pq "storage-ldn";
+    rpi5-ldn = pending "rpi5-ldn" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHCZ2YG1xvb9BJjYbv9MWWeqhjCNzZROWkwaPQFM76/T";
+    ts1p-ldn = pending "ts1p-ldn" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXka6MsWIgSNxAyhdILZ7+hWbR4CvWgKdBCVQWQM/MV";
 
-    core-oracldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGEe9eIMf462ZQhE8Nl9jyUscRtTTYeAIPRN2kvO3cdC";
+    core-oracldn = pq "core-oracldn";
 
-    dev-oracfurt = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE65s/hRn34v5UNhSIC8/JN/452hLdqn131gVqqBTPnl";
+    dev-oracfurt = pq "dev-oracfurt";
 
     # Tjoda hosts
-    core-tjoda = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBSqEhLLds8shw8HMOSpN8UMBFjLPTCyg1TjHKqXvm1W";
+    core-tjoda = pq "core-tjoda";
 
     # Bare-metal builder + tsnixcache + incus host
-    gigabuilder = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIfxql6LaBrlxvBDywHRWULRocO9Yo57DlrlsdDCkcis";
+    gigabuilder = pq "gigabuilder";
 
     # garnix CI VM (Incus guest on gigabuilder)
-    garnix = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH4QDcKi9nGekv41QHPMC8Wv+FfQ6PCE1vrvA0an9SxW";
+    garnix = pq "garnix";
 
     # Gateway VM on core.giga (IncusOS), routes IPv4
-    gw-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICbFD6lsrzEwoaJvZqll6aOyF3hHtTvZgtK7EuyGvFJL";
+    gw-giga = pq "gw-giga";
 
     # headscale VM on core.giga (IncusOS)
-    headscale-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKDC05kw7l2JLTB5MqkJXcx8tEGm94OR92ahQx5KL27X";
+    headscale-giga = pq "headscale-giga";
 
     # ts1p VM on core.giga (IncusOS)
-    ts1p-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIISREDHmDWKWYwc7s2OERUF/lyjrFKOCt9WzTrPGog7l";
+    ts1p-giga = pending "ts1p-giga" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIISREDHmDWKWYwc7s2OERUF/lyjrFKOCt9WzTrPGog7l";
 
     # web and dev VMs on core.giga (IncusOS)
-    web-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII3fAZmCbSt0orvpo2FW1+YCy0nXr44yHmw8eSUaLj1d";
-    dev-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEFzTwNLIRjl90BqijOOBYqNugfoDXFKJgnRtDVxOgeV";
+    web-giga = pq "web-giga";
+    dev-giga = pq "dev-giga";
 
     # storage VM on core.giga (IncusOS)
-    storage-giga = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB/sHnRQdEKJGjpn9tnh0XZQ6XhedxtvAhYtUAamMi/H";
+    storage-giga = pq "storage-giga";
   };
 
-  global = (attrValues users) ++ (attrValues hosts);
-  u = attrValues users;
+  # Hosts still pending cannot read this one.
+  global = to (filter isPq (attrValues hosts));
   hermes = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKfWEXEfU7GzLuVpwwROL3wjQCYIdPPa/08m6kSRWkHu"
+    (pending "hermes" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKfWEXEfU7GzLuVpwwROL3wjQCYIdPPa/08m6kSRWkHu")
   ];
   mail = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJws0f+bSv9y4GJo6TA2cnR3aqU3iLP5sAOIVZkBC6R/"
+    (pending "mail-giga" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJws0f+bSv9y4GJo6TA2cnR3aqU3iLP5sAOIVZkBC6R/")
   ];
   mcp = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBEoSBxohhwkJpRWi1BqYaNeJXKhKumVYExg/GhiSrD9"
+    (pending "mcp-giga" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBEoSBxohhwkJpRWi1BqYaNeJXKhKumVYExg/GhiSrD9")
   ];
 in
 with builtins;
 {
   # Cloudflare zone-edit token: only the DNS-01 ACME hosts (common/acme.nix).
-  "cloudflare-token.age".publicKeys = u ++ [
+  "cloudflare-token.age".publicKeys = to [
     hosts.core-oracldn
     hosts.gigabuilder
   ];
   # DDNS token: only the hosts running common/ddns.nix.
-  "cloudflare-ddns-token.age".publicKeys = u ++ [
+  "cloudflare-ddns-token.age".publicKeys = to [
     hosts.storage-ldn
     hosts.core-tjoda
   ];
 
   # Restic
-  "restic-home-ldn-token.age".publicKeys = u ++ [ hosts.home-ldn ];
-  "restic-core-oracldn-token.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "restic-dev-oracfurt-token.age".publicKeys = u ++ [ hosts.dev-oracfurt ];
-  "restic-dev-ldn-token.age".publicKeys = u ++ [ hosts.dev-ldn ];
-  "restic-dev-giga-token.age".publicKeys = u ++ [ hosts.dev-giga ];
-  "restic-core-tjoda-token.age".publicKeys = u ++ [ hosts.core-tjoda ];
-  "restic-storage-ldn-token.age".publicKeys = u ++ [ hosts.storage-ldn ];
-  "restic-kraairm2-token.age".publicKeys = u;
-  "restic-kratail-token.age".publicKeys = u;
-  "restic-storage-bassan-token.age".publicKeys = u ++ [ hosts.storage-bassan ];
-  "restic-gigabuilder-token.age".publicKeys = u ++ [ hosts.gigabuilder ];
-  "restic-web-giga-token.age".publicKeys = u ++ [ hosts.web-giga ];
+  "restic-home-ldn-token.age".publicKeys = to [ hosts.home-ldn ];
+  "restic-core-oracldn-token.age".publicKeys = to [ hosts.core-oracldn ];
+  "restic-dev-oracfurt-token.age".publicKeys = to [ hosts.dev-oracfurt ];
+  "restic-dev-ldn-token.age".publicKeys = to [ hosts.dev-ldn ];
+  "restic-dev-giga-token.age".publicKeys = to [ hosts.dev-giga ];
+  "restic-core-tjoda-token.age".publicKeys = to [ hosts.core-tjoda ];
+  "restic-storage-ldn-token.age".publicKeys = to [ hosts.storage-ldn ];
+  "restic-kraairm2-token.age".publicKeys = to [ ];
+  "restic-kratail-token.age".publicKeys = to [ ];
+  "restic-storage-bassan-token.age".publicKeys = to [ hosts.storage-bassan ];
+  "restic-gigabuilder-token.age".publicKeys = to [ hosts.gigabuilder ];
+  "restic-web-giga-token.age".publicKeys = to [ hosts.web-giga ];
   # No host: opens the archive of the old Proton mail, tagged `final`, in proton.ldn.fap.no on
   # restic-ldn and restic-tjoda, and 0a34993f7d8bc0ca467f779ff7889903 on Jotta.
-  "restic-proton-ldn-token.age".publicKeys = u;
+  "restic-proton-ldn-token.age".publicKeys = to [ ];
 
   # Syncthing: shared encryption passphrase for the untrusted offsite mirror
   # (storage.bassan). Held only by the trusted senders; bassan is NOT a recipient.
-  "syncthing-storage-enc.age".publicKeys = u ++ [
+  "syncthing-storage-enc.age".publicKeys = to [
     hosts.storage-ldn
     hosts.core-tjoda
   ];
 
   # headscale
-  "headscale-private-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "headscale-noise-private-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "headscale-private-key.age".publicKeys = to [ hosts.core-oracldn ];
+  "headscale-noise-private-key.age".publicKeys = to [ hosts.core-oracldn ];
 
   # Grafana
-  "timemachine-htpasswd.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "grafana-admin.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "grafana-secret-key.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "grafana-mcp-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "mcphub-env.age".publicKeys = u ++ mcp;
-  "mcphub-freshrss.age".publicKeys = u ++ mcp;
-  "mcphub-tailscale.age".publicKeys = u ++ mcp;
-  "mcphub-unifi.age".publicKeys = u ++ mcp;
-  "mcphub-comet-studio-ldn.age".publicKeys = u ++ mcp;
-  "mcphub-comet-black.age".publicKeys = u ++ mcp;
-  "mcphub-nanokvm-core-ldn.age".publicKeys = u ++ mcp;
-  "mcphub-nanokvm-core-tjoda.age".publicKeys = u ++ mcp;
-  "umami-app-secret.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "timemachine-htpasswd.age".publicKeys = to [ hosts.core-oracldn ];
+  "grafana-admin.age".publicKeys = to [ hosts.core-oracldn ];
+  "grafana-secret-key.age".publicKeys = to [ hosts.core-oracldn ];
+  "grafana-mcp-env.age".publicKeys = to [ hosts.core-oracldn ];
+  "mcphub-env.age".publicKeys = to mcp;
+  "mcphub-freshrss.age".publicKeys = to mcp;
+  "mcphub-tailscale.age".publicKeys = to mcp;
+  "mcphub-unifi.age".publicKeys = to mcp;
+  "mcphub-comet-studio-ldn.age".publicKeys = to mcp;
+  "mcphub-comet-black.age".publicKeys = to mcp;
+  "mcphub-nanokvm-core-ldn.age".publicKeys = to mcp;
+  "mcphub-nanokvm-core-tjoda.age".publicKeys = to mcp;
+  "umami-app-secret.age".publicKeys = to [ hosts.core-oracldn ];
 
-  "alertmanager-env.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "alertmanager-env.age".publicKeys = to [ hosts.core-oracldn ];
 
-  "oci-usage-exporter.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "oci-usage-exporter.age".publicKeys = to [ hosts.core-oracldn ];
   # GITHUB_STAR_FEED_URL: the private feed URL, token included
-  "github-star-feed.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "github-star-feed.age".publicKeys = to [ hosts.core-oracldn ];
 
   # ghdl: GHDL_GITHUB_TOKEN + TS_AUTHKEY
-  "ghdl.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "energyd.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "ghdl.age".publicKeys = to [ hosts.core-oracldn ];
+  "energyd.age".publicKeys = to [ hosts.core-oracldn ];
 
   # Mail accounts of the round-trip probe (machines/mail.giga/README.md). Needs the
   # file: secrets-sync fails on a line without one.
-  "mail-roundtrip.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "mail-roundtrip.age".publicKeys = to [ hosts.core-oracldn ];
 
   # hermes is untrusted: its key stays out of `hosts` so `global` (fleet join
   # key and friends) never includes it.
-  "hermes-env.age".publicKeys = u ++ hermes;
+  "hermes-env.age".publicKeys = to hermes;
   # Its own tagged single-use join key (infrastructure authkey_hermes.tf).
-  "hermes-tskey.age".publicKeys = u ++ hermes;
+  "hermes-tskey.age".publicKeys = to hermes;
   # mcp.giga runs community code: like hermes, out of `hosts` and `global`.
-  "mcp-giga-tskey.age".publicKeys = u ++ mcp;
+  "mcp-giga-tskey.age".publicKeys = to mcp;
   # mail.giga faces the internet: like hermes, out of `hosts` and `global`.
   # Its own tagged single-use join key (infrastructure tailscale/).
-  "mail-giga-tskey.age".publicKeys = u ++ mail;
-  "stalwart-admin.age".publicKeys = u ++ mail;
+  "mail-giga-tskey.age".publicKeys = to mail;
+  "stalwart-admin.age".publicKeys = to mail;
   # Password of the Stalwart metrics (machines/mail.giga/README.md). Needs the
   # file: secrets-sync fails on a line without one.
-  # "stalwart-metrics.age".publicKeys = u ++ mail ++ [ hosts.core-oracldn ];
+  # "stalwart-metrics.age".publicKeys = to (mail ++ [ hosts.core-oracldn ]);
   # Enterprise licence key; must be issued for kradalby.no.
-  "stalwart-license.age".publicKeys = u ++ mail;
+  "stalwart-license.age".publicKeys = to mail;
   # Models behind the Stalwart spam filter.
-  "stalwart-anthropic-key.age".publicKeys = u ++ mail;
-  "restic-mail-giga-token.age".publicKeys = u ++ mail;
+  "stalwart-anthropic-key.age".publicKeys = to mail;
+  "restic-mail-giga-token.age".publicKeys = to mail;
   # x11vnc password; macOS Screen Sharing refuses no-auth VNC.
-  "hermes-vnc.age".publicKeys = u ++ hermes;
+  "hermes-vnc.age".publicKeys = to hermes;
   # Webapp OIDC client registered in tsidp.
-  "hermes-oidc.age".publicKeys = u ++ hermes;
+  "hermes-oidc.age".publicKeys = to hermes;
   # API_SERVER_KEY for apps; read it with agenix -d.
-  "hermes-api.age".publicKeys = u ++ hermes;
+  "hermes-api.age".publicKeys = to hermes;
   # Its own restic repo password (machines/hermes/restic.nix).
-  "restic-hermes-token.age".publicKeys = u ++ hermes;
+  "restic-hermes-token.age".publicKeys = to hermes;
 
   # garage (RPC secret + admin token; token also in setec for the
   # infrastructure garage/ tofu root)
-  "garage.age".publicKeys = u ++ [ hosts.core-tjoda ];
+  "garage.age".publicKeys = to [ hosts.core-tjoda ];
 
   # litestream (per-host garage keys; also in setec under
   # garage/tjoda/litestream-<host>/ for the tofu grants)
-  "litestream-oracldn.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "litestream-oracfurt.age".publicKeys = u ++ [ hosts.dev-oracfurt ];
-  "litestream-web-giga.age".publicKeys = u ++ [ hosts.web-giga ];
-  "litestream-giga.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "litestream-oracldn.age".publicKeys = to [ hosts.core-oracldn ];
+  "litestream-oracfurt.age".publicKeys = to [ hosts.dev-oracfurt ];
+  "litestream-web-giga.age".publicKeys = to [ hosts.web-giga ];
+  "litestream-giga.age".publicKeys = to [ hosts.headscale-giga ];
   # Its own restic repo password (machines/headscale.giga/restic.nix).
-  "restic-headscale-giga-token.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "restic-headscale-giga-token.age".publicKeys = to [ hosts.headscale-giga ];
 
   # headscale.giga instances (machines/headscale.giga/*.nix). The Gigahost
   # keys are each scoped to that instance's zone only.
-  "headscale-sfiber-oidc-secret.age".publicKeys = u ++ [ hosts.headscale-giga ];
-  "headscale-sfiber-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
-  "headscale-kradalby-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
-  "headscale-hsnet-gigahost-dns-api-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "headscale-sfiber-oidc-secret.age".publicKeys = to [ hosts.headscale-giga ];
+  "headscale-sfiber-gigahost-dns-api-key.age".publicKeys = to [ hosts.headscale-giga ];
+  "headscale-kradalby-gigahost-dns-api-key.age".publicKeys = to [ hosts.headscale-giga ];
+  "headscale-hsnet-gigahost-dns-api-key.age".publicKeys = to [ hosts.headscale-giga ];
   # The live servers' identities.
-  "headscale-kradalby-noise-private-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
-  "headscale-sfiber-noise-private-key.age".publicKeys = u ++ [ hosts.headscale-giga ];
+  "headscale-kradalby-noise-private-key.age".publicKeys = to [ hosts.headscale-giga ];
+  "headscale-sfiber-noise-private-key.age".publicKeys = to [ hosts.headscale-giga ];
 
   # golink
-  "golink-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "golink-tskey.age".publicKeys = to [ hosts.core-oracldn ];
 
   # hugin
-  "hugin-tskey.age".publicKeys = u ++ [ hosts.core-tjoda ];
+  "hugin-tskey.age".publicKeys = to [ hosts.core-tjoda ];
   # HUGIN_TOKEN_MAPBOX; hugin serves it to the frontend via /tokens, which
   # returns {} without it and leaves the photo maps blank.
-  "hugin-env.age".publicKeys = u ++ [ hosts.core-tjoda ];
+  "hugin-env.age".publicKeys = to [ hosts.core-tjoda ];
 
   # hvor
-  "hvor-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
-  "hvor-env.age".publicKeys = u ++ [ hosts.web-giga ];
+  "hvor-tskey.age".publicKeys = to [ hosts.web-giga ];
+  "hvor-env.age".publicKeys = to [ hosts.web-giga ];
 
   # mcp-gate's tsnet node (tag:mcp-gate, single-use, authkey_mcp_gate.tf).
-  "mcp-gate-tskey.age".publicKeys = u ++ mcp;
+  "mcp-gate-tskey.age".publicKeys = to mcp;
 
   # asparges's tsnet node (tag:asparges, single-use, authkey_asparges.tf).
-  "asparges-tskey.age".publicKeys = u ++ [ hosts.core-oracldn ];
-  "asparges-caldav.age".publicKeys = u ++ [ hosts.core-oracldn ];
+  "asparges-tskey.age".publicKeys = to [ hosts.core-oracldn ];
+  "asparges-caldav.age".publicKeys = to [ hosts.core-oracldn ];
   # The same for production (authkey_asparges_giga.tf).
-  "asparges-giga-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
-  "asparges-giga-caldav.age".publicKeys = u ++ [ hosts.web-giga ];
-  "leidenquiz-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
+  "asparges-giga-tskey.age".publicKeys = to [ hosts.web-giga ];
+  "asparges-giga-caldav.age".publicKeys = to [ hosts.web-giga ];
+  "leidenquiz-tskey.age".publicKeys = to [ hosts.web-giga ];
 
   # krapage
-  "krapage-tskey.age".publicKeys = u ++ [ hosts.web-giga ];
+  "krapage-tskey.age".publicKeys = to [ hosts.web-giga ];
   # Shared by the three home.ldn homekit bridges (tag:homekit, reusable —
   # from infrastructure/tailscale authkey_homekit.tf). Root:0400; the bridges
   # read it via LoadCredential.
-  "homekit-tskey.age".publicKeys = u ++ [ hosts.home-ldn ];
+  "homekit-tskey.age".publicKeys = to [ hosts.home-ldn ];
   # tsnixcache's kradalby-tailnet node (authkey_tsnixcache.tf).
-  "tsnixcache-tskey.age".publicKeys = u ++ [ hosts.gigabuilder ];
+  "tsnixcache-tskey.age".publicKeys = to [ hosts.gigabuilder ];
   # tsnixcache's sfiber node (tag:cache, single-use). tsnet re-presents its key
   # on every start, and headscale reads a different tagged key as a retag that
   # must be valid, so this node needs its own key, never a shared one.
-  "tsnixcache-sfiber-tskey.age".publicKeys = u ++ [ hosts.gigabuilder ];
+  "tsnixcache-sfiber-tskey.age".publicKeys = to [ hosts.gigabuilder ];
   # restic-tjoda's sfiber tsnet node (tag:tjoda, single-use); own key for the
   # same reason as tsnixcache-sfiber-tskey.
-  "restic-sfiber-tskey.age".publicKeys = u ++ [ hosts.core-tjoda ];
+  "restic-sfiber-tskey.age".publicKeys = to [ hosts.core-tjoda ];
   # tsrestic's node restic-giga (tag:tsrestic, single-use).
-  "tsrestic-giga-tskey.age".publicKeys = u ++ [ hosts.storage-giga ];
+  "tsrestic-giga-tskey.age".publicKeys = to [ hosts.storage-giga ];
   # tsrestic's node tsrestic-ldn (tag:tsrestic, single-use).
-  "tsrestic-ldn-tskey.age".publicKeys = u ++ [ hosts.storage-ldn ];
+  "tsrestic-ldn-tskey.age".publicKeys = to [ hosts.storage-ldn ];
   # Jottacloud personal login token, works once.
-  "tsrestic-giga-jotta.age".publicKeys = u ++ [ hosts.storage-giga ];
+  "tsrestic-giga-jotta.age".publicKeys = to [ hosts.storage-giga ];
   # tsjit (machines/ts1p.giga/README.md).
-  "tsjit-tskey.age".publicKeys = u ++ [ hosts.ts1p-giga ];
-  "tsjit-tailscale.age".publicKeys = u ++ [ hosts.ts1p-giga ];
-  "tsjit-discord.age".publicKeys = u ++ [ hosts.ts1p-giga ];
-  "krapage-env.age".publicKeys = u ++ [ hosts.web-giga ];
+  "tsjit-tskey.age".publicKeys = to [ hosts.ts1p-giga ];
+  "tsjit-tailscale.age".publicKeys = to [ hosts.ts1p-giga ];
+  "tsjit-discord.age".publicKeys = to [ hosts.ts1p-giga ];
+  "krapage-env.age".publicKeys = to [ hosts.web-giga ];
 
   # WIFI
-  "ldn-wifi.age".publicKeys = u ++ [
-    hosts.dev-ldn
-    hosts.rpi5-ldn
-  ];
+  "ldn-wifi.age".publicKeys = to [ hosts.rpi5-ldn ];
 
   # nefit-homekit
-  "nefit-homekit-env.age".publicKeys = u ++ [ hosts.home-ldn ];
-  "picnic-mcp-env.age".publicKeys = u ++ mcp;
+  "nefit-homekit-env.age".publicKeys = to [ hosts.home-ldn ];
+  "picnic-mcp-env.age".publicKeys = to mcp;
   # Stalwart keys for agents (machines/mcp.giga/mail-mcp.md). Need their
   # files: secrets-sync fails on a line without one.
-  "mail-mcp.age".publicKeys = u ++ mcp;
-  # "mail-write-mcp.age".publicKeys = u ++ mcp;
+  "mail-mcp.age".publicKeys = to mcp;
+  # "mail-write-mcp.age".publicKeys = to mcp;
 
   # ts1p (setec) — OP_SERVICE_ACCOUNT_TOKEN (+ optional TS_AUTHKEY) EnvironmentFile
-  "ts1p-op-token.age".publicKeys = u ++ [ hosts.ts1p-ldn ];
-  "ts1p-giga-env.age".publicKeys = u ++ [ hosts.ts1p-giga ];
+  "ts1p-op-token.age".publicKeys = to [ hosts.ts1p-ldn ];
+  "ts1p-giga-env.age".publicKeys = to [ hosts.ts1p-giga ];
 
   # Fleet host-join key: single-use, minted on demand (authkey -reusable=false)
   # and spent the moment a host joins, so the committed copy is normally a
@@ -255,39 +264,39 @@ with builtins;
   # any host may need to rebuild-join, and a spent one-time key is inert.
   "tailscale-preauthkey.age".publicKeys = global;
   # headscale.kradalby.no join key, one single-use key per dev host.
-  "headscale-kradalby-dev-ldn-preauthkey.age".publicKeys = u ++ [ hosts.dev-ldn ];
-  "headscale-kradalby-dev-giga-preauthkey.age".publicKeys = u ++ [ hosts.dev-giga ];
+  "headscale-kradalby-dev-ldn-preauthkey.age".publicKeys = to [ hosts.dev-ldn ];
+  "headscale-kradalby-dev-giga-preauthkey.age".publicKeys = to [ hosts.dev-giga ];
   # sfiber tailnet join key, scoped to its consumers (gigabuilder tailscaled,
   # dev.ldn plural instance, core.tjoda s3 proxy; garnix has its own CI key).
-  "headscale-sfiber-client-preauthkey.age".publicKeys = u ++ [
+  "headscale-sfiber-client-preauthkey.age".publicKeys = to [
     hosts.gigabuilder
     hosts.dev-ldn
     hosts.core-tjoda
   ];
 
   # dev.giga's own, so its joins never touch the key the hosts above share.
-  "headscale-sfiber-dev-giga-preauthkey.age".publicKeys = u ++ [ hosts.dev-giga ];
+  "headscale-sfiber-dev-giga-preauthkey.age".publicKeys = to [ hosts.dev-giga ];
 
   # tsnixcache (gigabuilder serves the binary cache); both its tsnet nodes have
   # their own keys (tsnixcache-tskey, tsnixcache-sfiber-tskey above).
-  "tsnixcache-sign-key.age".publicKeys = u ++ [ hosts.gigabuilder ];
+  "tsnixcache-sign-key.age".publicKeys = to [ hosts.gigabuilder ];
 
   # sfiber tailnet membership for the garnix VM (tag:ci, forced by the
   # key): build-success pokes to the sfiber deployd hosts.
-  "headscale-sfiber-ci-preauthkey.age".publicKeys = u ++ [ hosts.garnix ];
+  "headscale-sfiber-ci-preauthkey.age".publicKeys = to [ hosts.garnix ];
 
   # garnix CI (decrypted on the garnix VM)
-  "garnix-database-password.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-jwt-key.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnixlogs.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-opensearch-credential.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-repo-secrets-key.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-repo-secrets-key-pub.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-action-runner-ssh.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-remote-builder-ssh.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-github-app-id.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-github-app-pk.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-github-client-id.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-github-client-secret.age".publicKeys = u ++ [ hosts.garnix ];
-  "garnix-github-webhook-secret.age".publicKeys = u ++ [ hosts.garnix ];
+  "garnix-database-password.age".publicKeys = to [ hosts.garnix ];
+  "garnix-jwt-key.age".publicKeys = to [ hosts.garnix ];
+  "garnixlogs.age".publicKeys = to [ hosts.garnix ];
+  "garnix-opensearch-credential.age".publicKeys = to [ hosts.garnix ];
+  "garnix-repo-secrets-key.age".publicKeys = to [ hosts.garnix ];
+  "garnix-repo-secrets-key-pub.age".publicKeys = to [ hosts.garnix ];
+  "garnix-action-runner-ssh.age".publicKeys = to [ hosts.garnix ];
+  "garnix-remote-builder-ssh.age".publicKeys = to [ hosts.garnix ];
+  "garnix-github-app-id.age".publicKeys = to [ hosts.garnix ];
+  "garnix-github-app-pk.age".publicKeys = to [ hosts.garnix ];
+  "garnix-github-client-id.age".publicKeys = to [ hosts.garnix ];
+  "garnix-github-client-secret.age".publicKeys = to [ hosts.garnix ];
+  "garnix-github-webhook-secret.age".publicKeys = to [ hosts.garnix ];
 }
