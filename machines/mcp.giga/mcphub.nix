@@ -81,7 +81,7 @@ let
     # TODO: Gradient (`gradient mcp`, read-only without --control) when it replaces garnix.
   }
   # The owner's mail (mail-mcp.nix). Its units exist only with their secrets.
-  // lib.optionalAttrs (config.age.secrets ? mail-mcp) { mail = local 63484; }
+  // lib.optionalAttrs (config.age.secrets ? mail-mcp) { mail = local 63488; }
   // lib.optionalAttrs (config.age.secrets ? mail-write-mcp) { mail-write = local 63487; }
   // lib.mapAttrs' (name: c: lib.nameValuePair "kvm-${name}" (local c.port)) comets
   // lib.mapAttrs' (
@@ -286,6 +286,23 @@ in
       (name: {
         file = ../../secrets/${name}.age;
       });
+
+  # Modules pick these ports apart from each other; a clash shows only once both run.
+  assertions = [
+    {
+      assertion = lib.allUnique (
+        [
+          config.services.mcphub.listenAddr
+          proxyAddr
+          config.services.mcp-gate.localAddr
+        ]
+        ++ lib.concatMap (s: lib.filter (lib.hasPrefix "127.0.0.1:") (lib.splitString "/" s.url)) (
+          lib.attrValues servers
+        )
+      );
+      message = "mcp.giga: two services share a loopback port";
+    }
+  ];
 
   my.postgres.databases = [ "mcphub" ];
 
