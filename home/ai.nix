@@ -11,7 +11,8 @@ in
     permissions = {
       allow = [ ];
       deny = [ ];
-      ask = [ ];
+      # Changes the owner's mailbox and sends; auto mode must not decide that.
+      ask = [ "mcp__hub-mail-write__*" ];
       defaultMode = "auto";
       additionalDirectories = [ goCache ];
     };
