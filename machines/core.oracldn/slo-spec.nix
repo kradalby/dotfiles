@@ -41,7 +41,7 @@ let
         alertName = "NginxVhostErrorBudgetBurn";
       })
 
-      # sqlite replication (headscale db, kuma.db, golink.db). Counter names
+      # sqlite replication (headscale db, golink.db). Counter names
       # verified against litestream 0.5.11 source — no _total suffix there.
       (mkSLO {
         name = "litestream-sync";

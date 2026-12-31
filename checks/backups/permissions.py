@@ -1,37 +1,32 @@
-"""Check fresh SQLite/WAL modes with the evaluated Kuma and replica umasks."""
+"""Check fresh SQLite/WAL modes with the evaluated Grafana and replica umasks."""
 
 import os
 import sqlite3
 import stat
-import subprocess
 import sys
 from contextlib import closing
 from pathlib import Path
 
 
 def main() -> None:
-    state = Path("fresh-kuma-state")
+    state = Path("fresh-grafana-state")
     state.mkdir()
     # Nix's sandbox forbids setting the setgid bit. The Nix assertions cover
     # it; run this fixture outside the sandbox too to exercise the full mode.
     mode = int(sys.argv[1], 8)
-    if "--sandbox" in sys.argv[5:]:
+    if "--sandbox" in sys.argv[4:]:
         mode &= 0o777
     state.chmod(mode)
     assert stat.S_IMODE(state.stat().st_mode) == mode
     os.umask(int(sys.argv[2], 8))
-    database = state / "kuma.db"
-    subprocess.run([sys.argv[4]], check=True)
+    database = state / "grafana.db"
+    # SQLite asks for 0644, so the umask alone leaves 0640; tmpfiles heals it.
     with closing(sqlite3.connect(database)) as owner:
-        assert owner.execute("SELECT value FROM items").fetchone() == (1,)
         owner.execute("PRAGMA journal_mode=WAL")
         with owner:
-            owner.execute("UPDATE items SET value = 2")
-
-    # Starting from an existing 0640 database must repair its mode without
-    # losing application data or copying the template over it.
-    database.chmod(0o640)
-    subprocess.run([sys.argv[4]], check=True)
+            owner.execute("CREATE TABLE items (value INTEGER)")
+            owner.execute("INSERT INTO items VALUES (2)")
+    database.chmod(0o660)
 
     # Close the owner first, so the replica is the first WAL/SHM creator.
     assert not Path(f"{database}-wal").exists()

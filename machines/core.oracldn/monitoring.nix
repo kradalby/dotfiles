@@ -858,10 +858,6 @@ in
         relabel_configs = hostTargetRelabels;
       }
 
-      # uptime-kuma: /metrics is auth-gated and the UI is public (nginx +
-      # ACME), so disabling auth to scrape it is unsafe. We watch liveness via
-      # the public https probe below; kuma notifies on its own monitors.
-
       # Service-level probes: "does it respond at all", one tier per exposure.
       #
       # Tailscale VIP tcp:443 does NOT TLS-terminate — an https probe hits a bare
@@ -1037,7 +1033,6 @@ in
               # /health pings the headscale DB and 500s on failure; probing /
               # only exercised a static 200 handler.
               "https://headscale.kradalby.no/health"
-              "https://uptime.kradalby.no"
               "https://umami.kradalby.no"
               config.services.asparges.baseURL
             ];
@@ -1074,6 +1069,14 @@ in
           {
             labels.target = "mail-giga";
             targets = [ "https://mail.kradalby.no" ];
+          }
+          {
+            # Not on our hosts, so no `target`: no host outage explains them.
+            targets = [
+              "https://resume.kradalby.no"
+              "https://sandefjordfiber.no"
+              "https://minside.sandefjordfiber.no/public/order"
+            ];
           }
         ];
         relabel_configs = [

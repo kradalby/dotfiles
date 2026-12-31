@@ -409,7 +409,7 @@ tests:
       - series: 'litestream_sync_count{job="litestream", instance="dev-oracfurt:54909", db="golink.db"}'
         values: "0+1x30"
       # The same address in a different job must not satisfy the canary.
-      - series: 'litestream_sync_count{job="other", instance="core-oracldn:54909", db="kuma.db"}'
+      - series: 'litestream_sync_count{job="other", instance="core-oracldn:54909", db="golink.db"}'
         values: "0+1x30"
     alert_rule_test:
       - eval_time: 10m
@@ -1167,14 +1167,14 @@ tests:
   # (1 error/min against 2 ops/min = 0.5).
   - interval: 1m
     input_series:
-      - series: 'litestream_sync_error_count{db="kuma.db", instance="core-oracldn:54909", job="litestream"}'
+      - series: 'litestream_sync_error_count{db="golink.db", instance="core-oracldn:54909", job="litestream"}'
         values: "0+1x120"
-      - series: 'litestream_sync_count{db="kuma.db", instance="core-oracldn:54909", job="litestream"}'
+      - series: 'litestream_sync_count{db="golink.db", instance="core-oracldn:54909", job="litestream"}'
         values: "0+2x120"
       # Same path on a healthy host: it must not dilute the other's ratio.
-      - series: 'litestream_sync_error_count{db="kuma.db", instance="web-giga:54909", job="litestream"}'
+      - series: 'litestream_sync_error_count{db="golink.db", instance="web-giga:54909", job="litestream"}'
         values: "0x120"
-      - series: 'litestream_sync_count{db="kuma.db", instance="web-giga:54909", job="litestream"}'
+      - series: 'litestream_sync_count{db="golink.db", instance="web-giga:54909", job="litestream"}'
         values: "0+2x120"
     alert_rule_test:
       - eval_time: 30m
@@ -1183,12 +1183,12 @@ tests:
           - exp_labels:
               severity: critical
               target: core-tjoda
-              db: kuma.db
+              db: golink.db
               instance: core-oracldn:54909
               job: litestream
             exp_annotations:
-              summary: "Litestream local sync failing for kuma.db"
-              description: "Litestream cannot sync the local database kuma.db; replication is stalled."
+              summary: "Litestream local sync failing for golink.db"
+              description: "Litestream cannot sync the local database golink.db; replication is stalled."
     promql_expr_test:
       - expr: 'sum by (instance) (slo:sli_error:ratio_rate5m{sloth_slo="litestream-sync"})'
         eval_time: 30m

@@ -4,7 +4,7 @@
 # grant is the trust boundary and open_registration stays on (tailnet-gated).
 #
 # SQLite backend (not the module's default postgres) so the DB rides the repo's
-# existing litestream tooling, exactly like headscale/golink/kuma.
+# existing litestream tooling, exactly like headscale/golink.
 {
   config,
   lib,
@@ -30,7 +30,7 @@ in
   # user) can replicate we need: a stable path, a static user/group litestream
   # can join, a group-writable state dir (shadow dir), and a group-readable db
   # file. Mirrors the headscale override in core.oracldn/litestream.nix, plus a
-  # UMask relax because atuin's 0077 (unlike headscale/golink/kuma) hides the db
+  # UMask relax because atuin's 0077 (unlike headscale/golink) hides the db
   # from the group.
   users.users.atuin = {
     isSystemUser = true;
