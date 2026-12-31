@@ -63,15 +63,27 @@ Save `.block_ids[0]` and `.window_id`. `REX_SESSION` unset → load `/rex`.
 
 ### On the other dev box
 
-User names it, or the work belongs there. `rex hosts` lists it. Tab stays in your session, agent runs there, so steps 4 and 5 do not change.
+Use it when the user names it. This box busy? Propose the other one with the question tool. Busy: load in `uptime` near `nproc`, or little available in `free -h`. Check that the other one is free first. Deploy work stays on the box that may deploy.
 
-Only pushed commits carry over: push your branch, base on it. Check the branch name on that box too: `wt create` fails if it exists.
+`rex hosts` lists it. The tab stays in your session, the agent runs there, so steps 4 and 5 do not change. Closing your session ends the agent too.
+
+Only pushed commits carry over: push your branch, base on `origin/<it>`. Unrelated work: base as in step 2, the fetch below makes it current. Name taken on that box → `wt create` returns the old worktree, so check there too.
+
+The brief is always a file, at the same path on both boxes. Its first lines, for the child:
+
+```
+Parent: host <this box's label>, block <your $REX_BLOCK>
+Report: rex -S <this box's label> send --submit -b <that block> "<message>"
+```
 
 ```sh
-rex cp ~/.cache/handover/<slug>.md <host>:/tmp/<slug>.md
+brief=.cache/handover/<slug>.md
+rex cp ~/"$brief" <host>:"$brief"
 rex window new -s "$REX_SESSION" -H <host> <tab> --keep-open --focus=false --json -- \
-  bash -lc 'cd ~/git/<repo> && git fetch --all --quiet && dir=$(wt create <branch> <base>) && cd "$dir" && exec direnv exec "$dir" <argv> "Read /tmp/<slug>.md"'
+  bash -lc 'cd ~/git/<repo> && git fetch --all --quiet && dir=$(wt create <branch> <base>) && cd "$dir" && exec direnv exec "$dir" <argv> "Read ~/.cache/handover/<slug>.md"'
 ```
+
+Add the child to your copy of the brief: `Child: host <host>, block <block>, branch <branch>`. Lost track after a long session? Read `~/.cache/handover/`.
 
 `<argv>` has `$(hostname -s)`: both boxes say `dev`. Write `<host>` instead.
 
