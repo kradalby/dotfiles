@@ -12,23 +12,26 @@ let
     kratail2 = "https://kratail2-rex.dalby.ts.net";
   };
 
-  common = [
+  # Top first. Rex itself still sorts them by name.
+  laptops = [
+    "krair"
+    "kratail2"
+    "dev-giga"
+    "dev-ldn"
+    "kradalby-llm"
+  ];
+
+  # They reach each other and nothing else, see the tailnet policy.
+  devBoxes = [
     "dev-giga"
     "dev-ldn"
   ];
 
   lists = {
-    # Dev boxes reach each other and nothing else, see the tailnet policy.
-    dev-giga = common;
-    dev-ldn = common;
-    krair = common ++ [
-      "kratail2"
-      "kradalby-llm"
-    ];
-    kratail2 = common ++ [
-      "krair"
-      "kradalby-llm"
-    ];
+    dev-giga = devBoxes;
+    dev-ldn = devBoxes;
+    krair = laptops;
+    kratail2 = laptops;
   };
 in
 {
