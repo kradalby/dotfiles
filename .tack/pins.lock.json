@@ -33,7 +33,6 @@
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
     "grafana-sloth": "https://grafana.com/api/dashboards/14348/revisions/5/download",
     "headscale": "github:juanfont/headscale/release-branch/0.30",
-    "herald": "https://github.com/herald-email/herald-mail-app/releases/download/{tag}/herald-{tag}-linux-amd64.tar.gz",
     "hermes-agent": "github:NousResearch/hermes-agent",
     "hermes-official-plugins": "github:NousResearch/hermes-official-plugins",
     "home-manager": "github:nix-community/home-manager/release-26.11",
@@ -460,14 +459,6 @@
     "narHash": "sha256-75o++WGgpz5AYYHUzA+QawHdECn/++IULa5utc/kX0c=",
     "lastModified": 1797928325,
     "public": true
-  },
-  "herald": {
-    "type": "fixed",
-    "url": "https://github.com/herald-email/herald-mail-app/releases/download/v0.16.1-beta.1/herald-v0.16.1-beta.1-linux-amd64.tar.gz",
-    "sha256": "sha256-wJ96vtyVvWFEB1foZ8p0B54ZWRjs6qSTq+rad+KkJbc=",
-    "unpack": "tarball",
-    "tag": "v0.16.1-beta.1",
-    "version": "0.16.1"
   },
   "hermes-agent": {
     "type": "github",

@@ -87,8 +87,6 @@ in
 
   pm-cli = callGo ./pm-cli.nix (pin "pm-cli");
 
-  herald = prev.callPackage ./herald.nix (pin "herald");
-
   # Mail server and its provisioning CLI, selected explicitly by
   # machines/mail.giga/stalwart.nix. Own names, and recipes from the module's
   # nixpkgs pin: a fleet bump moves only the toolchain under them, never the

@@ -350,13 +350,6 @@ url = "gh:lilyball/nix-env.fish"
 [inputs.src.fish-abbr-tips]
 url = "gh:gazorby/fish-abbreviation-tips"
 
-# Prebuilt, x86_64-linux only. Upstream ships betas; `*` admits them.
-[inputs.src.herald]
-url = "https://github.com/herald-email/herald-mail-app/releases/download/{tag}/herald-{tag}-linux-amd64.tar.gz"
-type = "fixed"
-unpack = "tarball"
-tag = "v{version}*"
-
 [inputs.src.splash]
 url = "https://github.com/incoai/splash/releases/download/{tag}/splash-{tag}-arm64-macos26.tar.gz"
 type = "fixed"
