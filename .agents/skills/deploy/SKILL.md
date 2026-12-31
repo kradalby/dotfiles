@@ -166,7 +166,7 @@ option.
 ### Order
 
 1. **x86** — `home.ldn`, `storage.ldn`, `ts1p.ldn`, `ts1p.giga`, `core.tjoda`,
-   `storage.bassan`, `mcp.giga`, `gigabuilder`, `garnix`, `proton.ldn`. A host can be in this list and
+   `storage.bassan`, `mcp.giga`, `gigabuilder`, `garnix`. A host can be in this list and
    still be unreachable; `tailscale status` reports how long one has been
    offline, and a host that has not been seen for weeks is not a deploy
    target. Check before queueing it, not after the push hangs.
@@ -262,7 +262,7 @@ fleet-wide signals this list does not.
     inhibits its dependents by design. What matters is that it clears. The
     `Watchdog` alert must be present; its absence means the dead-man is broken.
 
-6.  On home-manager hosts (dev.ldn, proton.ldn) check **user** units too. A failed
+6.  On home-manager hosts (such as dev.ldn) check **user** units too. A failed
     home-manager activation freezes user services on the old generation, so the
     system units can look perfect while nothing new was adopted.
 

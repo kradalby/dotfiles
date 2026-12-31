@@ -300,7 +300,7 @@ let
       # core-tjoda proxy for every host EXCEPT storage-ldn (which uploads to
       # Jottacloud directly → leave unset) and the clients of tsrestic below. A
       # host missing here has jotta alerts that escape the core-tjoda inhibition.
-      regex = "jotta;(core-tjoda|storage-bassan|mail-giga|proton-ldn)";
+      regex = "jotta;(core-tjoda|storage-bassan|mail-giga)";
       target_label = "target";
       replacement = "core-tjoda";
     }
@@ -368,7 +368,6 @@ let
     "home-ldn" = "core-ldn";
     "storage-ldn" = "core-ldn";
     "ts1p-ldn" = "core-ldn";
-    "proton-ldn" = "core-ldn";
     "garnix" = "gigabuilder";
     "gw-giga" = "core-giga";
     "headscale-giga" = "core-giga";
@@ -967,12 +966,6 @@ in
         }
       )
 
-      # proton-bridge (IMAPS) is NOT tcp-probed here: it is a tailnet VIP
-      # that doesn't resolve from this host, and a signed-out bridge passes a
-      # bare TCP connect anyway. proton.ldn's proton-login-check does a real
-      # authenticated IMAP login and writes proton_bridge_login_ok to its
-      # textfile collector — that is the actual mail-path signal, alerted
-      # separately.
       (probeJobT "tcp-probes" "tcp_connect" [
         {
           target = "core-tjoda";
@@ -1888,20 +1881,6 @@ in
                 };
               }
               {
-                alert = "ProtonBridgeLoginFailing";
-                expr = ''
-                  proton_bridge_login_ok{host="proton-ldn"} == 0
-                  or time() - proton_bridge_login_check_timestamp_seconds{host="proton-ldn"} > 7200
-                  or absent(proton_bridge_login_ok{host="proton-ldn"})
-                '';
-                for = "30m";
-                labels.severity = "critical";
-                annotations = {
-                  summary = "protonmail-bridge on proton-ldn rejects IMAP login";
-                  description = "The bridge is signed out, broken, or its login probe stopped reporting: phone mail and the triage agents are down until someone re-runs `protonmail-bridge --cli` login as user proton.";
-                };
-              }
-              {
                 record = "stalwart:spam_deliveries";
                 expr = ''sum by (window) (stalwart_watch_events{target="mail-giga",event=~"junk|normal"})'';
               }
@@ -2020,7 +1999,7 @@ in
                 labels.severity = "warning";
                 annotations = {
                   summary = "{{ $labels.host }}: {{ $value }} deferred mails in the postfix queue";
-                  description = "The relay path (smtp.fap.no / proton bridge) is failing; alert emails and cron mail are silently piling up.";
+                  description = "The relay path (smtp.fap.no) is failing; alert emails and cron mail are silently piling up.";
                 };
               }
               {

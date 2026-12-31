@@ -15,7 +15,6 @@ let
     storage-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICj6c1im2tC/E1ZYlFtryyqNui58+onflUqBiVOuc1on";
     rpi5-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHCZ2YG1xvb9BJjYbv9MWWeqhjCNzZROWkwaPQFM76/T";
     ts1p-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHXka6MsWIgSNxAyhdILZ7+hWbR4CvWgKdBCVQWQM/MV";
-    proton-ldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICpMzV9/0eTvMTkzi/P02vbCAVCQo5lxBnEqlqn3hkVn";
 
     core-oracldn = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGEe9eIMf462ZQhE8Nl9jyUscRtTTYeAIPRN2kvO3cdC";
 
@@ -85,7 +84,9 @@ with builtins;
   "restic-storage-bassan-token.age".publicKeys = u ++ [ hosts.storage-bassan ];
   "restic-gigabuilder-token.age".publicKeys = u ++ [ hosts.gigabuilder ];
   "restic-web-giga-token.age".publicKeys = u ++ [ hosts.web-giga ];
-  "restic-proton-ldn-token.age".publicKeys = u ++ [ hosts.proton-ldn ];
+  # No host: opens the archive of the old Proton mail, tagged `final`, in proton.ldn.fap.no on
+  # restic-ldn and restic-tjoda, and 0a34993f7d8bc0ca467f779ff7889903 on Jotta.
+  "restic-proton-ldn-token.age".publicKeys = u;
 
   # Syncthing: shared encryption passphrase for the untrusted offsite mirror
   # (storage.bassan). Held only by the trusted senders; bassan is NOT a recipient.
@@ -122,10 +123,6 @@ with builtins;
   # ghdl: GHDL_GITHUB_TOKEN + TS_AUTHKEY
   "ghdl.age".publicKeys = u ++ [ hosts.core-oracldn ];
   "energyd.age".publicKeys = u ++ [ hosts.core-oracldn ];
-
-  # bridge IMAP credentials for the authenticated login probe (a signed-out
-  # bridge keeps listening; only a LOGIN proves it works) and pm-cli
-  "proton-imap-check.age".publicKeys = u ++ [ hosts.proton-ldn ];
 
   # Mail accounts of the round-trip probe (machines/mail.giga/README.md). Needs the
   # file: secrets-sync fails on a line without one.
