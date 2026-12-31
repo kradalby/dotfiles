@@ -9,7 +9,7 @@ usage() {
 Usage: wt <command> [args]
 
 Commands:
-  create <branch> [base]   Create branch in a new worktree (default base: origin's default branch)
+  create <branch> [base]   Create branch in a new worktree (default base: origin's default branch, fetched)
   checkout, co <branch>    Check out an existing branch in a new worktree
   pr <number|url>          Check out a GitHub PR in a new worktree (uses gh)
   list, ls                 List worktrees
@@ -69,10 +69,16 @@ add() {
   land "$dir"
 }
 
+# default_base is origin's branch, not the local one: nobody pulls that on a box
+# where all work happens in worktrees.
 default_base() {
   local ref
-  ref=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null) || ref=main
-  printf '%s\n' "${ref#refs/remotes/origin/}"
+  ref=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null) || {
+    echo main
+    return
+  }
+  git fetch --quiet origin >&2 || echo "wt: fetch failed, base may be old" >&2
+  printf '%s\n' "${ref#refs/remotes/}"
 }
 
 cmd="${1:-help}"
@@ -96,7 +102,12 @@ root="${WT_ROOT:-$HOME/worktrees}/${repo%.git}"
 case "$cmd" in
   create)
     [[ $# -ge 1 ]] || die "usage: wt create <branch> [base]"
-    add "$1" -b "$1" "${2:-$(default_base)}"
+    # --no-track: the new branch must not push to the default one.
+    if [[ $# -ge 2 ]]; then
+      add "$1" -b "$1" "$2"
+    else
+      add "$1" --no-track -b "$1" "$(default_base)"
+    fi
     ;;
   checkout | co)
     [[ $# -ge 1 ]] || die "usage: wt checkout <branch>"
