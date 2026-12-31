@@ -26,6 +26,7 @@ in
     ./repos.nix
     ./resources.nix
     ./restic.nix
+    ./rex.nix
     ./syncthing.nix
     ./tailnets.nix
     ./tmp.nix

@@ -8,11 +8,17 @@ let
     "mail-giga"
     "mcp-giga"
   ];
+  # The only hosts that another machine, not a person, may enter.
+  devBoxes = [
+    "dev-giga"
+    "dev-ldn"
+  ];
   valid =
     name: host:
     let
       cfg = host.config.services.rex;
       login = cfg.loginServer;
+      devBox = lib.elem name devBoxes;
     in
     if lib.elem name noRex then
       !cfg.enable && !login.enable && !(host.config ? home-manager.users.kradalby)
@@ -20,13 +26,14 @@ let
       !cfg.enable
       && !login.allowAnonymous
       && login.pam
-      && login.extraListen == [ ]
+      && login.extraListen == lib.optional devBox "tailnet://:7298"
       &&
         login.accounts == {
           kradalby.principals = [
             "tailscale:kradalby@kradalby.no"
             "peer:${toString host.config.users.users.kradalby.uid}"
-          ];
+          ]
+          ++ lib.optional devBox "tailscale:tag:dev";
         }
       && host.config.environment.etc."rex/ac-server".text == "unix:///run/rex/login-server.sock\n"
       && login.tailscaleServe.enable
