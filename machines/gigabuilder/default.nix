@@ -15,6 +15,7 @@
     ./networking.nix # wan0 + static public IP + base firewall
     ./incus.nix # VM host
     ./cache.nix # tsnixcache binary cache
+    ./sfiber-roots.nix # keeps sfiber releases in that cache
     ./web.nix # nginx TLS terminator + ACME
     ./builder.nix # remote nix builder for the garnix VM
     ./mail.nix # fleet outbound SMTP relay (smtp.fap.no -> gigahost)
