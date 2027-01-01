@@ -142,6 +142,8 @@ let
       "probed on core-oracldn through the local proxy the VIP fronts; the monitoring tag has no grant to the VIP";
     "rss" = "Google Reader compatibility probed on the private container link; the VIP is owner-only";
     "umami-mcp" = "MCPHub on mcp-giga is its only caller; MCPHubUpstreamNotConnected covers it";
+    "cook-mcp" =
+      "its port writes recipes with no login, so only MCPHub has a grant; MCPHubUpstreamNotConnected covers it";
     "rss-api" =
       "Google Reader compatibility probed on the private container link, and MCPHub is its only caller";
     "stalwart" =
