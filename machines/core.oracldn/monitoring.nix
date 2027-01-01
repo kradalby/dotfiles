@@ -79,6 +79,7 @@ let
     "ts1p-giga"
     "storage-giga"
     "mcp-giga"
+    "idp-giga"
   ];
 
   # SMART-monitored disks per host — the same source the exporters read, so the
@@ -378,6 +379,7 @@ let
     "ts1p-giga" = "core-giga";
     "storage-giga" = "core-giga";
     "mcp-giga" = "core-giga";
+    "idp-giga" = "core-giga";
   };
 
   # IncusOS hypervisors. Their /1.0/metrics also carries the host's

@@ -50,6 +50,7 @@ in
       dev-oracfurt = host "531e044d80bba9c63ec9d1ff2dd12c96";
       headscale-giga = host "65cbc9395de1f7abf63f68ad38a1e99e";
       hermes = host "96acf897aca29ea8856042e67193812f";
+      idp-giga = host "cc44c86d61eb4ef19cbc1ce08a754744";
       home-ldn = host "bd1468c246bc9f509f8f423c32e86811";
       # Mail its owner deleted leaves the backups too, after 90 days.
       mail-giga = {

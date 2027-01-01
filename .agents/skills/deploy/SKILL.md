@@ -38,13 +38,13 @@ the flake. Everything after `--` goes to `nix build`.
 Only dev.ldn and dev.giga can deploy, and only while a person allows it. dev.giga
 reaches web.giga alone. Levels:
 
-| Target                             | Level        |
-| ---------------------------------- | ------------ |
-| `mcp.giga`                         | `deploy-hub` |
-| `ts1p.giga`, `ts1p.ldn`            | `admin`      |
-| `hermes`, over Incus               | `admin`      |
-| every other host                   | `deploy`     |
-| dev.ldn on itself (`nh os switch`) | none         |
+| Target                              | Level        |
+| ----------------------------------- | ------------ |
+| `mcp.giga`                          | `deploy-hub` |
+| `ts1p.giga`, `ts1p.ldn`, `idp.giga` | `admin`      |
+| `hermes`, over Incus                | `admin`      |
+| every other host                    | `deploy`     |
+| dev.ldn on itself (`nh os switch`)  | none         |
 
 1. Do the preconditions first, so that the time is not spent waiting for CI.
 2. Call `request_access` of the `tsjit` MCP server and say what lands. Show its link to
@@ -170,7 +170,7 @@ option.
 ### Order
 
 1. **x86** — `home.ldn`, `storage.ldn`, `ts1p.ldn`, `ts1p.giga`, `core.tjoda`,
-   `storage.bassan`, `mcp.giga`, `gigabuilder`, `garnix`. A host can be in this list and
+   `storage.bassan`, `idp.giga`, `mcp.giga`, `gigabuilder`, `garnix`. A host can be in this list and
    still be unreachable; `tailscale status` reports how long one has been
    offline, and a host that has not been seen for weeks is not a deploy
    target. Check before queueing it, not after the push hangs.

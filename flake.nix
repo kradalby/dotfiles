@@ -245,6 +245,15 @@
               ];
             };
 
+            # tsidp, the OIDC login server, on core.giga (IncusOS).
+            "idp.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              name = "idp.giga";
+              modules = with inputs; [
+                tsidp.nixosModules.default
+              ];
+            };
+
             # MCPHub and mcp-gate, on core.giga (IncusOS).
             "mcp.giga" = box.nixosBox {
               arch = "x86_64-linux";
@@ -497,6 +506,7 @@
             inherit inputs;
           };
           gw-giga = import ./checks/gw-giga.nix { inherit pkgs inputs; };
+          idp-giga = import ./checks/idp-giga.nix { inherit pkgs inputs; };
           mail-restore-test = import ./checks/mail-restore-test.nix { inherit pkgs inputs; };
           splash = import ./checks/splash.nix { inherit pkgs self; };
           # core.tjoda's NIC recovery ladder: it only runs unattended, so its

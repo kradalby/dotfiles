@@ -2,9 +2,10 @@
 let
   inherit (pkgs) lib;
   hosts = lib.filterAttrs (name: _: !(lib.hasInfix "." name)) self.nixosConfigurations;
-  # Untrusted hosts: no Rex of either kind.
+  # Untrusted hosts, and the login server: no Rex of either kind.
   noRex = [
     "hermes"
+    "idp-giga"
     "mail-giga"
     "mcp-giga"
   ];

@@ -46,9 +46,9 @@ access, at `https://tsjit.dalby.ts.net`. It runs here because root on its host c
 approve everything. Who may ask and approve is in `tailscale/policy.hujson` in the
 infrastructure repo.
 
-Both ts1p hosts and [mcp.giga](../mcp.giga) carry `tag:vault`. An agent on dev.ldn
-gets root there only while a person has approved a level: `deploy-hub` for mcp.giga,
-`admin` for the ts1p hosts. Approve `admin` for a deploy you expect: root here can also
+Both ts1p hosts, [idp.giga](../idp.giga) and [mcp.giga](../mcp.giga) carry
+`tag:vault`. An agent on dev.ldn gets root there only while a person has approved a
+level: `deploy-hub` for mcp.giga, `admin` for the others. Approve `admin` for a deploy you expect: root here can also
 copy the OAuth client below, and with that open every level later.
 
 tsjit down, or a deploy that broke it: go in from your own Mac or phone, which need no
