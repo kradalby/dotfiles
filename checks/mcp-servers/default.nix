@@ -23,6 +23,7 @@ let
           xdg.stateHome = "${home}/.local/state";
           my.mcp = {
             hub = true;
+            hubGroups = builtins.attrNames hub.groups;
             work = false;
             inherit extraServers;
           };
