@@ -52,6 +52,26 @@
     hasRosetta = false;
   }
 
+  # gigabuilder via Tailscale. Needs neither dev.ldn nor deploy.giga: the way to
+  # deploy from a Mac when those are down.
+  {
+    name = "gigabuilder";
+    host = "gigabuilder";
+    hostName = "gigabuilder.dalby.ts.net";
+    systems = [ "x86_64-linux" ];
+    sshUser = "root";
+    sshKey = "/Users/kradalby/.ssh/id_ed25519";
+    maxJobs = 4;
+    speedFactor = 2;
+    supportedFeatures = [
+      "big-parallel"
+      "kvm"
+      "nixos-test"
+    ];
+    publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUlmeHFsNkxhQnJseHZCRHl3SFJXVUxSb2NPOVlvNTdEbHJsc2REQ2tjaXM=";
+    hasRosetta = false;
+  }
+
   # kratail2 via Tailscale (aarch64-darwin; local rosetta VM for linux)
   {
     name = "kratail2";
