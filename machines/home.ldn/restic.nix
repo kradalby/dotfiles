@@ -18,7 +18,12 @@ in
 {
   services.restic.jobs = {
     tjoda = mkJob "tjoda";
-    ldn = mkJob "ldn";
+    # Through tsrestic on storage.ldn, which refuses to delete. No prune until
+    # the rest-server on the same files is off: it knows no hold.
+    ldn = mkJob "ldn" // {
+      repository = "rest:http://tsrestic-ldn.dalby.ts.net/ldn/home.ldn.fap.no/";
+      pruneOpts = [ ];
+    };
     # Offsite through tsrestic on storage.giga (no Jotta credentials here), which
     # refuses to delete: it prunes by its own rules when this host asks. The repo
     # name is opaque: house convention, nothing host-identifying on the provider
