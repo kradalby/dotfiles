@@ -56,8 +56,7 @@ in
   # announce this host on.
   services.lldpd.enable = lib.mkForce false;
 
-  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
-  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   system.stateVersion = "26.11";
 }

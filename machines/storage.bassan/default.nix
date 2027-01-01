@@ -44,8 +44,7 @@ in
   # Metrics ports open on tailscale0 via the common exporter modules; no
   # host-local opens needed since that became the fleet-wide pattern.
 
-  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
-  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   system.stateVersion = "24.05";
 }
