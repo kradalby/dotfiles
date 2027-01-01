@@ -8,6 +8,9 @@ Rights are in the tailnet policy, under `tag:deploy` (infrastructure
 GitHub token. The owner, the work Mac as `kradalby` and the Rex apps may enter.
 No other host may.
 
+`~/Sync` is the one way in for data: Syncthing shares it with the dev boxes, which
+can write to it. Syncthing here dials out, so no other box needs a port on it.
+
 ## Bootstrap
 
 The guest first: [Bringing up a guest](../core.giga/README.md#bringing-up-a-guest).
@@ -34,6 +37,9 @@ After the first boot, as `kradalby`. Each login is made here, never copied:
    same for `core-ldn` as `ldn`, and for `gigabuilder`.
 5. `restic-tjoda init`, `restic-ldn init`, `restic-jotta init` as root. Run each
    `restic-backups-<site>` once and restore one file from each.
+6. `curl -sI http://127.0.0.1:8384/ | grep -i syncthing-id`: the Syncthing
+   device ID. Put it in `metadata/syncthing.nix`, then deploy the peers:
+   core.tjoda, storage.ldn, dev.oracfurt, dev.ldn and the Macs. Each refuses this box until then.
 
 ## Repair
 
