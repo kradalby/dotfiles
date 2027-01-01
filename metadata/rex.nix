@@ -4,6 +4,8 @@ let
   port = 7298;
 
   endpoints = {
+    # Serve, which admits the owner's login only.
+    deploy-giga = "https://deploy-giga.dalby.ts.net:7297";
     dev-giga = "http://dev-giga.dalby.ts.net:${toString port}";
     dev-ldn = "http://dev-ldn.dalby.ts.net:${toString port}";
     # Rex's own tailnet nodes, not the machines' tailscaled.
@@ -16,6 +18,7 @@ let
   laptops = [
     "krair"
     "kratail2"
+    "deploy-giga"
     "dev-giga"
     "dev-ldn"
     "kradalby-llm"
