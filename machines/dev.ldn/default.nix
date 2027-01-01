@@ -35,17 +35,6 @@
     "net.ipv6.conf.all.use_tempaddr" = 0;
   };
 
-  services.tailscale = {
-    # 192.168.156.0/24 = the IoT VLAN (unifi vlan 156); routed here so
-    # core.oracldn's tasmota/homewizard exporters can reach *.ldn devices.
-    # Needs the unifi LAN->IoT firewall to permit the probe.
-    advertiseRoutes = [
-      "10.65.0.0/16"
-      "192.168.156.0/24"
-      "2a02:6b66:7019::/64"
-    ];
-  };
-
   # Agents here ask a person before they enter a vault host. Direct, not through
   # the hub: tsjit must see the device that asks.
   home-manager.users.kradalby.my.mcp.extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
