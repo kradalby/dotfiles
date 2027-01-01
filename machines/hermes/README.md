@@ -80,8 +80,8 @@ in='incus exec core-giga:hermes --env PATH=/run/current-system/sw/bin --'
 
 ## Ops
 
-- Deploy: `nh os switch . -H hermes --target-host root@hermes` (from a
-  `group:kradalby` device), else step 4 with `switch`.
+- Deploy: `nh os switch . -H hermes --target-host root@hermes` (from
+  deploy.giga under level `deploy`, or from krair), else step 4 with `switch`.
 - Logs: `sudo -iu hermes journalctl --user -u hermes-agent -f`.
 - Update: `tack update hermes-agent hermes-official-plugins`; keep
   `_config_version` in `machines/kradalby-llm` in step.
