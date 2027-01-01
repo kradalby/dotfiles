@@ -496,6 +496,7 @@
             inherit (self.nixosConfigurations.mail-giga) pkgs;
             inherit inputs;
           };
+          gw-giga = import ./checks/gw-giga.nix { inherit pkgs inputs; };
           mail-restore-test = import ./checks/mail-restore-test.nix { inherit pkgs inputs; };
           splash = import ./checks/splash.nix { inherit pkgs self; };
           # core.tjoda's NIC recovery ladder: it only runs unattended, so its
