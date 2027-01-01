@@ -497,32 +497,6 @@ in
         '';
       };
 
-      # GitHub does not retry a failed delivery, so a push during a reboot would
-      # never build.
-      systemd.services.gradient-redeliver = {
-        description = "Ask GitHub to send failed Gradient webhooks again";
-        path = [ pkgs.openssl ];
-        environment.GRADIENT_APP_ID = toString app.id;
-        serviceConfig = {
-          Type = "oneshot";
-          # A new attempt is worth it only when the server can take it.
-          ExecCondition = "${lib.getExe pkgs.curl} -fsS -o /dev/null --max-time 10 ${backend}/api/v1/health";
-          ExecStart = "${lib.getExe pkgs.python3} ${./gradient-redeliver.py}";
-          LoadCredential = "app-key:${path "gradient-github-app-pk"}";
-          DynamicUser = true;
-          ProtectHome = true;
-          NoNewPrivileges = true;
-          CapabilityBoundingSet = "";
-          PrivateDevices = true;
-        };
-      };
-      systemd.timers.gradient-redeliver = {
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnBootSec = "5min";
-          OnUnitActiveSec = "10min";
-        };
-      };
     })
   ];
 }

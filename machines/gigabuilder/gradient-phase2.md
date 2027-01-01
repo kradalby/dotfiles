@@ -159,8 +159,10 @@ Run in this order, so the safety tests come before the live identity.
          activating it.
      - Result:
      - Date:
-5. [ ] Webhook loss: stop the server, push, start it. The redelivery timer gets
-       the commit evaluated with no person involved.
+5. [ ] Webhook loss: stop the server, push, start it. Confirm that nothing was
+       evaluated. Redeliver by hand, see
+       [Lost webhooks](gradient.md#lost-webhooks). Confirm that the commit is
+       evaluated.
    - Result:
    - Date:
 6. [ ] The database-heavy sfiber checks finish well under the limit with several
@@ -192,9 +194,8 @@ Available at any point until phase 3.
 
 1. Turn Gradient off **in the configuration** and deploy: set `enabled = false`
    in [`gradient.nix`](gradient.nix). That one gate stops the server, the worker,
-   the redelivery timer, PostgreSQL and the vhosts. A manual stop does not
-   survive a reboot. Database, state and GC roots stay. Deploy core.oracldn too,
-   or its Gradient alerts fire.
+   PostgreSQL and the vhosts. A manual stop does not survive a reboot. Database,
+   state and GC roots stay. Deploy core.oracldn too, or its Gradient alerts fire.
 2. Start the garnix VM through OpenTofu (`running = true`), and turn the OOM
    shield on again in the configuration, service and timer. The CI-idle check in
    the deploy skill goes back to garnix.
@@ -257,7 +258,3 @@ commit still counts.
 - `meta.gradient.network` has no effect without a VM.
 - Check in this phase, when exec jobs first run, that the exec drop-in puts
   jobs in `build.slice`.
-- The redelivery timer authenticates as the GitHub App, so it reads the App's
-  private key. Limit who can read it.
-- The redelivery timer runs more than once after a server start, because GitHub
-  records a failed delivery with a delay.

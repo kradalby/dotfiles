@@ -157,7 +157,7 @@ Run in this order.
    - Gradient server and local worker,
    - the `nix-store` backend,
    - own vhosts and VIP,
-   - webhook path and redelivery timer,
+   - webhook path,
    - remote builder entry,
    - metrics, alerts, backup.
 

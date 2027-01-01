@@ -462,7 +462,6 @@
             inherit inputs;
           };
           backups = import ./checks/backups { inherit pkgs self; };
-          gradient-redeliver = import ./checks/gradient-redeliver { inherit pkgs; };
           vhost = import ./checks/vhost { inherit pkgs self; };
           sqlite-backup = import ./modules/sqlite-backup/tests.nix { inherit pkgs; };
           sqlite-backup-ordering = import ./modules/sqlite-backup/ordering-test.nix { inherit pkgs; };

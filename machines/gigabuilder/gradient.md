@@ -107,6 +107,22 @@ all hosts substitute  <----------- tsnixcache
   paths are not uploaded into Gradient's cache. The store still holds them as
   references of rooted paths, see [Who frees disk space](#who-frees-disk-space).
 
+### Lost webhooks
+
+GitHub does not retry a failed delivery. A push sent while Gradient is down, in
+a reboot for example, is not evaluated, and nothing alerts. The sign is a commit
+without a Gradient check. **A lost `main` push means no deploy until someone
+redelivers it.**
+
+Recover by hand, in one of two ways:
+
+- In the GitHub App settings, under Advanced, Recent deliveries, press Redeliver
+  on the failed delivery. GitHub offers this for a few days only.
+- Push a new commit.
+
+**Deviation from the approved plan:** nothing redelivers automatically, and no
+task polls. Webhooks are the only trigger.
+
 ### Two disks
 
 | Disk           | Pool           | Holds                                                                          | Synced writes                               |
