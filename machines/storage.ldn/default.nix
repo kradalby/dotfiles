@@ -13,6 +13,7 @@ in
     ../../profiles/server.nix
     ../../common/incus-vm-ldn.nix
     ../../common/ddns.nix
+    ../../common/ldn-router.nix
 
     ../../common/tailscale.nix
     ../../common/syncthing-storage.nix
@@ -29,7 +30,6 @@ in
     "net.ipv6.conf.all.forwarding" = 1;
   };
 
-  services.tailscale.advertiseRoutes = [ "10.65.0.0/24" ];
   # Merges with the tag:server baseline from incus-vm-ldn.nix.
   services.tailscale.tags = [
     "tag:backup-client"
