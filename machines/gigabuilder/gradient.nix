@@ -446,7 +446,9 @@ in
           # (gradient-phase2.md).
           tasks = {
             # Never `auto`: it aborts the older evaluation, and a commit
-            # without a finished one can not be released.
+            # without a finished one can not be released. `all` still aborts one
+            # that waits for a worker or the cache (gradient.md, "Tasks per
+            # repo").
             main = sfiberTask {
               branches = [ "main" ];
               tags = [ "!*" ];

@@ -140,6 +140,11 @@ Run in this order, so the safety tests come before the live identity.
          after a person runs the job again.
      - Result:
      - Date:
+   - [ ] Stop `gradient-worker`, push two commits to `main` one after the other,
+         start it. The first evaluation ends `aborted` and `release-tag` refuses
+         its commit, until a person retries that evaluation.
+     - Result:
+     - Date:
    - [ ] After the release, the explicit GC roots are refreshed and pass the check
          of [phase 1](gradient-phase1.md), step 1.
      - Result:

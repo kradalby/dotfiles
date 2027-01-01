@@ -221,6 +221,11 @@ evicted first. Therefore Gradient's share is bounded:
   - An aborted commit has no green evidence, so `release-tag` then refuses it.
   - A newer push could abort a running deploy.
   - garnix exempts the default branch today for the same reason.
+- `all` does not prevent every abort. Under every policy, a trigger for a new
+  commit aborts the newest evaluation of the branch while that is `Waiting` for
+  a worker or for the cache, for example while the worker restarts.
+  - `release-tag` refuses that commit too. A person retries its evaluation, or
+    the release uses the next green commit.
 - No pull-request trigger on deploy repos. Pushes cover same-repo PRs, and fork
   PRs are not built.
 - Repos without deploys may use a pull-request trigger, with `require_approval`
