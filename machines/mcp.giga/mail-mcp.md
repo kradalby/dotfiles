@@ -18,6 +18,6 @@ mode `Replace`, and allowed IPs `100.123.148.56` and `fd7a:115c:a1e0::d83b:9439`
 Store it as `JMAP_MCP_TOKEN=<key>`:
 
 ```sh
-ragenix --rules secrets/secrets.nix -e secrets/mail-mcp.age
-ragenix --rules secrets/secrets.nix -e secrets/mail-write-mcp.age
+AGENIX_RULES=secrets/secrets.nix agenix -e mail-mcp.age
+AGENIX_RULES=secrets/secrets.nix agenix -e mail-write-mcp.age
 ```
