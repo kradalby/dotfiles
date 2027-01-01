@@ -278,3 +278,26 @@ tests:
           - exp_labels: *tmWarning
             exp_annotations:
               summary: "Check TimeMachineKristine headroom, ZFS quota and exporter"
+
+  - name: PostgreSQL dump timer stops
+    interval: 1h
+    input_series:
+      - series: 'systemd_timer_last_trigger_seconds{job="systemd", name="postgresqlBackup-gradient.timer", instance="gigabuilder:9558", host="gigabuilder", target="gigabuilder"}'
+        values: "60x30"
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: PostgresqlBackupStale
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: PostgresqlBackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: systemd
+              name: postgresqlBackup-gradient.timer
+              instance: gigabuilder:9558
+              host: gigabuilder
+              target: gigabuilder
+            exp_annotations:
+              summary: "postgres dump postgresqlBackup-gradient.timer stale on gigabuilder"
+              description: "The nightly pg_dump timer has not fired for over a day; the restic snapshots are carrying a stale dump."

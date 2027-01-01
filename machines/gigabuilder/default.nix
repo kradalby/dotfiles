@@ -17,7 +17,9 @@
     ./cache.nix # tsnixcache binary cache
     ./sfiber-roots.nix # keeps sfiber releases in that cache
     ./web.nix # nginx TLS terminator + ACME
-    ./builder.nix # remote nix builder for the garnix VM
+    ./builder.nix # remote nix builder for the garnix VM and the dev boxes
+    ./slices.nix # control groups: builds must not take the box down
+    ./gradient.nix # CI for private repos, see gradient.md
     ./mail.nix # fleet outbound SMTP relay (smtp.fap.no -> gigahost)
     ./restic.nix # offsite backup
   ];

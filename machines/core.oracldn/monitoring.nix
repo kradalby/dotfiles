@@ -350,7 +350,8 @@ let
   }
   # profiles/dev gives each dev host its own syncthing VIP.
   // lib.listToAttrs (map (host: lib.nameValuePair "syncthing-${host}" host) syncthingDevHosts)
-  // lib.optionalAttrs webAsparges.enable { ${webAsparges.hostname} = "web-giga"; };
+  // lib.optionalAttrs webAsparges.enable { ${webAsparges.hostname} = "web-giga"; }
+  // lib.optionalAttrs gradient.enable { ${gradient.domain} = "gigabuilder"; };
   vipTargetRelabels = lib.mapAttrsToList (vip: host: {
     source_labels = [ "host" ];
     regex = builtins.replaceStrings [ "." ] [ ''\.'' ] vip;
@@ -388,6 +389,10 @@ let
 
   # Incus instance names drop the site suffix of the tailnet name.
   incusName = guest: lib.removeSuffix "-giga" (lib.removeSuffix "-ldn" guest);
+
+  # Gradient runs only once its secrets exist, and one of them is the token for
+  # this scrape.
+  gradient = inputs.self.nixosConfigurations.gigabuilder.config.services.gradient;
 
   # asparges' scrape job, named after its tsnet node; its alert rules ship
   # from the asparges flake, parameterised by it.
@@ -551,6 +556,11 @@ in
   # Until the file exists Stalwart is not scraped (../mail.giga/README.md, Metrics).
   age.secrets.stalwart-metrics = lib.mkIf (builtins.pathExists ../../secrets/stalwart-metrics.age) {
     file = ../../secrets/stalwart-metrics.age;
+    owner = config.systemd.services.prometheus.serviceConfig.User;
+  };
+
+  age.secrets.gradient-metrics = lib.mkIf gradient.enable {
+    file = ../../secrets/gradient-metrics.age;
     owner = config.systemd.services.prometheus.serviceConfig.User;
   };
 
@@ -788,10 +798,13 @@ in
       }
 
       # PostgreSQL exporter (port 9187)
-      (scrapeJob "postgres" [
-        "core-oracldn:9187"
-        "garnix:9187"
-      ])
+      (scrapeJob "postgres" (
+        [
+          "core-oracldn:9187"
+          "garnix:9187"
+        ]
+        ++ lib.optional gradient.enable "gigabuilder:9187"
+      ))
 
       # garnix CI backend: native prometheus text on the ROOT path at :8323
       # (prometheusApp [] — /metrics 404s). Queue gauges are NEGATIVE when
@@ -941,6 +954,10 @@ in
             targets = [ "http://s3-tjoda:3903/health" ];
           }
         ]
+        ++ lib.optional gradient.enable {
+          target = "gigabuilder";
+          targets = [ "${gradient.serveUrl}/api/v1/health" ];
+        }
       ))
 
       # rpi5.ldn parked (flake.nix); restore with it.
@@ -1240,6 +1257,13 @@ in
         password_file = config.age.secrets.stalwart-metrics.path;
       };
       static_configs = [ { targets = [ "mail-giga:443" ]; } ];
+      relabel_configs = hostTargetRelabels;
+    }
+    ++ lib.optional gradient.enable {
+      job_name = "gradient";
+      scheme = "https";
+      authorization.credentials_file = config.age.secrets.gradient-metrics.path;
+      static_configs = [ { targets = [ "${gradient.domain}:443" ]; } ];
       relabel_configs = hostTargetRelabels;
     };
 
@@ -2755,6 +2779,80 @@ in
                 annotations = {
                   summary = "tsjit scrape is up but an error metric is absent";
                   description = "The metric names have changed; TsjitFailing is blind until the rule is updated.";
+                };
+              }
+              # Gradient on gigabuilder. ExporterDown has the server and its
+              # database: its /metrics fails without one.
+              {
+                alert = "GradientWorkerMissing";
+                expr = "gradient_workers_connected == 0";
+                for = "10m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Gradient has no worker";
+                  description = "Nothing evaluates or builds. Check gradient-worker on {{ $labels.target }}, and that worker.id and the worker_id in the state still match.";
+                };
+              }
+              {
+                alert = "GradientEvaluationStuck";
+                expr = "gradient_open_evaluation_idle_seconds > 4 * 3600";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "A Gradient evaluation has not moved for {{ $value | humanizeDuration }}";
+                  description = "It waits for a worker or for cache space, or the server hangs. Its page has the reason. Abort it and start it again if there is none.";
+                };
+              }
+              {
+                alert = "GradientCacheNearLimit";
+                expr = "max(gradient_cache_nar_bytes) / max(gradient_cache_limit_bytes) > 0.8";
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Gradient's cache is at {{ $value | humanizePercentage }} of its limit";
+                  description = "At the limit new evaluations wait and running builds fail at upload. Nothing is evicted. Lower keep_evaluations or raise the limit in machines/gigabuilder/gradient.nix.";
+                };
+              }
+              {
+                alert = "GradientClosureOverBudget";
+                expr = "gradient_closure_bytes > gradient_closure_budget_bytes";
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Gradient's roots hold {{ $value | humanize1024 }}B of the store on {{ $labels.host }}";
+                  description = "tsnixcache can not collect these paths and evicts those of the fleet first. Lower keep_evaluations in machines/gigabuilder/gradient.nix.";
+                };
+              }
+              {
+                alert = "GradientNarsBlocked";
+                expr = "gradient_nars_blocked > 0";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $value }} Gradient import(s) into the store on {{ $labels.host }} are blocked";
+                  description = "The store already has the path with other content. The Storage tab of the administration page has the error. Remove the other variant with nix-store --delete.";
+                };
+              }
+              {
+                alert = "GradientExecJobFailed";
+                expr = "gradient_exec_jobs_failed_last_hour > 0";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $value }} Gradient deploy job(s) failed in the last hour";
+                  description = "deployd did not get its poke, or the job was aborted after it. The check on GitHub can be green all the same. A person runs the job again in Gradient.";
+                };
+              }
+              {
+                alert = "GradientMetricsMissing";
+                # A renamed metric, or a collector that stopped, must not turn
+                # the alerts above off.
+                expr = ''
+                  up{job="gradient"} == 1 unless on (instance) (gradient_workers_connected and on (instance) gradient_cache_nar_bytes)
+                  or up{job="gradient"} == 1 unless on (target) (time() - gradient_textfile_collected_seconds < 3600)
+                '';
+                for = "30m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Gradient is up but some of its metrics are absent or old";
+                  description = "The Gradient alerts are blind. Check gradient-textfile-metrics.service on {{ $labels.target }}, and the metric names after a re-pin.";
                 };
               }
               {

@@ -29,6 +29,7 @@
     "golink": "github:tailscale/golink",
     "golinkdiff": "github:kradalby/golinkdiff/main",
     "gotools": "github:golang/tools",
+    "gradient": "github:wavelens/gradient?rev=153112579f2602024f59d4eb513d89e5912929cf",
     "grafana-incus": "https://grafana.com/api/dashboards/19727/revisions/2/download",
     "grafana-node-exporter-full": "https://grafana.com/api/dashboards/1860/revisions/46/download",
     "grafana-sloth": "https://grafana.com/api/dashboards/14348/revisions/5/download",
@@ -433,6 +434,15 @@
     "public": true,
     "tag": "v0.54.0",
     "version": "0.54.0"
+  },
+  "gradient": {
+    "type": "github",
+    "owner": "wavelens",
+    "repo": "gradient",
+    "rev": "153112579f2602024f59d4eb513d89e5912929cf",
+    "narHash": "sha256-m+RcDfGNoav75cORHAjWWTtSBJ2HNHLjE807YMW/ml4=",
+    "lastModified": 1797532728,
+    "public": true
   },
   "grafana-incus": {
     "type": "fixed",

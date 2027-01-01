@@ -325,6 +325,7 @@
               # Bootstrap by IP: --target-host root@194.32.107.146
               modules = with inputs; [
                 tsnixcache.nixosModules.tsnixcache
+                gradient.nixosModules.default
               ];
             };
 
