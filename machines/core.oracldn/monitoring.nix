@@ -3205,6 +3205,18 @@ in
                 };
               }
               {
+                alert = "RemoteSyslogStale";
+                # These hosts log every minute. No alert while one is down:
+                # IncusDaemonDown has it.
+                expr = ''time() - remote_syslog_last_message_timestamp_seconds > 1800 and on (source) label_replace(up{job="incus"} == 1, "source", "$1", "host", "(.*)")'';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $labels.source }} stopped sending its log to core.oracldn";
+                  description = "Until this works again its log is only on its own disk. See machines/core.ldn/README.md.";
+                };
+              }
+              {
                 alert = "HypervisorLowMem";
                 # Hypervisors run tight by design and idle near 5% available
                 # with no memory stall; only near-exhaustion is worth a page.

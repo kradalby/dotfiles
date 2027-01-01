@@ -1893,6 +1893,33 @@ tests:
               summary: "IncusOS SMART readings on core-giga are over an hour old"
               description: "smartmon.prom has not been rewritten, so disk health alerts see stale data. Check incus admin os debug log core-giga: for the smart_metrics job."
 
+  - name: remote syslog goes stale only while the sender is up
+    interval: 1m
+    input_series:
+      - series: 'remote_syslog_last_message_timestamp_seconds{source="core-ldn",job="nodes",host="core-oracldn"}'
+        values: "0x120"
+      - series: 'up{job="incus",instance="core-ldn:8443",host="core-ldn"}'
+        values: "1x120"
+      - series: 'remote_syslog_last_message_timestamp_seconds{source="core-giga",job="nodes",host="core-oracldn"}'
+        values: "0x120"
+      - series: 'up{job="incus",instance="core-giga:8443",host="core-giga"}'
+        values: "0x120"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RemoteSyslogStale
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: RemoteSyslogStale
+        exp_alerts:
+          - exp_labels:
+              source: core-ldn
+              job: nodes
+              host: core-oracldn
+              severity: warning
+            exp_annotations:
+              summary: "core-ldn stopped sending its log to core.oracldn"
+              description: "Until this works again its log is only on its own disk. See machines/core.ldn/README.md."
+
   - name: scratch pressure needs both large scratch and low free space
     interval: 1m
     input_series:
