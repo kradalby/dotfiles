@@ -15,7 +15,6 @@ in
     ../../profiles/dev/git.nix
     ../../profiles/dev/resources.nix
     ../../profiles/dev/restic.nix
-    ../../profiles/dev/sfiber.nix
     ../../profiles/dev/syncthing.nix
     ../../profiles/dev/tmp.nix
   ];
@@ -28,7 +27,6 @@ in
 
   age.secrets = {
     tailscale-preauthkey.file = lib.mkForce ../../secrets/deploy-giga-tskey.age;
-    headscale-sfiber-client-preauthkey.file = lib.mkForce ../../secrets/headscale-sfiber-deploy-giga-preauthkey.age;
   };
   # Never tag:server or tag:dev: other boxes may enter those.
   services.tailscale.tags = [
