@@ -8,7 +8,8 @@
     advertiseRoutes = [
       "10.65.0.0/24"
       # The IoT VLAN (unifi vlan 156): core.oracldn's tasmota and homewizard
-      # exporters reach the *.ldn devices through it.
+      # exporters reach the *.ldn devices through it. Needs the unifi LAN->IoT
+      # firewall to permit the probe.
       "192.168.156.0/24"
     ];
     tags = [ "tag:gateway" ];

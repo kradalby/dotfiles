@@ -1176,7 +1176,7 @@ in
             targets = [
               # Fully-qualified: bare .ldn resolves nothing (no producer). The
               # <name>.ldn.fap.no A records are public (terraform, from UniFi
-              # fixed IPs) and reachable via dev.ldn's 192.168.156.0/24 route.
+              # fixed IPs) and reachable via the routers of common/ldn-router.nix.
               "living-room-corner.ldn.fap.no"
               "living-room-shelf.ldn.fap.no"
               "living-room-drawer.ldn.fap.no"
