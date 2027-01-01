@@ -25,7 +25,7 @@ let
     ) allHosts
   );
 
-  # Hosts on profiles/dev, which is the only importer of the Codex service.
+  # Hosts that run the Codex service: the dev boxes and deploy.giga.
   devHostList = lib.filter (
     host: inputs.self.nixosConfigurations.${host}.config.systemd.services ? codex-remote-control
   ) allHosts;
