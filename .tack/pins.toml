@@ -212,8 +212,9 @@ url = "kra:garnixlogs"
 [inputs.ci.tsnixcache]
 url = "kra:tsnixcache/main"
 
-# CI server and worker on gigabuilder. Upstream says it is not ready for
-# production, so one read commit; a bump starts with its database migrations.
+# CI server and worker on gigabuilder. Frozen on `main` only because no release
+# before 2.2 has the `nix-store` backend; from 2.2 on it moves to release tags.
+# A bump starts with its database migrations.
 [inputs.ci.gradient]
 url = "gh:wavelens/gradient?rev=153112579f2602024f59d4eb513d89e5912929cf"
 

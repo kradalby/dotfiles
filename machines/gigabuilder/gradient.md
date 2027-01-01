@@ -12,6 +12,10 @@ Each phase has a runbook with its steps and its gate:
 - [Phase 3: trim](gradient-phase3.md)
 - [Phase 4: rename to `builder.giga`](gradient-phase4.md)
 
+Delete each runbook when its phase passes. First move what is still referenced
+into this file. After phase 4 only this file stays, cut down to a description of
+the service.
+
 ## Context
 
 - Public repos build on GitHub Actions (kranix `flake.yml`) and upload to
@@ -56,8 +60,8 @@ Outcome:
 - Trim the host: remove Incus and everything only the garnix VM needed.
 - Rename the machine to `builder.giga`.
 - Gradient comes from its own flake, as a tack pin on frozen `main` at
-  `153112579f2602024f59d4eb513d89e5912929cf`. Latest stable (`v2.1.1`) has no
-  `nix-store` backend. It is due in 2.2. Re-pin to 2.2 when it is released.
+  `153112579f2602024f59d4eb513d89e5912929cf`. No release before 2.2 has the
+  `nix-store` backend. From 2.2 on the pin follows release tags.
 - PostgreSQL 19 (in nixpkgs).
 - Deploy on green for sfiber: Gradient exec apps replace garnix actions.
 - Public surface: only `POST /api/v1/hooks/github`.
@@ -489,7 +493,7 @@ identities. Therefore:
 - Disk 1 is at 100 % of its rated wear and holds the OS and the fleet cache.
   - The scratch and database writes move to disk 2.
   - Wear is tracked from phase 0 with a stop threshold.
-  - Phase 1 creates the host README with a short "disk 1 died" list: agenix key, both tsnet
+  - Phase 1 creates the host README with a short "If disk 1 dies" list: agenix key, both tsnet
     identities, reinstall.
 - Evaluation uses Gradient's Nix fork (linked into the worker). Builds use the
   host's nix-daemon. [`common/nix.nix`](../../common/nix.nix) sets

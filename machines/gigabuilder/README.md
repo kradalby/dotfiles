@@ -12,7 +12,7 @@ outbound mail relay. [Gradient](gradient.md) replaces garnix in phases.
 `vmpool` belongs to Incus but holds more than its data. **Never run
 `incus storage delete` on it.**
 
-## Disk 1 died
+## If disk 1 dies
 
 The store is gone and can be rebuilt. The rest of the fleet falls back to other
 caches, but hosts that only build here can not deploy until it is back.
@@ -42,14 +42,14 @@ caches, but hosts that only build here can not deploy until it is back.
 7. Gradient's database survived, but the store paths and GC roots it lists are
    gone. Let Gradient start with an empty database: its state is declarative.
 
-## Disk 2 died
+## If disk 2 dies
 
 The cache and the host go on. Builds fail, Gradient and the VMs are down. After
 a new pool and the datasets of phase 1, restore the PostgreSQL dump from
 `/var/backup/postgresql` or restic **before** Gradient starts: with an empty
 database it deletes its GC roots.
 
-### Disk 2 hangs
+### If disk 2 hangs
 
 The disk is present but does not answer. Boot waits for it before SSH and
 Tailscale start. After stage 1 each step has a time limit (`builder.nix`), so the

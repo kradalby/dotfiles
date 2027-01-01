@@ -176,7 +176,7 @@ Run in this order.
    private test repo of the owner's, with a trivial derivation. Install the
    GitHub App on that repo only, until phase 2.
 
-4. [x] `machines/gigabuilder/README.md` has a short "disk 1 died" list: agenix
+4. [x] `machines/gigabuilder/README.md` has a short "If disk 1 dies" list: agenix
        key, both tsnet identities, reinstall.
 
 ## Gate
@@ -294,7 +294,7 @@ the boot entry). The Git revert follows.
 - With disk 2 dead or hanging, stage 2 of the boot waits for the pool import to
   give up or to time out, then goes on. A disk that hangs can also hold stage 1,
   without a limit, and it takes the cache down. See the
-  [README](README.md#disk-2-died).
+  [README](README.md#if-disk-2-dies).
 - Raise `build.defaultMaxSilentSecs` (quiet database tests die at 1 h).
 - Set `wait_for_workers = true` on every task (single worker that reboots).
 - `"!*"` as "match nothing" has no upstream test. One tag push and one branch
