@@ -17,12 +17,8 @@
   # keeps that error small, and the agent herd needs the guard.
   services.earlyoom.enable = true;
 
-  # No tag:gateway: it routes nothing.
-  services.tailscale.tags = lib.mkForce [
-    "tag:server"
-    "tag:backup-client"
-    "tag:dev"
-  ];
+  # Merges with the tags of profiles/dev.
+  services.tailscale.tags = [ "tag:server" ];
 
   # Its own key: the profile's file is shared with gigabuilder and core.tjoda.
   age.secrets.headscale-sfiber-client-preauthkey.file = lib.mkForce ../../secrets/headscale-sfiber-dev-giga-preauthkey.age;
