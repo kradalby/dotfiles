@@ -18,19 +18,18 @@ Its host key goes in a list of its own in `secrets/secrets.nix`, not in `hosts`.
 
 Secrets, before the first closure:
 
-| File                                          | What                                                      |
-| --------------------------------------------- | --------------------------------------------------------- |
-| `deploy-giga-tskey.age`                       | `tofu output -raw deploy_giga_authkey` in infrastructure  |
-| `restic-deploy-giga-token.age`                | new random password                                       |
-| `headscale-sfiber-deploy-giga-preauthkey.age` | single-use key, as in [`dev.giga`](../dev.giga/README.md) |
-| setec `github/deploy-giga/token`              | fine-grained: `dotfiles`, `infrastructure`, `sfiber`      |
+| File                             | What                                                     |
+| -------------------------------- | -------------------------------------------------------- |
+| `deploy-giga-tskey.age`          | `tofu output -raw deploy_giga_authkey` in infrastructure |
+| `restic-deploy-giga-token.age`   | new random password                                      |
+| setec `github/deploy-giga/token` | fine-grained: `dotfiles`, `infrastructure`               |
 
 After the first boot, as `kradalby`. Each login is made here, never copied:
 
 1. `ssh-keygen -t ed25519`, then register the public key at GitHub as a signing key
    and add it to `allowed_signers` in `home/default.nix`.
 2. `claude` and `/login`; `codex login --device-auth`.
-3. Clone `dotfiles`, `infrastructure` and `sfiber` into `~/git`; `direnv allow` each.
+3. Clone `dotfiles` and `infrastructure` into `~/git`; `direnv allow` each.
 4. `incus remote generate-certificate`. `~/.config/incus/client.crt` goes to
    `incus/certs/deploy-giga.crt` in infrastructure. After that apply, under level
    `admin`, `incus remote add core-giga https://core-giga.dalby.ts.net:8443`, and the
