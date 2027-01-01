@@ -484,6 +484,7 @@
           headscales = import ./checks/headscales.nix { inherit pkgs inputs; };
           exit-guard = import ./checks/exit-guard.nix { inherit pkgs inputs; };
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
+          remote-syslog = import ./checks/remote-syslog.nix { inherit pkgs; };
           listen-addr = import ./checks/listen-addr.nix {
             inherit pkgs;
             inherit (pkgs) lib;
