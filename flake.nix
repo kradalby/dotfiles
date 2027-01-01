@@ -96,6 +96,7 @@
             neovim = final.neovim-kradalby;
             tailscale = tailscale.packages."${system}".tailscale;
             tack = inputs.tack.packages."${system}".tack;
+            agenix = inputs.agenix.packages."${system}".agenix;
             # Named apart from nixpkgs' rex, an unrelated automation tool.
             rex-cli = inputs.rex.packages."${system}".rex;
             # The stub `rex skill setup` writes, so `rex skill status` reads current.
@@ -445,6 +446,7 @@
         # (incl. the sloth-generated burn-rate rules) and a VM test of the
         # prometheus → alertmanager → webhook delivery pipeline.
         linuxChecks = {
+          age-pq = import ./checks/age-pq.nix { inherit pkgs inputs; };
           kristine-air = import ./machines/kristine-air/check.nix { inherit pkgs self; };
           ai-plugins = import ./checks/ai-plugins { inherit pkgs; };
           claude-plugins = import ./checks/claude-plugins { inherit pkgs; };
@@ -519,15 +521,19 @@
           # secrets/ and secrets/secrets.nix must stay 1:1 — an orphan file is
           # unrotatable cruft, a missing file breaks decryption. ANY stray file
           # (renamed .age.bak, editor droppings) counts, not just *.age.
+          secrets-pq = import ./checks/secrets-pq.nix { inherit pkgs; };
           secrets-sync =
             let
               allFiles = builtins.attrNames (builtins.readDir ./secrets);
-              # secrets.nix is the rules file; .gitattributes marks .age binary.
+              # secrets.nix is the rules file; .gitattributes marks .age binary;
+              # pq/ holds the recipients that age-update-key collects.
               onDisk = pkgs.lib.filter (
                 n:
                 !(pkgs.lib.elem n [
                   "secrets.nix"
                   ".gitattributes"
+                  "README.md"
+                  "pq"
                 ])
               ) allFiles;
               declared = builtins.attrNames (import ./secrets/secrets.nix);

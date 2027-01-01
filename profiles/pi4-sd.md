@@ -19,7 +19,7 @@ Use ext4 with `noatime` for writable state. Keep journaling and normal write bar
 
 ## State that must survive power loss
 
-- Persist the root-only Tailscale state directory, machine ID, SSH host keys and the host's ragenix decryption identity. Persist the uplink configuration, including encrypted Wi-Fi credentials if needed. DNS, usable time and a working uplink must be available before Tailscale can rejoin. The common network module disables DHCP by default. Explicitly configure wired or wireless addressing in the installed host. [Network defaults](../common/network.nix) · [Pi Wi-Fi precedent](../machines/rpi5.ldn/default.nix)
+- Persist the root-only Tailscale state directory, machine ID, SSH host keys and the host's agenix decryption identity. Persist the uplink configuration, including encrypted Wi-Fi credentials if needed. DNS, usable time and a working uplink must be available before Tailscale can rejoin. The common network module disables DHCP by default. Explicitly configure wired or wireless addressing in the installed host. [Network defaults](../common/network.nix) · [Pi Wi-Fi precedent](../machines/rpi5.ldn/default.nix)
 - Preserve the system random seed and a clock floor on a Pi without a battery-backed RTC. Keep required application data and any updater state. Mount persistent state before its consumers start. A failed mount should produce a visible failure before a service generates a replacement identity.
 - For normal Nix deployments, retain the Nix store, database, generation links and matching boot files. Back up irreplaceable state to an encrypted off-device destination. Restore a Tailscale identity only when its previous instance is retired. Monitor a real SSH connection and the workload from another node.
 

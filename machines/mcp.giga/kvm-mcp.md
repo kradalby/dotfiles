@@ -24,5 +24,5 @@ port or to `nanokvms`. Declare `mcphub-<type>-<name>.age` in `secrets/secrets.ni
   Store the key as `NANOKVM_CORE_LDN_KEY=<key>` for `core-ldn`.
 
 ```sh
-ragenix --rules secrets/secrets.nix -e "secrets/mcphub-${type:?}-${name:?}.age"
+AGENIX_RULES=secrets/secrets.nix agenix -e "mcphub-${type:?}-${name:?}.age"
 ```

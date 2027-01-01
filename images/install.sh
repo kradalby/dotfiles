@@ -21,6 +21,15 @@ for key in /etc/ssh/ssh_host_*_key; do
   install -m 0644 "$key.pub" "$target.pub"
 done
 
+# Its public half may already be a recipient in secrets/.
+if test -e /mnt/etc/age/host-pq.key && ! cmp -s /etc/age/host-pq.key /mnt/etc/age/host-pq.key; then
+  echo 'Different age key at /mnt/etc/age/host-pq.key' >&2
+  exit 1
+fi
+install -d -m 0755 /mnt/etc/age
+install -m 0600 /etc/age/host-pq.key /mnt/etc/age/host-pq.key
+install -m 0644 /etc/age/host-pq.pub /mnt/etc/age/host-pq.pub
+
 nixos-install --substituters "" --no-channel-copy --no-root-passwd \
   --root /mnt --system "$TARGET_SYSTEM"
 

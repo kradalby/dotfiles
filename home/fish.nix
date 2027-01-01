@@ -109,20 +109,44 @@
       push = "${pkgs.git}/bin/git push origin -u (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
       yolo = "${pkgs.git}/bin/git push -f origin (${pkgs.git}/bin/git rev-parse --abbrev-ref HEAD)";
 
-      ragenix-update-key = ''
+      # Stores <host>'s post-quantum age recipient (secrets/README.md).
+      age-update-key = ''
         set host $argv[1]
         set hostDash (echo $host | ${pkgs.gnused}/bin/sed 's/\./-/g')
+        # Some hosts refuse root over SSH; the public half is world-readable.
+        set pub (ssh root@$hostDash cat /etc/age/host-pq.pub; or ssh $hostDash cat /etc/age/host-pq.pub)
+        or return
+        # agenix silently skips an empty recipient, which would lock the host out.
+        if not string match -q 'age1pq1*' -- "$pub"
+          echo "$hostDash: no post-quantum recipient" >&2
+          return 1
+        end
+        set out (${pkgs.git}/bin/git rev-parse --show-toplevel)/secrets/pq/$hostDash.pub; or return
+        echo $pub >$out
+        and echo "$out: "(string sub -l 20 -- $pub)…
+      '';
 
-        set sshKey (ssh-keyscan -t ed25519 $host.fap.no | ${pkgs.gnused}/bin/sed 's/.*ssh/ssh/')
-
-        echo "New key: $sshKey"
-
-        set sedString "/$hostDash = \"ssh-ed25519/c\ $hostDash = \"$sshKey\";"
-
-        ${pkgs.gnused}/bin/sed -i $sedString secrets.nix
-
-        ${pkgs.nixfmt}/bin/nixfmt secrets.nix
-        ${pkgs.ragenix}/bin/ragenix --rekey
+      # Re-encrypts every secret, or only the names given, to the recipients in
+      # secrets.nix. The identity and the cleartext stay in RAM where there is a
+      # tmpfs (not on macOS).
+      age-rekey = ''
+        set root (${pkgs.git}/bin/git rev-parse --show-toplevel); or return
+        test -d /dev/shm; and set -lx TMPDIR /dev/shm
+        set -lx TMPDIR (mktemp -d); or return
+        set -lx AGENIX_RULES $root/secrets/secrets.nix
+        op document get age-pq-kradalby --out-file $TMPDIR/id >/dev/null
+        set ids -i $TMPDIR/id
+        test -f ~/.ssh/id_ed25519; and set -a ids -i ~/.ssh/id_ed25519
+        set ret 0
+        if test (count $argv) -eq 0
+          ${pkgs.agenix}/bin/agenix -r $ids; or set ret 1
+        else
+          for f in $argv
+            EDITOR=: ${pkgs.agenix}/bin/agenix -e $f $ids; or set ret 1
+          end
+        end
+        rm -rf $TMPDIR
+        return $ret
       '';
 
       depspush = ''

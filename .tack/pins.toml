@@ -103,8 +103,8 @@ url = "gh:nix-community/nix-index-database"
 [inputs.stable.treefmt-nix]
 url = "gh:numtide/treefmt-nix"
 
-[inputs.stable.ragenix]
-url = "gh:yaxitech/ragenix"
+[inputs.stable.agenix]
+url = "gh:ryantm/agenix"
 
 # Vendor kernel, firmware and bootloader for rpisc and the Pi images; stock
 # nixpkgs has no Pi 5 support (no bcm2712 DTB, u-boot or [pi5] config.txt).

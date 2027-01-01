@@ -8,7 +8,7 @@
 }:
 let
   commonModules = pkgBase: [
-    inputs.ragenix.nixosModules.age
+    inputs.agenix.nixosModules.age
     {
       nixpkgs = {
         inherit overlays;
@@ -42,6 +42,7 @@ in
           { nixpkgs.hostPlatform = arch; }
           inputs.tailscale.nixosModules.default
           (import ../modules/linux.nix)
+          ../common/age-pq.nix
           {
             system.configurationRevision = rev;
           }

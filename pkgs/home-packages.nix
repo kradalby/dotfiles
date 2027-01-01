@@ -131,7 +131,7 @@ in
         nix-init
         nurl
         tack
-        ragenix
+        pkgs.agenix
       ];
     })
 

@@ -725,7 +725,7 @@ in
                 default = null;
                 description = ''
                   Read the repository password from a file.
-                  Used with agenix/ragenix secrets.
+                  Used with agenix secrets.
                 '';
                 example = "/run/agenix/restic-password";
               };

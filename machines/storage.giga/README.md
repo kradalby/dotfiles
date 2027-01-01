@@ -12,6 +12,6 @@ node's tailnet key is gone too, it needs a new join key.
 
 1. Make a "Personal login token" on <https://www.jottacloud.com/web/secure>. It
    works once, so use it nowhere else.
-2. `ragenix --rules secrets/secrets.nix -e secrets/tsrestic-giga-jotta.age`,
+2. `AGENIX_RULES=secrets/secrets.nix agenix -e tsrestic-giga-jotta.age`,
    commit, deploy. The deploy restarts tsrestic.
 3. `journalctl -u tsrestic` must not say `cannot read arrivals`.

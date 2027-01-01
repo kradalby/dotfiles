@@ -189,10 +189,10 @@ the laptop (which has the `gigabuilder` incus remote). `type = virtual-machine`,
 `ipv4.address = 10.68.10.10`; root disk `pool = default` (gigabuilder's vmpool ZFS),
 `size = 80GiB`. Verify nested virt: `incus exec gigabuilder:garnix -- ls -l /dev/kvm`.
 
-### Secrets (ragenix)
+### Secrets (agenix)
 
-Twelve `garnix-*.age` secrets, encrypted to the garnix host key (added as a
-recipient in `secrets/secrets.nix`):
+Twelve `garnix-*.age` secrets, encrypted to the garnix age key (`secrets/pq/garnix.pub`,
+a recipient in `secrets/secrets.nix`):
 
 | secret (`secrets/`)                | how to make it                                           |
 | ---------------------------------- | -------------------------------------------------------- |

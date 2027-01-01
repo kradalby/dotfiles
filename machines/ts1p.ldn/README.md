@@ -57,16 +57,18 @@ secret made for it.
 
 1. Unless only the token leaked, a new host key first. Reinstall the host if
    someone was on it. Else, on the Incus console, stop `ts1p`, delete
-   `/var/lib/ts1p/tsnet`, and replace `/etc/ssh/ssh_host_ed25519_key`.
-2. Put the new public key in `secrets/secrets.nix`, and run
-   `ragenix --rules secrets/secrets.nix -r`. Nothing new may be encrypted before
+   `/var/lib/ts1p/tsnet`, and replace `/etc/ssh/ssh_host_ed25519_key`. The age key too: delete
+   `/etc/age/host-pq.key` and `host-pq.pub`, and run
+   `/run/current-system/activate`, which makes a new pair.
+2. Collect the new age key with `age-update-key ts1p.ldn`, and run
+   `age-rekey`. Nothing new may be encrypted before
    this.
 3. Log the host in with `tailscale up`, from the console, and give the node
    `tag:server` in the Tailscale admin. By hand, because `tofu` used the OAuth
    client you revoked.
 4. A new service account, for the vault `ts1p` only, read and write. Its token,
    and a new single-use auth key for the node `setec-ldn`, go in
-   `ragenix --rules secrets/secrets.nix -e secrets/ts1p-op-token.age`:
+   `AGENIX_RULES=secrets/secrets.nix agenix -e ts1p-op-token.age`:
    `OP_SERVICE_ACCOUNT_TOKEN=...` and `TS_AUTHKEY=...`.
 5. Deploy, and `systemctl restart ts1p` on the host. Now the node `setec-ldn` exists:
    give it `tag:secrets`. Without the tag no grant reaches it.
