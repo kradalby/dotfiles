@@ -3,12 +3,9 @@ let
   hostname = builtins.replaceStrings [ ".fap.no" "." ] [ "" "-" ] config.networking.fqdn;
 in
 {
-  # Forwarding for the gateway role comes with useRoutingFeatures in
-  # common/tailscale.nix; the routes themselves are per host.
   services.tailscale.tags = [
     "tag:backup-client"
     "tag:dev"
-    "tag:gateway"
   ];
 
   # Secondary Tailscale instance: headscale.sandefjordfiber.no.
