@@ -222,6 +222,9 @@
             "storage.ldn" = box.nixosBox {
               arch = "x86_64-linux";
               name = "storage.ldn";
+              modules = with inputs; [
+                tsrestic.nixosModules.default
+              ];
             };
 
             "ts1p.ldn" = box.nixosBox {

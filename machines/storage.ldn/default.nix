@@ -19,6 +19,7 @@ in
 
     ./restic.nix
     ./rest-server.nix
+    ./tsrestic.nix
     ./samba.nix
     ./zfs.nix
   ];
