@@ -79,6 +79,27 @@ in
       # Direct, not through the hub: tsjit must see the device that asks.
       extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
     };
+    # Each is briefed from that repo's own .agents/skills/<role>/SKILL.md.
+    my.ac.permagents = [
+      {
+        repo = "dotfiles";
+        role = "deploy";
+      }
+      {
+        repo = "dotfiles";
+        role = "triage";
+        model = "sonnet";
+      }
+      {
+        repo = "sfiber";
+        role = "deploy";
+      }
+      {
+        repo = "sfiber";
+        role = "triage";
+        model = "sonnet";
+      }
+    ];
     my.agents.extraInstructions = builtins.readFile ./agents.md;
   };
 

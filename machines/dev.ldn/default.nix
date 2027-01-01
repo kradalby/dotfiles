@@ -73,29 +73,8 @@
 
   home-manager.users.kradalby = {
     my.cooklang.recipes = "/home/kradalby/cooklang";
-    # This is the box the fleet is deployed from, so it is the one that wants
-    # standing role agents. Each is briefed from that repo's own
-    # .agents/skills/<role>/SKILL.md, so the rules live with the thing they
-    # act on.
+    # The agents that deploy and triage stand on deploy.giga.
     my.ac.permagents = [
-      {
-        repo = "dotfiles";
-        role = "deploy";
-      }
-      {
-        repo = "dotfiles";
-        role = "triage";
-        model = "sonnet";
-      }
-      {
-        repo = "sfiber";
-        role = "deploy";
-      }
-      {
-        repo = "sfiber";
-        role = "triage";
-        model = "sonnet";
-      }
       # Upstream repo: briefs live in rc/claude/commands/headscale-<role>.md.
       {
         repo = "headscale";

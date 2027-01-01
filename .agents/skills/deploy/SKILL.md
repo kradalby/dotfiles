@@ -22,29 +22,29 @@ is an IP (first deploy, before the host joins tailscale).
 Run from the repo root, as `kradalby`, inside the devShell (direnv). `.` is
 the flake. Everything after `--` goes to `nix build`.
 
-| Task                                               | Command                                                    |
-| -------------------------------------------------- | ---------------------------------------------------------- |
-| Preview a host (copies closure, activates nothing) | `nh os dry-activate . --target-host root@<target>`         |
-| Live switch a remote host                          | `nh os switch . --target-host root@<target>`               |
-| Arm next boot, no unit touched                     | `nh os boot . --target-host root@<target>`                 |
-| Build on the target itself (gigabuilder)           | add `--build-host root@gigabuilder`                        |
-| Bootstrap by IP                                    | `nh os switch . -H <node> --target-host root@<ip>`         |
-| dev.ldn (local)                                    | `nh os switch . -H dev.ldn`                                |
-| Mac (on the Mac)                                   | `nh darwin switch . -H <host>`                             |
-| Mac → remote, build on dev.ldn                     | `rnb --auto -- nh os switch . --target-host root@<target>` |
-| Fresh cache answers                                | append `-- --option narinfo-cache-negative-ttl 0`          |
-| Generations on a host                              | `ssh root@<target> nixos-rebuild list-generations`         |
+| Task                                               | Command                                                         |
+| -------------------------------------------------- | --------------------------------------------------------------- |
+| Preview a host (copies closure, activates nothing) | `nh os dry-activate . --target-host root@<target>`              |
+| Live switch a remote host                          | `nh os switch . --target-host root@<target>`                    |
+| Arm next boot, no unit touched                     | `nh os boot . --target-host root@<target>`                      |
+| Build on the target itself (gigabuilder)           | add `--build-host root@gigabuilder`                             |
+| Bootstrap by IP                                    | `nh os switch . -H <node> --target-host root@<ip>`              |
+| This box                                           | `nh os switch . -H deploy.giga`                                 |
+| Mac (on the Mac)                                   | `nh darwin switch . -H <host>`                                  |
+| Mac → remote, build on gigabuilder                 | `rnb gigabuilder -- nh os switch . --target-host root@<target>` |
+| Fresh cache answers                                | append `-- --option narinfo-cache-negative-ttl 0`               |
+| Generations on a host                              | `ssh root@<target> nixos-rebuild list-generations`              |
 
-Only dev.ldn and dev.giga can deploy, and only while a person allows it. dev.giga
-reaches web.giga alone. Levels:
+Deploys run on deploy.giga, and only while a person allows it. dev.ldn still can,
+for when deploy.giga is down; dev.giga reaches web.giga alone. Levels:
 
-| Target                             | Level        |
-| ---------------------------------- | ------------ |
-| `mcp.giga`                         | `deploy-hub` |
-| `ts1p.giga`, `ts1p.ldn`            | `admin`      |
-| `hermes`, over Incus               | `admin`      |
-| every other host                   | `deploy`     |
-| dev.ldn on itself (`nh os switch`) | none         |
+| Target                                 | Level        |
+| -------------------------------------- | ------------ |
+| `mcp.giga`                             | `deploy-hub` |
+| `ts1p.giga`, `ts1p.ldn`                | `admin`      |
+| `hermes`, over Incus                   | `admin`      |
+| every other host                       | `deploy`     |
+| deploy.giga and dev.ldn, on themselves | none         |
 
 1. Do the preconditions first, so that the time is not spent waiting for CI.
 2. Call `request_access` of the `tsjit` MCP server and say what lands. Show its link to
@@ -54,10 +54,10 @@ reaches web.giga alone. Levels:
 
 A denial is final. Do not look for another way in.
 
-Builds run on the deploying machine (dev.ldn) and fetch from tsnixcache
+Builds run on the deploying machine and fetch from tsnixcache
 (priority 30) and cachix first, via `nix.settings.substituters`. Fleet hosts
 have `max-jobs = 0` and never build, except `buildOnTarget` hosts (dev.ldn,
-dev.giga, gigabuilder). There is no fleet-wide command: deploy host by host in the
+dev.giga, deploy.giga, gigabuilder). There is no fleet-wide command: deploy host by host in the
 Order below.
 
 ## Preconditions
