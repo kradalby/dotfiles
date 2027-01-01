@@ -13,7 +13,6 @@ let
     "-device virtio-net-pci,netdev=n${toString vlan},mac=${mac}"
     ''-netdev vde,id=n${toString vlan},sock="$QEMU_VDE_SOCKET_${toString vlan}"''
   ];
-  mailV6 = "2a03:94e0:ffff:185:243:216:0:96";
   tsMac = "52:54:00:00:05:01";
 
   # Answers with the caller's address.
@@ -67,7 +66,6 @@ let
       (echo [
         25
         80
-        443
       ])
     ];
 in
@@ -156,18 +154,13 @@ pkgs.testers.runNixOSTest {
           [
             "${net.wan.gateway4}/24"
             "2a03:94e0:ffff:185:243:216:0:1/118"
-            "${mailV6}/118"
           ]
           [ "${net.wan6.gateway6}/64" ]
         ]
       )
       (echo [
-        22
         25
         80
-        443
-        465
-        993
       ])
     ];
     boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
@@ -259,24 +252,14 @@ pkgs.testers.runNixOSTest {
         for guest, v4, v6 in (web, "10.60.10.17", "2a03:94e0:200d:10::17"), (agent, "10.60.20.16", "2a03:94e0:200d:20::16"):
             reaches(guest, inet4, 80, public4)
             # Up, and open to others.
-            for port in 80, 443:
-                reaches(net, f"[{v6}]", port)
-                blocked(peer, v4, port)
-                blocked(peer, f"[{v6}]", port)
+            reaches(net, f"[{v6}]", 80)
+            blocked(peer, v4, 80)
+            blocked(peer, f"[{v6}]", 80)
             peer.fail(f"ping -c1 -W3 {v4}")
             peer.fail(f"ping -c1 -W3 {v6}")
         for v6 in "2a03:94e0:200d:f000::ffff", "2a03:94e0:ffff:185:243:216:0:1":
-            for port in 80, 443, 465, 993:
-                blocked(peer, f"[{v6}]", port)
+            blocked(peer, f"[{v6}]", 80)
             peer.fail(f"ping -c1 -W3 {v6}")
-
-    # IPv4 is not covered: there tailscaled's own filter decides.
-    with subtest("exit users reach mail.giga over v6, for mail clients only"):
-        for port in 443, 465, 993:
-            reaches(peer, "[${mailV6}]", port, public6)
-        for port in 22, 25, 80:
-            reaches(gw, "[${mailV6}]", port, public6)
-            blocked(peer, "[${mailV6}]", port)
 
     with subtest("no private network behind the WAN"):
         reaches(gw, "192.168.0.10", 80, public4)

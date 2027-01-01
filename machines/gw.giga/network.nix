@@ -29,8 +29,6 @@ let
     "2a03:94e0:200d::/48"
     "2a03:94e0:ffff:185:243:216::/118"
   ];
-  # mail.kradalby.no, see ../mail.giga/network.nix.
-  mailV6 = "2a03:94e0:ffff:185:243:216:0:96";
 in
 {
   my.wan = wan;
@@ -121,10 +119,6 @@ in
         type filter hook forward priority filter - 1; policy accept;
         ct state { established, related } accept
         meta nfproto ipv6 iifname . oifname != { "tailscale0" . "wan6" } drop comment "v6: exit traffic only"
-        # Mail clients keep the public name while on the exit node. IPv6 only:
-        # tailscaled keeps exit users off the networks attached to gw, and
-        # mail's IPv4 address is on wan0's.
-        iifname "tailscale0" ip6 daddr ${mailV6} tcp dport { 443, 465, 993 } accept comment "mail.giga for mail clients"
         # The masquerade gives exit traffic an address inside our /48, which
         # guests and the host may trust more than the internet.
         iifname "tailscale0" ip6 daddr { ${lib.concatStringsSep ", " privateV6} } drop comment "no private destinations"
