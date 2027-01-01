@@ -220,6 +220,8 @@ with builtins;
   "restic-sfiber-tskey.age".publicKeys = u ++ [ hosts.core-tjoda ];
   # tsrestic's node restic-giga (tag:tsrestic, single-use).
   "tsrestic-giga-tskey.age".publicKeys = u ++ [ hosts.storage-giga ];
+  # tsrestic's node tsrestic-ldn (tag:tsrestic, single-use).
+  "tsrestic-ldn-tskey.age".publicKeys = u ++ [ hosts.storage-ldn ];
   # Jottacloud personal login token, works once.
   "tsrestic-giga-jotta.age".publicKeys = u ++ [ hosts.storage-giga ];
   # tsjit (machines/ts1p.giga/README.md).
