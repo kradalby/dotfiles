@@ -149,9 +149,6 @@
             "dev.oracfurt" = box.nixosBox {
               arch = "aarch64-linux";
               name = "dev.oracfurt";
-              modules = with inputs; [
-                tsidp.nixosModules.default
-              ];
             };
 
             "home.ldn" = box.nixosBox {

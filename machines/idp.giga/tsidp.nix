@@ -14,8 +14,7 @@ in
 
   config = lib.mkMerge [
     {
-      # Off until the state is here: two nodes with one identity fight over it.
-      services.tsidp.enable = false;
+      services.tsidp.enable = true;
 
       # Made by hand (README.md). nofail: the host boots without it.
       fileSystems.${state} = {

@@ -906,11 +906,14 @@ in
           {
             target = "dev-oracfurt";
             targets = [
-              "https://idp.dalby.ts.net/.well-known/openid-configuration"
               "http://cook.dalby.ts.net"
               # cook-mcp has no probe: only the hub may reach it. Watched by
               # MCPHubUpstreamNotConnected and ServiceFailed.
             ];
+          }
+          {
+            target = "idp-giga";
+            targets = [ "https://idp.dalby.ts.net/.well-known/openid-configuration" ];
           }
           {
             # svc:setec, on two hosts. Its own target, so that one site going

@@ -2,9 +2,6 @@
 let
   paths = [
     "/etc/nixos"
-    # tsidp runs with DynamicUser; /var/lib/tsidp is a symlink whose target
-    # is the real state — backing up the symlink stored ~20 bytes.
-    "/var/lib/private/tsidp"
     "/var/lib/cook-server"
     # cook-mcp's cook.md login.
     "/var/lib/cook-mcp"
