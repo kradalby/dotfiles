@@ -902,7 +902,8 @@ in
             targets = [
               "https://idp.dalby.ts.net/.well-known/openid-configuration"
               "http://cook.dalby.ts.net"
-              "https://cook-mcp.dalby.ts.net/status"
+              # cook-mcp has no probe: only the hub may reach it. Watched by
+              # MCPHubUpstreamNotConnected and ServiceFailed.
             ];
           }
           {
