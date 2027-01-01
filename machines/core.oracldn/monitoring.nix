@@ -326,6 +326,7 @@ let
     "restic-tjoda" = "core-tjoda";
     "restic-ldn" = "storage-ldn";
     "restic-giga" = "storage-giga";
+    "tsrestic-ldn" = "storage-ldn";
     "tsjit" = "ts1p-giga";
     "syncthing-tjoda" = "core-tjoda";
     "syncthing-ldn" = "storage-ldn";
@@ -635,8 +636,11 @@ in
       # metric-rename canary live in the backup rules below.
       (scrapeJob "rclone-jotta" [ "core-tjoda:56901" ])
 
-      # tsrestic (Jotta, on storage.giga): tsnet node, /metrics on :80.
-      (scrapeJob "tsrestic" [ "restic-giga:80" ])
+      # tsrestic: tsnet nodes, /metrics on :80.
+      (scrapeJob "tsrestic" [
+        "restic-giga:80"
+        "tsrestic-ldn:80"
+      ])
 
       # tsjit (on ts1p.giga): tsnet node, /metrics on :80.
       (scrapeJob "tsjit" [ "tsjit:80" ])
