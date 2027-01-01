@@ -57,9 +57,20 @@ let
   mcp = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBEoSBxohhwkJpRWi1BqYaNeJXKhKumVYExg/GhiSrD9"
   ];
+  # Opens the fleet after an approval: out of `hosts` and `global`, so that its
+  # key reads only what is named for it. Uncomment with the host key and the files:
+  # secrets-sync fails on a line without one.
+  # deploy = [
+  #   "ssh-ed25519 <host key of deploy.giga>"
+  # ];
 in
 with builtins;
 {
+  # deploy.giga (machines/deploy.giga/README.md).
+  # "deploy-giga-tskey.age".publicKeys = u ++ deploy;
+  # "headscale-sfiber-deploy-giga-preauthkey.age".publicKeys = u ++ deploy;
+  # "restic-deploy-giga-token.age".publicKeys = u ++ deploy;
+
   # Cloudflare zone-edit token: only the DNS-01 ACME hosts (common/acme.nix).
   "cloudflare-token.age".publicKeys = u ++ [
     hosts.core-oracldn
