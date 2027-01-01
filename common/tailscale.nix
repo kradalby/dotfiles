@@ -28,6 +28,21 @@ in
           type = lib.types.listOf lib.types.str;
           default = [ ];
         };
+        acceptRoutes = lib.mkOption {
+          description = ''
+            Whether to use the routes other nodes advertise.
+          '';
+          type = lib.types.bool;
+          default = true;
+        };
+        exitNode = lib.mkOption {
+          description = ''
+            Whether to offer this host as an exit node. Adds tag:exit, which
+            the tailnet policy approves exit nodes by.
+          '';
+          type = lib.types.bool;
+          default = false;
+        };
       };
     };
   };
@@ -58,18 +73,20 @@ in
       # Outbound SOCKS5+HTTP proxy on the module default localhost:1055.
       proxy = "both";
 
+      tags = lib.optional cfg.exitNode "tag:exit";
+
+      # Exit node and routes also when off or empty: tailscaled keeps the last
+      # value of a flag that is left out.
       extraSetFlags = [
         "--ssh=true"
         "--accept-dns=true"
-        "--accept-routes=true"
-        "--advertise-exit-node"
+        "--accept-routes=${lib.boolToString cfg.acceptRoutes}"
+        "--advertise-exit-node=${lib.boolToString cfg.exitNode}"
         "--advertise-connector"
+        "--advertise-routes=${builtins.concatStringsSep "," cfg.advertiseRoutes}"
         "--webclient=true"
         "--hostname=${hostname}"
-      ]
-      ++ lib.optional (
-        (builtins.length cfg.advertiseRoutes) > 0
-      ) "--advertise-routes=${builtins.concatStringsSep "," cfg.advertiseRoutes}";
+      ];
 
       # Also on up: set runs only after the join, and until then the node goes
       # by its OS hostname. Rex serve starts in between and keeps that name.
