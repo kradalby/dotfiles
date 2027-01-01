@@ -66,8 +66,7 @@ in
     domains = [ "ldn.fap.no" ];
   };
 
-  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
-  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   environment.systemPackages = [
     # docker_29 client; the default docker-client (28.5.2) is flagged insecure.

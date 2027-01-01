@@ -32,9 +32,9 @@ in
     ./tmp.nix
   ];
 
-  # Also add work SSH keys
-  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
-  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
+  # The work Mac logs in as kradalby, never as root.
+  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.work;
   users.users.kradalby.linger = true;
 
   security.sudo.extraRules = [

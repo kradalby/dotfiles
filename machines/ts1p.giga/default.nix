@@ -23,8 +23,7 @@ in
   # Not tag:server, which dev.ldn may enter as root (README.md).
   services.tailscale.tags = [ "tag:vault" ];
 
-  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
-  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   # Its own 1Password service account, so one revoked token leaves the other
   # instance working.

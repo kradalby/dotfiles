@@ -40,8 +40,7 @@ in
   # Incus snapshots the whole VM; losing it costs logins, not data.
   services.postgresqlBackup.enable = lib.mkForce false;
 
-  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
-  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   system.stateVersion = "26.11";
 }

@@ -34,8 +34,7 @@ in
   # Not tag:server, which dev.ldn may enter as root (../ts1p.giga/README.md).
   services.tailscale.tags = lib.mkForce [ "tag:vault" ];
 
-  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
-  users.users.kradalby.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby ++ sshKeys.work;
+  users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   age.secrets.ts1p-op-token.file = ../../secrets/ts1p-op-token.age;
   services.ts1p = {
