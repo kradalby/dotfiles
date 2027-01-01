@@ -88,10 +88,8 @@
 
   services.tailscale = {
     exitNode = true;
-    advertiseRoutes = [ "10.66.0.0/16" ];
     tags = [
       "tag:backup-client"
-      "tag:gateway"
       "tag:monitoring"
       "tag:server"
     ];

@@ -72,11 +72,9 @@
 
   services.tailscale = {
     exitNode = true;
-    advertiseRoutes = [ "10.67.0.0/16" ];
     tags = [
       "tag:backup-client"
       "tag:dev"
-      "tag:gateway"
       "tag:server"
       # garnix aarch64 build target — see machines/garnix + the kradalby.no ACL
       # (src tag:garnix -> dst tag:garnix-builder). Also the cache-push identity,
