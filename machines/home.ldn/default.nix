@@ -12,6 +12,7 @@
     ../../common/incus-vm-ldn.nix
 
     ../../common/containers.nix
+    ../../common/ldn-router.nix
     ../../common/tailscale.nix
 
     ./restic.nix
