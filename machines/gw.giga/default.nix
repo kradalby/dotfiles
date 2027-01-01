@@ -22,6 +22,8 @@ in
   };
 
   services.tailscale = {
+    # network.nix decides what exit users reach.
+    exitNode = true;
     # tag:relay carries the tailscale.com/cap/relay grant.
     tags = [
       "tag:relay"
@@ -30,13 +32,13 @@ in
     ];
     # mkForce, not an append: tailscale set rejects a repeated flag, so the
     # common defaults cannot be overridden one by one. A gateway whose segments
-    # are not on the tailnet advertises nothing and must not pick up tailnet
-    # routes over its own segments.
+    # are not on the tailnet advertises no routes to them and must not pick up
+    # tailnet routes over its own segments.
     extraSetFlags = lib.mkForce [
       "--ssh=true"
       "--accept-dns=true"
       "--accept-routes=false"
-      "--advertise-exit-node=false"
+      "--advertise-exit-node=true"
       "--advertise-connector=false"
       "--webclient=true"
       "--hostname=gw-giga"
