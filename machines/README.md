@@ -22,7 +22,7 @@
 | [`rpisc`](rpisc)                   | moves, Raspberry Pi  | 2 service     | none seen on the tailnet                                | Pi on Wi-Fi, serves nothing yet   | `deploy`           |
 | [`dev.ldn`](dev.ldn)               | Leiden, core.ldn     | 3 pool        | `deployer`, `dev`, `server`                             | dev box with agents               | `deploy`           |
 | [`dev.giga`](dev.giga)             | Gigahost, core.giga  | 3 pool        | `dev`, `server`                                         | dev box with agents               | `deploy`           |
-| [`hermes`](hermes)                 | Gigahost, core.giga  | 3 pool        | `assistant`                                             | assistant that reads the web      | `admin`, by Incus  |
+| [`hermes`](hermes)                 | Gigahost, core.giga  | 3 pool        | `assistant`                                             | assistant that reads the web      | `deploy`           |
 | [`gigabuilder`](gigabuilder)       | Gigahost, bare metal | 3 pool        | `builder`, `incus`, `server`, `smtp`                    | builder, binary cache, mail relay | `deploy`           |
 | [`garnix`](garnix)                 | gigabuilder guest    | 3 pool        | `garnix`, `server`                                      | CI                                | `deploy`           |
 
