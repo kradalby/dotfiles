@@ -15,7 +15,7 @@ let
   # `{ url; }` or `{ command; args; }`.
   servers =
     lib.optionalAttrs cfg.hub (
-      lib.mapAttrs' (g: _: lib.nameValuePair "hub-${g}" { url = "${hub.url}/mcp/${g}"; }) hub.groups
+      lib.genAttrs' cfg.hubGroups (g: lib.nameValuePair "hub-${g}" { url = "${hub.url}/mcp/${g}"; })
       // {
         # Drives a browser on this machine, so it stays local.
         playwright = {
@@ -82,6 +82,11 @@ in
     work = lib.mkEnableOption "work MCP scope, without personal-tailnet servers";
     # Only hosts with grants on tag:mcp-gate in the tailnet policy can use the hub.
     hub = lib.mkEnableOption "the personal MCP hub";
+    hubGroups = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum (lib.attrNames hub.groups));
+      default = lib.attrNames hub.groups;
+      description = "Hub groups to register: the ones the tailnet policy grants this host.";
+    };
     extraServers = lib.mkOption {
       type = lib.types.attrsOf lib.types.attrs;
       default = { };
