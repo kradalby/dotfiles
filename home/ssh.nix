@@ -31,9 +31,7 @@ in
         HostName = "%handefjordfiber.no";
         User = "root";
         Port = 22;
-        ProxyJump = "core.terra.fap.no";
       };
-      "*.terra" = fapRoot;
       "*.tjoda" = fapRoot;
       "*.ldn" = fapRoot;
       "*.oracldn" = fapRoot;
