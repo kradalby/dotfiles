@@ -8,6 +8,8 @@ let
   hostname = builtins.replaceStrings [ ".fap.no" "." ] [ "" "-" ] config.networking.fqdn;
 in
 {
+  imports = [ ./exit-guard.nix ];
+
   # Extend the upstream Tailscale submodule with convenience options
   # for tags and route advertisement. These translate to extraSetFlags
   # and extraUpFlags automatically.
