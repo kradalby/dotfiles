@@ -18,8 +18,10 @@ Run in this order.
 1. [ ] Move the remaining clients:
    - `dev.oracfurt` keeps `max-jobs` (set today in its `garnix-builder.nix`;
      without it `buildOnTarget` in [`lib/box.nix`](../../lib/box.nix) gives 0).
-   - `dev.oracfurt` and kratail2's rosetta VM push to tsnixcache as
-     `tag:garnix-builder`. Both move to `tag:cache-pusher`.
+   - `dev.oracfurt` pushes to tsnixcache as `tag:garnix-builder`. It moves to
+     `tag:cache-pusher`.
+   - kratail2's rosetta VM has no tailnet node. If it comes back, it joins as
+     a new node with `tag:cache-pusher`.
 2. [ ] tsnixcache's listener leaves the bridge and the `incusbr0` wait unit goes
        (the service `requires` it). Deploy, reboot, verify the cache on both
        tailnets.
