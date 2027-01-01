@@ -33,6 +33,7 @@ time is up. The two apps never talk to each other.
 | -------------------------------------- | -------------------------------------- | ------------------------------------- | ------------------------------------- |
 | kradalby on a phone, Mac or Windows PC | everything, also the hub's dashboard   |                                       |                                       |
 | dev.ldn, dev.giga                      | `dev`, `research`, `personal`, `infra` | `picnic-write`, `cook-write`          | `github-write`, `kvm-*`               |
+| deploy.giga                            | `dev`, `infra`                         |                                       | `kvm-*`, under its own level `kvm`    |
 | Hermes                                 | `dev`, `research`, `personal`, `mail`  | `picnic-write`, `cook-write`, `infra` | `mail-write`, `github-write`, `kvm-*` |
 
 `mail-write` can send mail. For Hermes it must only ever stand in a grant with a
