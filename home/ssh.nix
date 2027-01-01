@@ -26,6 +26,7 @@ in
       "*".ForwardAgent = isWorkstation;
       "devl" = kradalbyLogin "dev.ldn.fap.no";
       "devg" = kradalbyLogin "dev-giga.dalby.ts.net";
+      "depg" = kradalbyLogin "deploy-giga.dalby.ts.net";
       "devf" = kradalbyLogin "dev.oracfurt.fap.no";
       "*.s" = {
         HostName = "%handefjordfiber.no";
@@ -42,6 +43,8 @@ in
       "kradalby-llm".ForwardAgent = false;
       # The laptop's agent opens root on the fleet; this box must not deploy.
       "devg dev-giga*".ForwardAgent = false;
+      # Root there needs an approval, which a forwarded agent would go around.
+      "depg deploy-giga*".ForwardAgent = false;
 
       # Tailscale configuration
       "bunny*".User = "ubuntu";

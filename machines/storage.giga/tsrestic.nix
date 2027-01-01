@@ -45,6 +45,7 @@ in
         keep.within = "7d";
       };
       core-oracldn = host "f553137cb49962eeb9f01cb958dfcf95";
+      deploy-giga = host "b4af3099e21de22948628bd6f7fdba94";
       dev-giga = host "d285c069cc970daa5bea235e39bbfddb";
       dev-ldn = host "24265df668ee1063b968320aa77677cf";
       dev-oracfurt = host "531e044d80bba9c63ec9d1ff2dd12c96";

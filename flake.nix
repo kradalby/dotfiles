@@ -287,6 +287,15 @@
               buildOnTarget = true;
             };
 
+            # Deploys the fleet and applies tofu, on core.giga (IncusOS).
+            "deploy.giga" = box.nixosBox {
+              arch = "x86_64-linux";
+              homeBase = home-manager;
+              name = "deploy.giga";
+              # Assembles what CI does not push: previews and dev shells.
+              buildOnTarget = true;
+            };
+
             # Storage VM on core.giga (IncusOS): the restic server for Jottacloud.
             "storage.giga" = box.nixosBox {
               arch = "x86_64-linux";
