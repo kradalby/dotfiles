@@ -94,6 +94,27 @@ in
       # Direct, not through the hub: tsjit must see the device that asks.
       extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
     };
+    # Each role is briefed from that repo's own .agents/skills/<role>/SKILL.md.
+    my.ac.permagents = [
+      {
+        repo = "dotfiles";
+        role = "deploy";
+      }
+      {
+        repo = "dotfiles";
+        role = "triage";
+        model = "sonnet";
+      }
+    ];
+    # infrastructure has no role: tofu is applied by hand, per module. It is
+    # worked on continuously, so its agent stands beside the dotfiles agents.
+    my.ac.mainSessions = [
+      {
+        repo = "infrastructure";
+        session = "dotfiles";
+        tab = "infra";
+      }
+    ];
     my.agents.extraInstructions = builtins.readFile ./agents.md;
   };
 
