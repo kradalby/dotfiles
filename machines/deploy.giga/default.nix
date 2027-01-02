@@ -37,7 +37,7 @@ in
 
   # The profile also serves the Syncthing GUI on the tailnet. It has no login and
   # can add a folder anywhere, so here it stays on loopback.
-  services.tailscale.services = lib.mkForce { };
+  my.syncthingVips = lib.mkForce { };
 
   # Its own token and key, so that either can be revoked alone.
   services.setec-secrets.github-token.secret = lib.mkForce "github/deploy-giga/token";

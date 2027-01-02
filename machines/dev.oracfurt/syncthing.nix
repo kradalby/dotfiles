@@ -8,6 +8,8 @@ let
   cfg = import ../../metadata/syncthing.nix;
 in
 {
+  imports = [ ../../common/syncthing-vip.nix ];
+
   services.syncthings = {
     personal = {
       enable = true;
@@ -87,24 +89,13 @@ in
     22001
   ];
 
-  services.tailscale.services.syncthing-dev-oracfurt = {
-    endpoints = {
-      "tcp:80" = "http://127.0.0.1:8384";
-      # tcp:443 has no TLS termination — Tailscale VIP bug (tailscale/tailscale#19724, #18381); consumers use http. TODO(kradalby): revert when fixed.
-      "tcp:443" = "http://127.0.0.1:8384";
-    };
-  };
-
-  # The cooklang recipe-sync syncthing instance (backs the cook-server app)
-  # gets its own VIP so its scrape target and ACL grant are self-documenting.
-  services.tailscale.services.syncthing-cooklang = {
-    endpoints = {
-      "tcp:80" = "http://127.0.0.1:8385";
-      # tcp:443 has no TLS termination — Tailscale VIP bug (tailscale/tailscale#19724, #18381); consumers use http. TODO(kradalby): revert when fixed.
-      # Must be served: services.tf registers this VIP with tcp:443, and a VIP
-      # that leaves a declared port unserved is never distributed to the
-      # tailnet (`tailscale whois` on its address: peer not found).
-      "tcp:443" = "http://127.0.0.1:8385";
+  # The cooklang instance, which backs the cook-server app, has its own service so
+  # that its scrape target and its grant are separate.
+  my.syncthingVips = {
+    syncthing-dev-oracfurt = { };
+    syncthing-cooklang = {
+      gui = 8385;
+      metrics = 8395;
     };
   };
 }

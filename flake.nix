@@ -492,6 +492,7 @@
           zfs-setec-move = (import ./checks/zfs-setec.nix { inherit pkgs; }).move;
           headscales = import ./checks/headscales.nix { inherit pkgs inputs; };
           exit-guard = import ./checks/exit-guard.nix { inherit pkgs inputs; };
+          syncthing-vip = import ./checks/syncthing-vip.nix { inherit pkgs inputs; };
           mcphub = import ./checks/mcphub.nix { inherit pkgs; };
           listen-addr = import ./checks/listen-addr.nix {
             inherit pkgs;
