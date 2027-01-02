@@ -1,6 +1,5 @@
 # Dev boxes drive each other's Rex: a full shell as kradalby, both ways.
-# The tailnet policy (infrastructure/tailscale) decides which boxes connect:
-# dev.oracfurt has tag:dev too, and is not one of them.
+# The tailnet policy (infrastructure/tailscale) names the boxes that connect.
 { config, lib, ... }:
 let
   rex = import ../../metadata/rex.nix;

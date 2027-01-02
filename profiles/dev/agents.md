@@ -10,6 +10,11 @@
 - Same user, same work. Sync code through git, not `rex cp`.
 - Its rights are not yours. Refused here? Ask me, never go through the other box.
 
+### Fleet
+
+- No deploy, `tofu` or Incus from here. Merge, then ask the `dotfiles:deploy` agent on deploy.giga.
+- Firing alerts: `ALERTS{alertstate="firing"}` on `http://prom`. Alertmanager does not answer here.
+
 ### Scratch
 
 - `/tmp` shares the root disk. One disposable directory per task. Remove it when done.

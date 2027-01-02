@@ -5,7 +5,8 @@ let
   # folder encrypted (from core.tjoda/storage.ldn via
   # common/syncthing-storage.nix's mirrorDevice), and darwin has no agenix to
   # hold the passphrase anyway, so keep it out of the plain device list here.
-  syncDevices = lib.filter (d: d != "storage.bassan") (
+  # dev.oracfurt-cooklang only takes cooklang-recipes.
+  syncDevices = lib.filter (d: d != "storage.bassan" && d != "dev.oracfurt-cooklang") (
     builtins.attrNames config.services.syncthing.devices
   );
   macosIgnorePatterns = [

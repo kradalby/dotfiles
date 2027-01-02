@@ -41,6 +41,10 @@ let
     (lib.filter (d: d != "storage.bassan" && d != "dev.oracfurt-cooklang") allDevices) ++ mirrorDevice;
 in
 {
+  imports = [ ./syncthing-vip.nix ];
+
+  my.syncthingVips.${tailscaleService} = { };
+
   services = {
     syncthings.storage = {
       enable = true;
@@ -62,14 +66,6 @@ in
           devices = if name == "kradalby - Sync" then syncDevices else storageDevices;
           type = "sendreceive";
         }) cfg.storageFolders;
-      };
-    };
-
-    tailscale.services.${tailscaleService} = {
-      endpoints = {
-        "tcp:80" = "http://127.0.0.1:8384";
-        # tcp:443 has no TLS termination — Tailscale VIP bug (tailscale/tailscale#19724, #18381); consumers use http. TODO(kradalby): revert when fixed.
-        "tcp:443" = "http://127.0.0.1:8384";
       };
     };
   };

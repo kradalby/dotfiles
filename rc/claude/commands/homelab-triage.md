@@ -14,6 +14,11 @@ curl -s 'http://alertmanager/api/v2/alerts?silenced=false&inhibited=false&active
 curl -s -G http://prom/api/v1/query --data-urlencode query@- <<< 'up == 0'
 ```
 
+Alertmanager answers only on deploy.giga, krair and core.oracldn: it has no login, so
+reach would also be the right to silence an alert. On a dev box ask Prometheus for
+`ALERTS{alertstate="firing"}`. That list also holds the silenced and inhibited alerts,
+so it is longer. Skip the steps for silences and inhibited alerts there.
+
 Feed PromQL on stdin (`query@-`). Inline `--data-urlencode "query=..."`
 gets mangled by nested shell quoting.
 

@@ -38,7 +38,7 @@ After the first boot, as `kradalby`. Each login is made here, never copied:
    `restic-backups-<site>` once and restore one file from each.
 6. `curl -sI http://127.0.0.1:8384/ | grep -i syncthing-id`: the Syncthing
    device ID. Put it in `metadata/syncthing.nix`, then deploy the peers:
-   core.tjoda, storage.ldn, dev.oracfurt, dev.ldn and the Macs. Each refuses this box until then.
+   core.tjoda, storage.ldn, dev.ldn and the Macs. Each refuses this box until then.
 
 ## Repair
 

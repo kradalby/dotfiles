@@ -330,7 +330,6 @@ let
     "syncthing-tjoda" = "core-tjoda";
     "syncthing-ldn" = "storage-ldn";
     "syncthing-bassan" = "storage-bassan";
-    "syncthing-dev-oracfurt" = "dev-oracfurt";
     "syncthing-cooklang" = "dev-oracfurt";
     "go.dalby.ts.net" = "core-oracldn";
     "setec-ldn.dalby.ts.net" = "ts1p-ldn";
@@ -769,12 +768,10 @@ in
       (scrapeJob "prometheus" [ "localhost:9090" ])
       (scrapeJob "alertmanager" [ "localhost:9093" ])
 
-      # Syncthing native metrics via the GUI tailscale services
-      # (insecureAdminAccess, no creds). :81 on dev-oracfurt is the cooklang
-      # instance. This scrape is itself the liveness check.
+      # Syncthing native metrics. Port 80 of each service answers /metrics alone
+      # (common/syncthing-vip.nix). This scrape is itself the liveness check.
       (scrapeJob "syncthing" (
         [
-          "syncthing-dev-oracfurt:80"
           "syncthing-cooklang:80"
           "syncthing-ldn:80"
           "syncthing-tjoda:80"

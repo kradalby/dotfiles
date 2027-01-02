@@ -17,7 +17,7 @@ Recipients for `hosts.dev-giga`, besides `global`: `restic-dev-giga-token.age`,
 `headscale-sfiber-dev-giga-preauthkey.age`.
 
 1. Before the first closure, a fresh single-use key for each headscale network.
-   From the repo root on dev.ldn, then commit. ragenix accepts empty input, so
+   From the repo root on deploy.giga, then commit. ragenix accepts empty input, so
    `put` refuses an empty key:
 
    ```sh
@@ -27,10 +27,11 @@ Recipients for `hosts.dev-giga`, besides `global`: `restic-dev-giga-token.age`,
    ```
 
 2. After the first closure, the tailnet: the shared join key carries only
-   `tag:server`, and a key must carry every tag the node asks for. From dev.ldn:
+   `tag:server`, and a key must carry every tag the node asks for. From deploy.giga,
+   with levels `tofu` and `admin`:
 
    ```sh
-   authkey kradalby -tags tag:server,tag:backup-client,tag:dev | incus exec core-giga:dev --env PATH=/run/current-system/sw/bin -- sh -c 'umask 077; cat > /run/agenix/tailscale-preauthkey; systemctl restart tailscaled-autoconnect'
+   authkey kradalby -tags tag:backup-client,tag:dev | incus exec core-giga:dev --env PATH=/run/current-system/sw/bin -- sh -c 'umask 077; cat > /run/agenix/tailscale-preauthkey; systemctl restart tailscaled-autoconnect'
    ```
 
 3. Only if the restic repositories are gone: `restic-tjoda init`,
