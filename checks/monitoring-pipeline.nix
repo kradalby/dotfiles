@@ -383,6 +383,7 @@ pkgs.testers.runNixOSTest {
         ("dev", "core-giga"),
         ("ts1p", "core-giga"),
         ("storage", "core-giga"),
+        ("deploy", "core-giga"),
     }, guests
     daemon = [
         (a["labels"]["alertname"], hit["path"])
