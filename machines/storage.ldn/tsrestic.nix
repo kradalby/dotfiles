@@ -7,7 +7,6 @@
   services.tsrestic = {
     enable = true;
     settings.tailnets.home = {
-      # restic-ldn is the name of the rest-server.
       hostname = "tsrestic-ldn";
       cap = "kradalby.no/cap/tsrestic";
       ops = true;
@@ -16,8 +15,7 @@
     };
     authKeyFiles.home = config.age.secrets.tsrestic-ldn-tskey.path;
 
-    # The rest-server on the same files knows no hold: while it runs, prune
-    # only what none of its clients write.
+    # Test repository, which monitoring reads. No host's data.
     prune.probe = {
       tailnet = "home";
       store = "ldn";

@@ -19,7 +19,6 @@ in
     ../../common/syncthing-storage.nix
 
     ./restic.nix
-    ./rest-server.nix
     ./tsrestic.nix
     ./samba.nix
     ./zfs.nix

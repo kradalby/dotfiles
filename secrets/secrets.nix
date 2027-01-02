@@ -94,7 +94,7 @@ with builtins;
   "restic-gigabuilder-token.age".publicKeys = u ++ [ hosts.gigabuilder ];
   "restic-web-giga-token.age".publicKeys = u ++ [ hosts.web-giga ];
   # No host: opens the archive of the old Proton mail, tagged `final`, in proton.ldn.fap.no on
-  # restic-ldn and restic-tjoda, and 0a34993f7d8bc0ca467f779ff7889903 on Jotta.
+  # storage.ldn and core.tjoda, and 0a34993f7d8bc0ca467f779ff7889903 on Jotta.
   "restic-proton-ldn-token.age".publicKeys = u;
 
   # Syncthing: shared encryption passphrase for the untrusted offsite mirror

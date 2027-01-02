@@ -86,8 +86,8 @@ in
       )
       // {
         # The restic repo lives at /storage/restic, a directory on the parent
-        # `storage` dataset (not its own dataset), so snapshot the parent to make
-        # it recoverable after a client wipes it (rest-server is --no-auth).
+        # `storage` dataset (not its own dataset), so snapshot the parent: root
+        # here can still wipe it, and tsrestic prunes only after a recent one.
         # Lean template: the parent holds only the repo dir, whose weekly
         # repacks would pin churn under longer retention.
         "storage" = {
