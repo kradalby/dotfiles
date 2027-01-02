@@ -8,7 +8,9 @@
 let
   # Command suffix to setec secret.
   tokens = {
-    # Read and write: juanfont/headscale and kradalby/headscale.
+    # For pull requests at juanfont/headscale: a fine-grained token cannot open
+    # one in another owner's repo. Classic, so it also writes to every other
+    # public repo of kradalby.
     hs-all = "github/hs-all/token";
     # Read and write: juanfont/headscale only.
     hs-up = "github/hs-up/token";

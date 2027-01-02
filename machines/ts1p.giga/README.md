@@ -68,10 +68,35 @@ every level, so give it no other scope and use it nowhere else.
 Nothing is backed up. After losing `/var/lib/tsjit`, make a new tailnet key.
 Requests are lost at a restart; open access is not, because Tailscale holds it.
 
+## Writing a secret
+
+Every `put`, `activate` and `delete` needs the tsjit level `secrets-write`, from your
+own devices too. Ask on one device and approve on another: the device that asks
+cannot answer. What each box may write is in the policy.
+
+tsjit down: set the attribute yourself, from the infrastructure repo on your own
+device. It ends by itself after 30 minutes.
+
+```sh
+token=$(curl -s -d "client_id=$TAILSCALE_OAUTH_CLIENT_ID" \
+  -d "client_secret=$TAILSCALE_OAUTH_CLIENT_SECRET" \
+  https://api.tailscale.com/api/v2/oauth/token | jq -r .access_token)
+node=$(curl -s -H "Authorization: Bearer $token" \
+  https://api.tailscale.com/api/v2/tailnet/-/devices |
+  jq -r '.devices[] | select(.name == "krair.dalby.ts.net") | .nodeId')
+curl -sS -H "Authorization: Bearer $token" \
+  "https://api.tailscale.com/api/v2/device/$node/attributes/custom:jitSecretsWrite" \
+  --json "$(jq -n '{value: true, expiry: (now + 1800 | todate)}')"
+```
+
+setec down: the value is in the 1Password vault `ts1p`, to read. An edit there
+rotates nothing: ts1p keeps the versions in `ts1p-meta`.
+
 ## After you rotate a secret
 
 Each host has its own cache, so the standby can still hold the old value. Flush
-both, with an account that has the `delete` grant:
+both, from your own device under level `secrets-write`. The level on deploy.giga and
+the dev boxes has no `delete`, and is refused:
 
 ```sh
 for node in setec-giga setec-ldn; do

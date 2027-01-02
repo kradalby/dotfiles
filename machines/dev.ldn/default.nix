@@ -60,6 +60,8 @@
   my.dev.claudeLogin = true;
   my.dev.ownSigningKey = true;
 
+  services.setec-secrets.github-token.secret = "github/dev-ldn/token";
+
   # Offsite repo name on Jotta — house convention, nothing host-identifying
   # on the provider side.
   services.restic.jobs.jotta.targetHost = "24265df668ee1063b968320aa77677cf";

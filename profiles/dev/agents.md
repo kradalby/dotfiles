@@ -4,6 +4,12 @@
 - Git worktrees live in `~/worktrees`. Ask before removing unsaved work.
 - New repo of mine: add it to `profiles/dev/repos.nix` in dotfiles. Every dev box clones it on its next deploy.
 
+### GitHub
+
+- `gh` and `git` use this box's token: listed `kradalby` repos, no settings, no secrets.
+- Pull request at `juanfont/headscale`: push to the fork, then `gh-hs-all pr create`. Nothing else with `gh-hs-all`: it writes every public repo.
+- `gh pr checks` fails on a private repo: the token cannot read checks. Use `garnixlogs`, or `gh run list --commit <sha>`.
+
 ### Other dev box
 
 - `rex hosts` lists it. `rex -S <host> ls`, `capture` and `send` read and drive its sessions. New work there: `/rex-handover`.

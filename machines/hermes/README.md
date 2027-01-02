@@ -25,7 +25,7 @@ infra credentials.
 - VNC does not go through Serve: the proxy's buffers fill with stale frames.
 
 Tailnet: you → 22/443/5900/7443/7717/8642 and UDP 32768-60999 (TailRemote video),
-monitoring → 9100/9558. Hermes → setec (`claude/kradalby/oauth-token` only),
+monitoring → 9100/9558. Hermes → setec (`claude/hermes/oauth-token` only),
 `tag:idp`, `tag:tsjit`, `tag:mcp-gate`, plus `tag:cache` from a broad grant. All
 hub groups and `tsjit` are `trust: full`: tsjit limits access,
 not a prompt per call.
@@ -85,7 +85,8 @@ in='incus exec core-giga:hermes --env PATH=/run/current-system/sw/bin --'
 - Logs: `sudo -iu hermes journalctl --user -u hermes-agent -f`.
 - Update: `tack update hermes-agent hermes-official-plugins`; keep
   `_config_version` in `machines/kradalby-llm` in step.
-- Claude token: rotate `claude/kradalby/oauth-token` in setec; fetched hourly.
+- Claude token: its own, from `claude setup-token`. Rotate `claude/hermes/oauth-token`
+  in setec; fetched hourly.
 - idp down: `plugins.disabled = [ "basic" ]` hides the password login still in
   `hermes-env.age`; drop it and deploy.
 - Backups: restic (`restic.nix`) hourly to tjoda/ldn/jotta: sqlite dumps of

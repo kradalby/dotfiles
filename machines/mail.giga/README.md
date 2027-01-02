@@ -349,7 +349,7 @@ refuses while `stalwart-old` or `stalwart-new` exists: finish the cleanup of tha
 move, step 6. Never destroy a `stalwart-old` without kradalby's word.
 
 `move-store.sh` stops at the first error and destroys nothing. In bash, from
-dev.ldn:
+your own machine, with level `secrets-write` open for every `setec` write below:
 
 ```sh
 export SETEC_SERVER=https://setec.dalby.ts.net
@@ -381,8 +381,7 @@ move() { ssh root@mail-giga bash -s -- "$@" <machines/mail.giga/move-store.sh; }
 6. Later, in this order: `zfs destroy -r rpool/data/stalwart-old`; every `@move-`
    snapshot, also from attempts that failed, since sanoid never prunes them; and
    the old key version with `setec delete-version`, since `tag:mail` can read
-   every version. dev.ldn may not delete: do that from your own machine. Incus
-   snapshots on core-giga hold the old store longer.
+   every version. Incus snapshots on core-giga hold the old store longer.
 
    ```sh
    zfs list -Ho name -t snapshot rpool/data/stalwart | grep @move-
