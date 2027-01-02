@@ -7,6 +7,7 @@
 ### GitHub
 
 - `gh` and `git` use this box's token: listed `kradalby` repos, no settings, no secrets.
+- No token here opens a pull request in another owner's repo, `juanfont/headscale` included. Push the branch to the fork, then give me `https://github.com/<owner>/<repo>/compare/main...kradalby:<branch>?expand=1`.
 - `gh pr checks` fails on a private repo: the token cannot read checks. Use `garnixlogs`, or `gh run list --commit <sha>`.
 
 ### Other dev box
