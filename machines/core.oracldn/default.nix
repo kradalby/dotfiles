@@ -28,7 +28,7 @@
     ./freshrss.nix
     ./litestream.nix
     ./mail-roundtrip.nix
-    ./remote-syslog.nix
+    ./loki.nix
 
     ./headscale.nix
     ./umami.nix
