@@ -1,5 +1,5 @@
 # No SSH key for GitHub on the herd: kradalby and juanfont repos go over HTTPS
-# with a token from setec, and commits are signed with a shared key from setec.
+# with tokens from setec, and commits are signed with a shared key from setec.
 # Other owners keep SSH and need a key on the host.
 {
   config,
@@ -8,16 +8,19 @@
   ...
 }:
 let
-  token = config.services.setec-secrets.github-token.path;
+  secrets = config.services.setec-secrets;
+  token = secrets.github-token.path;
 
   # Reads the file on every call, so git works in units with no login
   # environment and a rotated token needs no restart. Silent when the file is
   # missing, so the next helper (gh) answers.
-  gitCredential = pkgs.writeShellScript "git-credential-setec" ''
-    [ "$1" = get ] && [ -r ${token} ] || exit 0
-    echo username=x-access-token
-    echo "password=$(cat ${token})"
-  '';
+  gitCredential =
+    file:
+    pkgs.writeShellScript "git-credential-setec" ''
+      [ "$1" = get ] && [ -r ${file} ] || exit 0
+      echo username=x-access-token
+      echo "password=$(cat ${file})"
+    '';
 
   githubHttps =
     owner:
@@ -35,12 +38,9 @@ in
   options.my.dev.ownSigningKey = lib.mkEnableOption "signing with the host's own ~/.ssh/id_ed25519 instead of the shared herd key";
 
   config = {
-    # Classic token, scopes `repo` and `workflow`: a fine-grained one cannot
-    # reach juanfont, and pushes that touch workflow files need the second.
-    services.setec-secrets.github-token = {
-      secret = "github/kradalby/dev-token";
-      owner = "kradalby";
-    };
+    # Fine-grained, one per box: the host names the secret. Listed repos only,
+    # and no push that touches a workflow file.
+    services.setec-secrets.github-token.owner = "kradalby";
 
     # One key shared by the herd. Registered at GitHub by hand (`gh api
     # user/ssh_signing_keys`): the terraform provider has no resource for it.
@@ -63,18 +63,19 @@ in
         # Owner paths only: any other GitHub URL keeps the host's own gh login.
         # Git reads these after the plain github.com entry, so the reset holds.
         credential =
-          lib.genAttrs
-            [
-              "https://github.com/kradalby"
-              "https://github.com/juanfont"
-            ]
-            (_: {
+          lib.mapAttrs
+            (_: file: {
               helper = [
                 "" # drop inherited helpers
-                "${gitCredential}"
+                "${gitCredential file}"
                 "${lib.getExe pkgs.gh} auth git-credential"
               ];
-            });
+            })
+            {
+              "https://github.com/kradalby" = token;
+              # A fine-grained token of one owner cannot reach another.
+              "https://github.com/juanfont" = secrets.github-token-hs-up.path or token;
+            };
 
         commit.gpgsign = true;
         gpg.format = "ssh";

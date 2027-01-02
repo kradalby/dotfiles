@@ -30,6 +30,8 @@
   # The fleet runs what the cache signs, so only dev.ldn and CI may push.
   services.tsnixcache-client.watch.enable = lib.mkForce false;
 
+  services.setec-secrets.github-token.secret = "github/dev-giga/token";
+
   # Code only: no personal files on a rented box.
   services.syncthings.personal.enable = lib.mkForce false;
 
