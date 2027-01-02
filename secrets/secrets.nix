@@ -231,10 +231,7 @@ with builtins;
   "krapage-env.age".publicKeys = u ++ [ hosts.web-giga ];
 
   # WIFI
-  "ldn-wifi.age".publicKeys = u ++ [
-    hosts.dev-ldn
-    hosts.rpi5-ldn
-  ];
+  "ldn-wifi.age".publicKeys = u ++ [ hosts.rpi5-ldn ];
 
   # nefit-homekit
   "nefit-homekit-env.age".publicKeys = u ++ [ hosts.home-ldn ];
