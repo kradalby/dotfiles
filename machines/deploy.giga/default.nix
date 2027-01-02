@@ -42,8 +42,6 @@ in
   # Its own token and key, so that either can be revoked alone.
   services.setec-secrets.github-token.secret = lib.mkForce "github/deploy-giga/token";
   my.dev.ownSigningKey = true;
-  # A login brings the account's mail, calendar and files to every agent.
-  my.ai.claude.disableClaudeAiConnectors = true;
 
   # Offsite repo name on Jotta: opaque, nothing host-identifying on the
   # provider side.
@@ -73,6 +71,8 @@ in
   environment.systemPackages = [ pkgs.incus ];
 
   home-manager.users.kradalby = {
+    # A login brings the account's mail, calendar and files to every agent.
+    my.ai.claude.disableClaudeAiConnectors = true;
     imports = [ ../../home/ac.nix ];
     my.packages.ai.codex = true;
     my.mcp = {
