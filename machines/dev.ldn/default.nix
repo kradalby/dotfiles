@@ -39,7 +39,6 @@
   # the hub: tsjit must see the device that asks.
   home-manager.users.kradalby.my.mcp.extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
 
-  # Keeps Remote Control and the claude.ai connectors.
   swapDevices = lib.mkForce [
     {
       device = "/swapfile";
@@ -57,6 +56,7 @@
     max-free = 100 * 1024 * 1024 * 1024;
   };
 
+  # Keeps Remote Control.
   my.dev.claudeLogin = true;
   my.dev.ownSigningKey = true;
 

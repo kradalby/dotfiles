@@ -62,5 +62,7 @@ in
     my.packages.ai.codex = true;
     my.mcp.hub = true;
     my.agents.extraInstructions = builtins.readFile ./agents.md;
+    # They open the account's mail, calendar and files with no approval.
+    my.ai.claude.disableClaudeAiConnectors = true;
   };
 }
