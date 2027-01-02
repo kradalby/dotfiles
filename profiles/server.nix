@@ -19,6 +19,7 @@
       restic
       rclone
       smartmontools
+      dix # nh runs it on the target to list what a deploy changes
     ]
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       usbutils
