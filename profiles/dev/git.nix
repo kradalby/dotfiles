@@ -38,8 +38,8 @@ in
   options.my.dev.ownSigningKey = lib.mkEnableOption "signing with the host's own ~/.ssh/id_ed25519 instead of the shared herd key";
 
   config = {
-    # Fine-grained, one per box: the host names the secret. Listed repos only,
-    # and no push that touches a workflow file.
+    # Fine-grained, one per box: the host names the secret. It reaches listed
+    # kradalby repos only: README.md.
     services.setec-secrets.github-token.owner = "kradalby";
 
     # One key shared by the herd. Registered at GitHub by hand (`gh api
