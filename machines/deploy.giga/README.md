@@ -13,7 +13,12 @@ Rights are in the tailnet policy, under `tag:deploy` (infrastructure
 GitHub token. The owner, the work Mac as `kradalby` and the Rex apps may enter.
 No other host may.
 
-`~/Sync` is the one way in for data: Syncthing shares it with the dev boxes, which
+It enters `dev.ldn` and `dev.giga` through Rex, as `kradalby`, with no level: triage
+hands work to `dotfiles:sessions` on each box and reads its answer. Their port is 7298,
+which admits this box by its tag. What it reads there is not trusted, see
+[`agents.md`](agents.md).
+
+`~/Sync` is the other way in for data: Syncthing shares it with the dev boxes, which
 can write to it. Syncthing here dials out, so no other box needs a port on it.
 
 ## Bootstrap
