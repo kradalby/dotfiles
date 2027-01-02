@@ -31,6 +31,11 @@ in
     };
   };
 
+  # Management is tailnet-only: dev.ldn and its agents share this LAN. The way in
+  # without the tailnet is `incus exec core-ldn:ts1p`.
+  services.openssh.openFirewall = lib.mkForce false;
+  networking.firewall.allowedUDPPortRanges = lib.mkForce [ ];
+
   # Not tag:server, which dev.ldn may enter as root (../ts1p.giga/README.md).
   services.tailscale.tags = lib.mkForce [ "tag:vault" ];
 
