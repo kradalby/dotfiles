@@ -2,7 +2,7 @@
 
 ## GitHub tokens
 
-Each token is fine-grained, on kradalby's account, and has no expiry. kradalby makes
+One fine-grained token per box, on kradalby's account, with no expiry. kradalby makes
 them and puts them in setec; an agent never handles a value. Repositories,
 permissions and a link that fills in GitHub's form are in `docs/github-tokens.md` of
 the infrastructure repo.
@@ -11,18 +11,24 @@ the infrastructure repo.
 | -------------------------- | --------------------------------------------------- |
 | `github/dev-ldn/token`     | dev.ldn: `git` and `gh`                             |
 | `github/dev-giga/token`    | dev.giga: `git` and `gh`                            |
-| `github/hs-fork/token`     | dev.ldn, dev.giga: `gh-hs-fork`                     |
+| `github/hs-all/token`      | dev.ldn, dev.giga: `gh-hs-all`, see below           |
 | `github/deploy-giga/token` | [deploy.giga](../../machines/deploy.giga)           |
 | `github/hs-up/token`       | dev.ldn, dev.giga: `gh-hs-up`, pushes to `juanfont` |
 
 `github/hs-up/token` belongs to the account `juanfont`: rotate it from there.
 
+`github/hs-all/token` is the exception: a classic token, scope `public_repo`, kept by
+decision. Agents open pull requests at `juanfont/headscale`, and a fine-grained token
+cannot do that in another owner's repository. It is the broadest GitHub credential on
+a dev box: it writes to every public repository of kradalby, and the scope covers
+collaborators too. Use it for those pull requests only.
+
 ### Limits
 
 - A token acts as kradalby. What it may write, it may also merge: only the rules on
   the default branch stop a push.
-- It reaches repositories of one owner. Other public repositories are read-only.
-- A new repository is closed until it is added to the token at GitHub.
+- A fine-grained token reaches repositories of one owner. Other public repositories are read-only.
+- A new repository is closed to a fine-grained token until it is added at GitHub.
 - GitHub removes a token that nothing used for a year, also one with no expiry.
 
 ### Rotate one
@@ -33,7 +39,8 @@ own device:
 1. After a leak, first delete the token at
    <https://github.com/settings/personal-access-tokens>, then make it again from its
    link. Otherwise open it there and choose "Regenerate token", which keeps its
-   repositories and permissions. Either way the old value stops, and the box cannot
+   repositories and permissions. The classic token is at
+   <https://github.com/settings/tokens>: scope `public_repo`, nothing more. Either way the old value stops, and the box cannot
    push until step 4.
 2. Open level `secrets-write`, then store the value. `setec put` asks for it, so it
    stays out of the shell history:
@@ -48,7 +55,7 @@ own device:
 4. On each box that uses it: `sudo systemctl start setec-secrets`. Its log must not
    say "fetch failed". No restart: `git` and `gh` read the file on every call.
 5. Prove it on the box. A private repository, since anyone can read a public one; for
-   `gh-hs-fork`, `gh-hs-fork api user --jq .login`:
+   `github/hs-all/token`, `gh-hs-all api user --jq .login` instead:
 
    ```sh
    gh api repos/kradalby/infrastructure --jq .full_name

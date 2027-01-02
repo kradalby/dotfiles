@@ -7,6 +7,7 @@
 ### GitHub
 
 - `gh` and `git` use this box's token: listed `kradalby` repos, no settings, no secrets.
+- Pull request at `juanfont/headscale`: push to the fork, then `gh-hs-all pr create`. Nothing else with `gh-hs-all`: it writes every public repo.
 - `gh pr checks` fails on a private repo: the token cannot read checks. Use `garnixlogs`, or `gh run list --commit <sha>`.
 
 ### Other dev box
