@@ -8,7 +8,7 @@
 let
   # Command suffix to setec secret.
   tokens = {
-    # Read and write: juanfont/headscale and kradalby/headscale.
+    # Classic `public_repo`: read and write on every public repo of the account.
     hs-all = "github/hs-all/token";
     # Read and write: juanfont/headscale only.
     hs-up = "github/hs-up/token";
