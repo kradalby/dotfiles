@@ -30,6 +30,11 @@ let
     host: inputs.self.nixosConfigurations.${host}.config.systemd.services ? codex-remote-control
   ) allHosts;
   devHosts = lib.concatStringsSep "|" devHostList;
+  acWebHosts = lib.filter (
+    host:
+    inputs.self.nixosConfigurations.${host}.config.home-manager.users.kradalby.systemd.user.services
+      ? ac-web
+  ) devHostList;
   # A dev host advertises its syncthing VIP only while syncthing runs.
   syncthingDevHosts = lib.filter (
     host:
@@ -933,7 +938,7 @@ in
         ++ map (host: {
           target = host;
           targets = [ "http://${host}:8846" ]; # ac-web
-        }) devHostList
+        }) acWebHosts
         ++ [
           {
             target = "home-ldn";
