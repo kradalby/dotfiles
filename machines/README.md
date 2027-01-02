@@ -31,6 +31,7 @@
 - A host never enters one of a lower tier number without a person's approval.
 - Nothing enters `deploy.giga` but the owner, the work Mac as `kradalby`, and the
   owner's Rex apps.
+- `deploy.giga` enters the dev boxes through Rex, as `kradalby`. They never enter it.
 - A level is asked for on the box that uses it, in tsjit, and ends by itself.
 
 ## Levels of `deploy.giga`
