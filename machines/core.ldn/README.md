@@ -8,11 +8,10 @@ with no mirror. When it drops off the bus, all of it stops at once.
 
 ## Logs
 
-`core.oracldn` receives syslog from hypervisors
-([`remote-syslog.nix`](../core.oracldn/remote-syslog.nix)) into
-`/var/log/remote/<tailnet address>.log`. Senders are listed in
-[`metadata/remote-syslog.nix`](../../metadata/remote-syslog.nix), and need
-`tag:incus` for the grant.
+IncusOS hosts send syslog to Loki on `core.oracldn`. How to read it, and who can:
+[`loki.md`](../core.oracldn/loki.md). A new sender needs a line in
+[`metadata/remote-syslog.nix`](../../metadata/remote-syslog.nix), and `tag:incus`
+for the grant.
 
 Turn it on for a host; the address is core.oracldn on the tailnet, and IncusOS
 takes no name. This replaces the host's whole logging config:
@@ -20,16 +19,38 @@ takes no name. This replaces the host's whole logging config:
 ```sh
 incus query -X PUT core-ldn:/os/1.0/system/logging \
   -d '{"config":{"syslog":{"address":"100.74.41.5:514","protocol":"udp","log_format":"rfc5424"}}}'
-ssh root@core-oracldn tail -f /var/log/remote/100.125.212.85.log
 ```
 
 Turn it off: the same call with `{"config":{}}`.
 
 **It does not record the boot disk dying.** journald waits for the dead disk, and
 both IncusOS options, `syslog` and `journal_upload`, read from journald. In a VM
-whose NVMe controller was killed, neither sent one `nvme` line. A program in RAM
-that sent `/dev/kmsg` over UDP sent them, and the receiver takes that format
-too. Syslog does help with a panic, OOM or hang while the disk still works.
+whose NVMe controller was killed, neither sent one `nvme` line. Syslog does help
+with a panic, OOM or hang while the disk still works.
+
+### Kernel log without the disk
+
+[`kmsg-syslog`](../../pkgs/kmsg-syslog) fills that gap: one program, locked in
+RAM, that reads `/dev/kmsg` and sends it to the same place. IncusOS runs nothing
+but Incus guests, so it is a container. It is privileged and uses the host's
+network, because the guests' network may be gone by then. In
+`checks.x86_64-linux.kmsg-syslog` it still sends after its own disk is dead.
+
+```sh
+nix build .#nixosConfigurations.dev-ldn.pkgs.kmsg-syslog.image
+incus image import result core-ldn: --alias kmsg-syslog
+incus create core-ldn:kmsg-syslog core-ldn:kmsg-syslog --no-profiles --storage local \
+  -c security.privileged=true -c boot.autostart=true \
+  -c raw.lxc=lxc.net.0.type=none -c environment.KMSG_SYSLOG_ADDR=100.74.41.5:514
+incus config device add core-ldn:kmsg-syslog kmsg unix-char source=/dev/kmsg path=/dev/kmsg
+incus start core-ldn:kmsg-syslog
+```
+
+It sends the whole kernel buffer when it starts, so Loki shows those lines at the
+start time. The number in front of each line is the time since boot. With syslog
+on as well, each kernel line arrives twice.
+
+Remove it: `incus delete --force core-ldn:kmsg-syslog`.
 
 ## SSD firmware update
 
