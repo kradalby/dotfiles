@@ -7,6 +7,7 @@
   imports = [
     ../../profiles/dev
     ../../common/incus-vm-ldn.nix
+    ../../common/rnb-build-target.nix
   ];
 
   networking = {
