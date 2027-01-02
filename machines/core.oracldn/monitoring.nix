@@ -330,7 +330,6 @@ let
     "syncthing-tjoda" = "core-tjoda";
     "syncthing-ldn" = "storage-ldn";
     "syncthing-bassan" = "storage-bassan";
-    "syncthing-dev-oracfurt" = "dev-oracfurt";
     "syncthing-cooklang" = "dev-oracfurt";
     "go.dalby.ts.net" = "core-oracldn";
     "setec-ldn.dalby.ts.net" = "ts1p-ldn";
@@ -773,7 +772,6 @@ in
       # (common/syncthing-vip.nix). This scrape is itself the liveness check.
       (scrapeJob "syncthing" (
         [
-          "syncthing-dev-oracfurt:80"
           "syncthing-cooklang:80"
           "syncthing-ldn:80"
           "syncthing-tjoda:80"
