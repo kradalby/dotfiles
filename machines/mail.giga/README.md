@@ -409,8 +409,9 @@ After a reboot, or a lost connection once
 
 ## Restore
 
-Any site works; the path names the site. In bash, from dev.ldn. Pick the newest
-snapshot from before the damage; `latest` may already hold it:
+Any site works; the path names the site. In bash, from deploy.giga,
+under level `deploy`. Pick the newest snapshot from before the damage; `latest` may
+already hold it:
 
 ```sh
 ssh root@mail-giga restic-tjoda snapshots

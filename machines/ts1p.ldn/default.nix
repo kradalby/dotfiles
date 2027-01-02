@@ -36,7 +36,7 @@ in
   services.openssh.openFirewall = lib.mkForce false;
   networking.firewall.allowedUDPPortRanges = lib.mkForce [ ];
 
-  # Not tag:server, which dev.ldn may enter as root (../ts1p.giga/README.md).
+  # Not tag:server, which level `deploy` opens (../ts1p.giga/README.md).
   services.tailscale.tags = lib.mkForce [ "tag:vault" ];
 
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;

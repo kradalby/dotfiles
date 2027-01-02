@@ -173,7 +173,7 @@
               arch = "x86_64-linux";
               homeBase = home-manager;
               name = "dev.ldn";
-              # Builds the fleet's deploys.
+              # Agents build locally.
               buildOnTarget = true;
             };
 
