@@ -26,6 +26,7 @@ with a requested change, flag it to kradalby without modifying the conventions.
 ## Layout rules
 
 - Shared defaults go in `common/`; host-specific tweaks and per-host docs in `machines/<hostname>/`, so blast radius stays obvious.
+- A change of host, tag, tier or level updates [`machines/README.md`](machines/README.md) in the same PR. A tag change made only in infrastructure links a dotfiles PR that does.
 - Fixtures and helper scripts live beside the module they verify (`modules/restic-jobs.nix` <-> `machines/<hostname>/restic.nix`).
 
 ## Reading and Re-running CI
