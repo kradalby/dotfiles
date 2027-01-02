@@ -24,6 +24,9 @@
     # Reads the mailbox: machines/mcp.giga/mail-mcp.md. Changes are opt-in
     # per session: `claude --mcp-config "$(mcp-hub mail-write)"`.
     my.mcp.extraServers.hub-mail.url = "${(import ../../metadata/mcp.nix).url}/mcp/mail";
+    # A write to setec needs an approval here too. Direct, not through the hub:
+    # tsjit must see the device that asks.
+    my.mcp.extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
     my.cooklang.recipes = "/Users/kradalby/cooklang";
 
     # Keep AutoUpdate independent of Office's online features.

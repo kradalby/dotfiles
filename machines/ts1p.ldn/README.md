@@ -83,7 +83,9 @@ secret made for it.
 ## Replace every secret in the vault
 
 - At its source first, then `setec put <name>` and
-  `setec activate <name> <version>`. Not in the 1Password app: ts1p keeps the
+  `setec activate <name> <version>`, under
+  [level `secrets-write`](../ts1p.giga/README.md#writing-a-secret). Not in the
+  1Password app: ts1p keeps the
   versions in `ts1p-meta`, and an edit of `value` changes nothing.
 - Not so for a ZFS key: activated too early, it locks the store at the next
   reboot. It needs a new dataset first:
