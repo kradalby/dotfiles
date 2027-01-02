@@ -488,6 +488,10 @@
             inherit pkgs;
             inherit (pkgs) lib;
           };
+          host-table = import ./checks/host-table.nix {
+            inherit pkgs;
+            inherit (pkgs) lib;
+          };
           # Fail if any host exposes an exporter/service that nothing scrapes.
           monitoring-coverage = import ./checks/monitoring-coverage { inherit pkgs self; };
           inference = import ./checks/inference.nix { inherit pkgs self inputs; };
