@@ -47,6 +47,16 @@ in
   # provider side.
   services.restic.jobs.jotta.targetHost = "b4af3099e21de22948628bd6f7fdba94";
 
+  # Here, not as `--option`: nix ignores those from a user it does not trust, and
+  # kradalby is not one.
+  nix.settings = {
+    # A system and its units say "never substitute", so every deploy would
+    # build them again although the cache has them.
+    always-allow-substitutes = true;
+    # A path asked for before CI pushed it must not stay "missing".
+    narinfo-cache-negative-ttl = 0;
+  };
+
   # Every target is a tailnet name, and the tailnet proves which host answers.
   # An agent has no terminal to confirm a new key. A changed key still fails.
   programs.ssh.extraConfig = "StrictHostKeyChecking accept-new";
