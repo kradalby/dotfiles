@@ -60,6 +60,13 @@ in
   home-manager.users.kradalby = {
     imports = [ ../../home/ac.nix ];
     my.packages.ai.codex = true;
+    # Each dev host manages its own agent tabs.
+    my.ac.permagents = [
+      {
+        repo = "dotfiles";
+        role = "sessions";
+      }
+    ];
     my.mcp.hub = true;
     my.agents.extraInstructions = builtins.readFile ./agents.md;
     # They open the account's mail, calendar and files with no approval.
