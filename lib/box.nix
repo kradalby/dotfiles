@@ -31,7 +31,7 @@ in
       name,
       modules ? [ ],
       # Default off: nodes don't build (max-jobs = 0 below). A host that
-      # builds opts back in with buildOnTarget = true; dev.ldn builds deploys.
+      # builds opts back in with buildOnTarget = true; deploy.giga builds deploys.
       buildOnTarget ? false,
     }:
     nixpkgs.lib.nixosSystem {

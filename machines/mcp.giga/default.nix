@@ -22,7 +22,7 @@ in
   # ARC cap for this guest's RAM (common/incus-zfs.nix).
   boot.kernelParams = [ "zfs.zfs_arc_max=536870912" ];
 
-  # Own join key and tags: never tag:server, which dev.ldn may enter as root.
+  # Own join key and tags: never tag:server, which level `deploy` opens.
   age.secrets.tailscale-preauthkey.file = lib.mkForce ../../secrets/mcp-giga-tskey.age;
   services.tailscale.tags = [
     "tag:vault"

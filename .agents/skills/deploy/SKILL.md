@@ -22,29 +22,32 @@ is an IP (first deploy, before the host joins tailscale).
 Run from the repo root, as `kradalby`, inside the devShell (direnv). `.` is
 the flake. Everything after `--` goes to `nix build`.
 
-| Task                                               | Command                                                    |
-| -------------------------------------------------- | ---------------------------------------------------------- |
-| Preview a host (copies closure, activates nothing) | `nh os dry-activate . --target-host root@<target>`         |
-| Live switch a remote host                          | `nh os switch . --target-host root@<target>`               |
-| Arm next boot, no unit touched                     | `nh os boot . --target-host root@<target>`                 |
-| Build on the target itself (gigabuilder)           | add `--build-host root@gigabuilder`                        |
-| Bootstrap by IP                                    | `nh os switch . -H <node> --target-host root@<ip>`         |
-| dev.ldn (local)                                    | `nh os switch . -H dev.ldn`                                |
-| Mac (on the Mac)                                   | `nh darwin switch . -H <host>`                             |
-| Mac → remote, build on dev.ldn                     | `rnb --auto -- nh os switch . --target-host root@<target>` |
-| Fresh cache answers                                | append `-- --option narinfo-cache-negative-ttl 0`          |
-| Generations on a host                              | `ssh root@<target> nixos-rebuild list-generations`         |
+deploy.giga asks the caches anew each time and takes every path they have, by its own
+nix settings. No `--option` is needed, and nix would ignore it: `kradalby` is not a
+trusted user there. On a Mac he is: append `-- --option narinfo-cache-negative-ttl 0`.
 
-Only dev.ldn and dev.giga can deploy, and only while a person allows it. dev.giga
-reaches web.giga alone. Levels:
+| Task                                               | Command                                                         |
+| -------------------------------------------------- | --------------------------------------------------------------- |
+| Preview a host (copies closure, activates nothing) | `nh os dry-activate . --target-host root@<target>`              |
+| Live switch a remote host                          | `nh os switch . --target-host root@<target>`                    |
+| Arm next boot, no unit touched                     | `nh os boot . --target-host root@<target>`                      |
+| Build on the target itself (gigabuilder)           | add `--build-host root@gigabuilder`                             |
+| Bootstrap by IP                                    | `nh os switch . -H <node> --target-host root@<ip>`              |
+| This box                                           | `nh os switch . -H deploy.giga`                                 |
+| Mac (on the Mac)                                   | `nh darwin switch . -H <host>`                                  |
+| Mac → remote, build on gigabuilder                 | `rnb gigabuilder -- nh os switch . --target-host root@<target>` |
+| Generations on a host                              | `ssh root@<target> nixos-rebuild list-generations`              |
 
-| Target                             | Level        |
-| ---------------------------------- | ------------ |
-| `mcp.giga`                         | `deploy-hub` |
-| `ts1p.giga`, `ts1p.ldn`            | `admin`      |
-| `hermes`, over Incus               | `admin`      |
-| every other host                   | `deploy`     |
-| dev.ldn on itself (`nh os switch`) | none         |
+Deploys run on deploy.giga, and only while a person allows it. dev.ldn still can,
+for when deploy.giga is down; dev.giga reaches web.giga alone. Levels:
+
+| Target                                 | Level        |
+| -------------------------------------- | ------------ |
+| `mcp.giga`                             | `deploy-hub` |
+| `ts1p.giga`, `ts1p.ldn`                | `admin`      |
+| `hermes` from dev.ldn, over Incus      | `admin`      |
+| every other host                       | `deploy`     |
+| deploy.giga and dev.ldn, on themselves | none         |
 
 1. Do the preconditions first, so that the time is not spent waiting for CI.
 2. Call `request_access` of the `tsjit` MCP server and say what lands. Show its link to
@@ -54,11 +57,15 @@ reaches web.giga alone. Levels:
 
 A denial is final. Do not look for another way in.
 
-Builds run on the deploying machine (dev.ldn) and fetch from tsnixcache
+On deploy.giga, tofu has its own level, `tofu`. The `incus/` root of infrastructure
+also needs `admin`: its provider talks to the Incus servers. So do the Incus remotes,
+which that root needs before its first plan (`machines/deploy.giga/README.md`).
+
+Builds run on the deploying machine and fetch from tsnixcache
 (priority 30) and cachix first, via `nix.settings.substituters`. Fleet hosts
 have `max-jobs = 0` and never build, except `buildOnTarget` hosts (dev.ldn,
-dev.giga, gigabuilder). There is no fleet-wide command: deploy host by host in the
-Order below.
+dev.giga, deploy.giga, gigabuilder). There is no fleet-wide command: deploy host by
+host in the Order below.
 
 ## Preconditions
 
@@ -86,7 +93,7 @@ evidence, not guesses:
 
     ssh root@<node> nixos-version --json | jq -r .configurationRevision
     git log --oneline <that rev>..HEAD
-    nh os dry-activate . --target-host root@<target> -- --option narinfo-cache-negative-ttl 0
+    nh os dry-activate . --target-host root@<target>
 
 The commit range is what is actually landing. A host tens of commits behind is
 not a one-service deploy — it lands the whole backlog, including deliberate
@@ -94,12 +101,16 @@ deletions made months ago.
 
 `dry-activate` builds, copies the closure and prints which units the switch would
 stop, restart and reload; it activates nothing. That list picks the method
-per host (see Execute). Any `building '…'` line for a real package is a cache
-miss — stop it and find out why rather than let dev.ldn build it. dev.ldn
-cannot build arm at all; `--build-host root@dev-oracfurt` is the native arm
-builder when the cache cannot help. `narinfo-cache-negative-ttl 0` matters: without it dev.ldn
-reuses a "not in cache" answer cached before CI finished pushing, for up to
-an hour, and builds what tsnixcache already has.
+per host (see Execute). On deploy.giga any `building '…'` line is a cache
+miss — stop it and find out why. dev.ldn always builds units and config files
+itself, so there only a real package counts. dev.ldn also reuses a "not in cache"
+answer from before CI finished pushing, for up to an hour, and then builds what
+tsnixcache already has. Neither box can build arm at all;
+`--build-host root@dev-oracfurt` is the native arm builder when the cache cannot help.
+
+nh also lists the packages that change. It needs `dix` on the target, so a host
+without it, or one that gets it with this deploy, shows no list: use
+`nix store diff-closures` as in Execute step 2.
 
 ## Execute
 
@@ -108,8 +119,8 @@ One host at a time. Wait for Verify to pass before starting the next.
 Pick the method from the host's dry-activate output:
 
 - **tailscaled (or systemd-networkd) not in the stop/restart list** — live
-  `nh os switch . --target-host root@<target> -- --option narinfo-cache-negative-ttl 0`. No
-  reboot; a kernel change waits in the boot entry for a later one.
+  `nh os switch . --target-host root@<target>`. No reboot; a kernel change waits
+  in the boot entry for a later one.
 - **tailscaled restarts** — steps 1–3 below: `nh os boot`, read the diff,
   reboot. Typical when a host is behind a nixpkgs bump.
 
@@ -120,7 +131,7 @@ Capture the baseline first — Verify depends on it:
       --no-legend | awk "{print \$1}" | grep -v @ \
       | xargs -r -I{} sh -c "systemctl is-active --quiet {} || echo {}" | sort'
 
-1.  `nh os boot . --target-host root@<target> -- --option narinfo-cache-negative-ttl 0`
+1.  `nh os boot . --target-host root@<target>`
     — idempotent: yes; self-severing: no. Pushes the closure and arms the next boot. Touches no running unit.
 
     A nixpkgs bump replaces nearly every path, so the target briefly holds two
@@ -176,17 +187,18 @@ option.
    target. Check before queueing it, not after the push hangs.
 2. **arm64** — `core.oracldn`, `dev.oracfurt`, `rpisc`. Only after the
    `ci.yml` run for `HEAD` succeeded.
-3. **dev.ldn** — after approval. Last, because it is the sole builder: hosts
-   get `max-jobs = 0` from `lib/box.nix` unless they set `buildOnTarget`, so
-   they need it up. `dev.oracfurt` is the exception — it forces
+3. **dev.ldn, dev.giga** — after approval: a switch can end the agents' sessions.
+4. **deploy.giga** — last, on itself, after approval. The other hosts get
+   `max-jobs = 0` from `lib/box.nix` unless they set `buildOnTarget`, so they
+   need it up. `dev.oracfurt` is the exception — it forces
    `max-jobs = "auto"` to serve as garnix's aarch64 builder.
 
 ### Per-host
 
-- **dev.ldn** is this workstation. `ssh root@dev-ldn` is SSH-to-self and is
+- **deploy.giga** is this box. `ssh root@deploy-giga` is SSH-to-self and is
   refused; that is correct, not drift. Deploy it locally, as `kradalby` (nh
   refuses to run as root and calls sudo itself):
-  `nh os switch . -H dev.ldn -- --option narinfo-cache-negative-ttl 0`. The gated nh puts
+  `nh os switch . -H deploy.giga`. The gated nh puts
   `/run/wrappers/bin` first, so it finds the setuid sudo rather than the plain
   one in `sw/bin`. If activation ever dies on `must be owned by uid 0`, the
   devShell is serving a stale nh — `rm -rf .direnv`, because nix-direnv
@@ -327,7 +339,8 @@ Ask before these, and only these. Everything else proceeds.
 
 - **Every reboot.** Execute step 3 does not run until the human says so.
 - Any finding from the Execute step-2 closure-diff list.
-- Deploying `dev.ldn` at all — it is the builder the rest of the fleet needs.
+- Deploying `dev.ldn` or `dev.giga` at all — agents work there.
+- Deploying `deploy.giga` at all — it builds for the fleet, and you run on it.
 - Deploying `core.tjoda` at all — no hands, no console, and it is the only
   host at that site, so every reboot is one-way. It also advertises
   `10.62.0.0/16` into the tailnet, so while it is down nothing at Tjodalyng is
@@ -346,5 +359,5 @@ Ask before these, and only these. Everything else proceeds.
   not (no askpass). Use root.
 - `nh os switch` on a cold cache can outrun a tool-call timeout. Run it in
   the workspace's shell pane and watch, not inline.
-- `rnb --auto -- nh os switch . --target-host root@<target>` builds on dev.ldn
-  from a Mac. On dev.ldn itself `rnb` is not needed: it is the builder.
+- From krair, when deploy.giga is down:
+  `rnb gigabuilder -- nh os switch . --target-host root@<target>`.
