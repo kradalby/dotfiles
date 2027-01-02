@@ -17,13 +17,10 @@
   # keeps that error small, and the agent herd needs the guard.
   services.earlyoom.enable = true;
 
-  # Merges with the tags of profiles/dev.
-  services.tailscale.tags = [ "tag:server" ];
-
   # Its own key: the profile's file is shared with gigabuilder and core.tjoda.
   age.secrets.headscale-sfiber-client-preauthkey.file = lib.mkForce ../../secrets/headscale-sfiber-dev-giga-preauthkey.age;
 
-  # Agents here ask a person before they deploy or change something. Direct, not
+  # Agents here ask a person before they change something. Direct, not
   # through the hub: tsjit must see the device that asks.
   home-manager.users.kradalby.my.mcp.extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
 

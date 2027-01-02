@@ -35,7 +35,14 @@
     "net.ipv6.conf.all.use_tempaddr" = 0;
   };
 
-  # Agents here ask a person before they enter a vault host. Direct, not through
+  # Never tag:server, which common/incus-vm-ldn.nix gives: a deploy approval opens
+  # every server, and a dev box is not one.
+  services.tailscale.tags = lib.mkForce [
+    "tag:backup-client"
+    "tag:dev"
+  ];
+
+  # Agents here ask a person before they change something. Direct, not through
   # the hub: tsjit must see the device that asks.
   home-manager.users.kradalby.my.mcp.extraServers.tsjit.url = "https://tsjit.dalby.ts.net:8443/mcp";
 
