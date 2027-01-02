@@ -73,6 +73,8 @@ in
 
   rnb = callGo ./rnb { };
 
+  kmsg-syslog = callGo ../kmsg-syslog { };
+
   rustic-wrapper = callGo ../rustic-wrapper { };
 
   p3-controller = callGo ../p3-controller { };
