@@ -178,7 +178,7 @@ in
   # Long-lived `claude setup-token` token. setec's restartUnits only reaches
   # system units; the wrapper above rereads the file instead.
   services.setec-secrets.claude-hermes = {
-    secret = "claude/kradalby/oauth-token";
+    secret = "claude/hermes/oauth-token";
     owner = "hermes";
   };
 
