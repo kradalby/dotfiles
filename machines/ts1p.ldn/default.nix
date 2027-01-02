@@ -34,6 +34,9 @@ in
   # Not tag:server, which dev.ldn may enter as root (../ts1p.giga/README.md).
   services.tailscale.tags = lib.mkForce [ "tag:vault" ];
 
+  # Root here controls setec; its owner uses SSH or the Incus console.
+  services.rex.loginServer.enable = false;
+
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   age.secrets.ts1p-op-token.file = ../../secrets/ts1p-op-token.age;
