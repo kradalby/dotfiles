@@ -39,8 +39,8 @@ in
       "*.oracfurt" = fapRoot;
 
       "kradalby-llm".ForwardAgent = false;
-      # The laptop's agent opens root on the fleet; this box must not deploy.
-      "devg dev-giga*".ForwardAgent = false;
+      # The laptop's agent opens root on the fleet; these boxes must not deploy.
+      "devl dev.ldn* dev-ldn* devg dev-giga* devf dev.oracfurt* dev-oracfurt*".ForwardAgent = false;
       # Root there needs an approval, which a forwarded agent would go around.
       "depg deploy-giga*".ForwardAgent = false;
 
