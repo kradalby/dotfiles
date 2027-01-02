@@ -52,11 +52,12 @@ in
 
   services.restic.jobs = {
     tjoda = mkJob "tjoda";
-    # Through tsrestic on storage.ldn, which refuses to delete. No prune until
-    # the rest-server on the same files is off: it knows no hold.
+    # Through tsrestic on storage.ldn, which refuses to delete: it prunes by its
+    # own rules when this host asks.
     ldn = mkJob "ldn" // {
       repository = "rest:http://tsrestic-ldn.dalby.ts.net/ldn/hermes.fap.no/";
       pruneOpts = [ ];
+      serverPrune = true;
     };
     # Through tsrestic on storage.giga, which refuses to delete: it prunes by its
     # own rules when this host asks. Opaque repo name: nothing host-identifying
