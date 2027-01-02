@@ -4,7 +4,10 @@
   # realisation here over SSH (incusbr0 is trusted, so no extra firewall rule),
   # builds in the sandbox, and populates the host store tsnixcache serves. The
   # nix-ssh build user + trusted key are shared with dev.oracfurt (aarch64).
-  imports = [ ../../common/garnix-build-target.nix ];
+  imports = [
+    ../../common/garnix-build-target.nix
+    ../../common/rnb-build-target.nix
+  ];
 
   # Confine builds to cores 4-31, leaving 0-3 for the co-located garnix VM
   # (pinned there in ~/git/infrastructure). Without this, offloaded builds starve
