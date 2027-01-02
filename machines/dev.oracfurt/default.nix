@@ -68,6 +68,7 @@
   my.ociGateway = {
     enable = true;
     gatewayAddress = "10.67.0.2";
+    web = false;
   };
 
   services.tailscale = {

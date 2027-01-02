@@ -19,6 +19,12 @@ in
       description = "This gateway's address on the site subnet (SSH forward target), e.g. 10.66.0.2.";
     };
 
+    web = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Open HTTP and HTTPS on the WAN.";
+    };
+
     extraUDPPorts = lib.mkOption {
       type = lib.types.listOf lib.types.port;
       default = [ ];
@@ -55,17 +61,19 @@ in
       # mkForce: gateway machines pin their WAN surface — module-contributed
       # global opens (openFirewall) must not widen it. Interface-scoped opens
       # (the tailscale0 exporter pattern) are unaffected.
-      allowedTCPPorts = lib.mkForce [
-        22 # SSH
-        80 # HTTP
-        443 # HTTPS
-      ];
+      allowedTCPPorts = lib.mkForce (
+        [
+          22 # SSH
+        ]
+        ++ lib.optionals cfg.web [
+          80 # HTTP
+          443 # HTTPS
+        ]
+      );
 
       allowedUDPPorts = lib.mkForce (
-        [
-          443 # HTTPS
-          config.services.tailscale.port
-        ]
+        [ config.services.tailscale.port ]
+        ++ lib.optional cfg.web 443 # HTTPS
         ++ cfg.extraUDPPorts
       );
 
