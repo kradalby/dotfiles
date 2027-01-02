@@ -133,7 +133,6 @@ let
   # Restic REST server Tailscale service names
   resticHosts = [
     "restic-tjoda"
-    "restic-ldn"
     # "restic-terra"
   ];
 
@@ -324,7 +323,6 @@ let
   vipBacking = {
     "s3-tjoda" = "core-tjoda";
     "restic-tjoda" = "core-tjoda";
-    "restic-ldn" = "storage-ldn";
     "restic-giga" = "storage-giga";
     "tsrestic-ldn" = "storage-ldn";
     "tsjit" = "ts1p-giga";
@@ -956,14 +954,19 @@ in
       #   }
       # ])
 
-      # tsrestic's test repository, so through grant, server, Jotta login and
-      # Jotta. Only 200 will do: 403 is no grant, 502 and 503 are no Jotta. Its
-      # own interval, because each probe asks Jotta.
+      # tsrestic's test repository, so through grant, server and storage,
+      # which on storage.giga is Jotta behind a login. Only 200 will do: 403 is no
+      # grant, 502 and 503 are no storage. Its own interval, because each probe
+      # there asks Jotta.
       (
         (probeJobT "tsrestic-probe" "http_inference" [
           {
             target = "storage-giga";
             targets = [ "http://restic-giga.dalby.ts.net/jotta/probe/config" ];
+          }
+          {
+            target = "storage-ldn";
+            targets = [ "http://tsrestic-ldn.dalby.ts.net/ldn/probe/config" ];
           }
         ])
         // {
@@ -2569,12 +2572,21 @@ in
               }
               {
                 alert = "ResticRepoNoNewSnapshots";
-                # Repo-side cross-check on the REST servers: snapshot blobs
+                # Repo-side cross-check on the restic servers: snapshot blobs
                 # written per repo and server, since the servers share repo
                 # names and one must not hide the other. Counter resets on
                 # restart, hence increase() guarded by the exporter being up;
                 # secondary to the client push above.
-                expr = ''sum by (repo, host, target) (increase(rest_server_blob_write_bytes_total{type="snapshots"}[26h])) == 0 and on (host) up{job="restic-server"} == 1'';
+                # tsrestic has the arrival time of every repo, so the second
+                # half leaves out archives, which received nothing lately. Only
+                # its ldn store: a laptop writes to jotta and may be off a day.
+                expr = ''
+                  sum by (repo, host, target) (increase(rest_server_blob_write_bytes_total{type="snapshots"}[26h])) == 0
+                  and on (host) up{job="restic-server"} == 1
+                  or
+                  max by (repo, host, target) (time() - tsrestic_snapshot_arrival_timestamp_seconds{store="ldn",repo!="probe"}) > 26 * 3600
+                  and on (repo, host) last_over_time(tsrestic_received_bytes_total{type="snapshots"}[14d])
+                '';
                 for = "1h";
                 labels.severity = "warning";
                 annotations = {
@@ -2681,15 +2693,15 @@ in
                   description = "The rclone metric names have changed (version bump?); ResticJottaProxyNoTraffic is blind until the rules are updated.";
                 };
               }
-              # tsrestic on storage.giga; ExporterDown has the scrape itself.
+              # tsrestic on the storage hosts; ExporterDown has the scrape itself.
               {
                 alert = "TsresticProbeDown";
                 expr = ''probe_success{job="tsrestic-probe"} == 0'';
                 for = "15m";
                 labels.severity = "warning";
                 annotations = {
-                  summary = "tsrestic does not serve its test repository from Jottacloud";
-                  description = "The server on {{ $labels.target }} is down, its Jotta login is dead, or the grant changed. journalctl -u tsrestic there has the cause; machines/storage.giga/README.md has the new login.";
+                  summary = "tsrestic on {{ $labels.target }} does not serve its test repository";
+                  description = "The server is down, its storage is gone (the disk, or the Jotta login), or the grant changed. journalctl -u tsrestic there has the cause; machines/storage.giga/README.md has the new Jotta login.";
                 };
               }
               {
@@ -2699,8 +2711,8 @@ in
                 expr = ''sum by (host, target, reason) (increase(tsrestic_rejects_total{reason=~"storage|cut_short"}[1h])) > 40'';
                 labels.severity = "warning";
                 annotations = {
-                  summary = "Jottacloud keeps failing requests to {{ $labels.host }} ({{ $labels.reason }})";
-                  description = "Clients retry for a while, then their backup fails. journalctl -u tsrestic on {{ $labels.target }} has Jotta's answer.";
+                  summary = "The storage of {{ $labels.host }} keeps failing requests ({{ $labels.reason }})";
+                  description = "Clients retry for a while, then their backup fails. journalctl -u tsrestic on {{ $labels.target }} has the error.";
                 };
               }
               {
