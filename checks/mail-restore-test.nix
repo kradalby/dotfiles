@@ -35,7 +35,8 @@ pkgs.testers.runNixOSTest {
         services.timesyncd.enable = false;
 
         services.restic.jobs = lib.genAttrs [ "tjoda" "ldn" ] (site: {
-          repository = "/srv/${site}";
+          # The host names servers that the test does not have.
+          repository = lib.mkForce "/srv/${site}";
           initialize = true;
         });
         # Only by hand, or setting the clock starts them.
