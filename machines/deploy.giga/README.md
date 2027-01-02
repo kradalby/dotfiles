@@ -3,6 +3,11 @@
 VM on [`core-giga`](../core.giga). The fleet is deployed and tofu is applied from
 here, by agents, after an approval in tsjit. It runs nothing else.
 
+The standing agents are `dotfiles:deploy`, `dotfiles:triage` and `infra`, tabs of the
+Rex session `dotfiles`. `ac-standing.timer` opens a missing one within a minute, once
+Claude is logged in and the repos are cloned. No ac-web: what reaches it on the dev
+boxes must not start agents here.
+
 Rights are in the tailnet policy, under `tag:deploy` (infrastructure
 `tailscale/policy.hujson`): with no level it reads metrics, build logs and its own
 GitHub token. The owner, the work Mac as `kradalby` and the Rex apps may enter.
@@ -33,7 +38,8 @@ After the first boot, as `kradalby`. Each login is made here, never copied:
 4. `incus remote generate-certificate`. `~/.config/incus/client.crt` goes to
    `incus/certs/deploy-giga.crt` in infrastructure. After that apply, under level
    `admin`, `incus remote add core-giga https://core-giga.dalby.ts.net:8443`, and the
-   same for `core-ldn` as `ldn`, and for `gigabuilder`.
+   same for `core-ldn` as `ldn`, and for `gigabuilder`. Each shows a fingerprint:
+   compare it with the one krair has. tofu cannot plan `incus/` before this.
 5. `restic-tjoda init`, `restic-ldn init`, `restic-jotta init` as root. Run each
    `restic-backups-<site>` once and restore one file from each.
 6. `curl -sI http://127.0.0.1:8384/ | grep -i syncthing-id`: the Syncthing

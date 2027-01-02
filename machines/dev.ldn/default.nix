@@ -72,20 +72,11 @@
 
   home-manager.users.kradalby = {
     my.cooklang.recipes = "/home/kradalby/cooklang";
-    # This is the box the fleet is deployed from, so it is the one that wants
-    # standing role agents. Each is briefed from that repo's own
+    # The agents for the fleet stand on deploy.giga. Those of sfiber stay here:
+    # deploy.giga is not on its tailnet. Each is briefed from that repo's own
     # .agents/skills/<role>/SKILL.md, so the rules live with the thing they
     # act on.
     my.ac.permagents = [
-      {
-        repo = "dotfiles";
-        role = "deploy";
-      }
-      {
-        repo = "dotfiles";
-        role = "triage";
-        model = "sonnet";
-      }
       {
         repo = "sfiber";
         role = "deploy";
@@ -105,17 +96,6 @@
         role = "triage";
         # Watching and routing, not deep work: the research tabs it opens do that.
         model = "sonnet";
-      }
-    ];
-
-    # infrastructure has no deploy role — tofu is applied by hand, per module —
-    # but it is worked on continuously, so keep its main agent standing, beside
-    # the dotfiles agents.
-    my.ac.mainSessions = [
-      {
-        repo = "infrastructure";
-        session = "dotfiles";
-        tab = "infra";
       }
     ];
   };
