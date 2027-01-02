@@ -1,9 +1,9 @@
 # Mail for agents
 
-| Hub group    | Allows                        | Hermes                              | Laptop                                        |
-| ------------ | ----------------------------- | ----------------------------------- | --------------------------------------------- |
-| `mail`       | read                          | always                              | always                                        |
-| `mail-write` | read, flag, move, draft, send | while a `critical` approval is open | `claude --mcp-config "$(mcp-hub mail-write)"` |
+| Hub group    | Allows                        | Hermes                               | Laptop                                                                  |
+| ------------ | ----------------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| `mail`       | read                          | always                               | always                                                                  |
+| `mail-write` | read, flag, move, draft, send | while a `mail-send` approval is open | `claude --mcp-config "$(mcp-hub mail-write)"`, while `elevated` is open |
 
 ## Replace a key
 

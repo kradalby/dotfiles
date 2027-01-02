@@ -119,9 +119,11 @@ let
           "infra"
           "picnic-write"
           "cook-write"
-          # critical
+          # github-write
           "github-write"
+          # mail-send
           "mail-write"
+          # kvm
           "kvm-studio-ldn"
           "kvm-black"
           "kvm-core-ldn"

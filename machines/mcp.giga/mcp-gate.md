@@ -29,18 +29,29 @@ time is up. The two apps never talk to each other.
 
 ## Who gets what
 
-| Caller                                 | Always                                 | After approval: elevated              | After approval: critical              |
-| -------------------------------------- | -------------------------------------- | ------------------------------------- | ------------------------------------- |
-| kradalby on a phone, Mac or Windows PC | everything, also the hub's dashboard   |                                       |                                       |
-| dev.ldn, dev.giga                      | `dev`, `research`, `personal`, `infra` | `picnic-write`, `cook-write`          | `github-write`, `kvm-*`               |
-| Hermes                                 | `dev`, `research`, `personal`, `mail`  | `picnic-write`, `cook-write`, `infra` | `mail-write`, `github-write`, `kvm-*` |
+| Caller            | Always                                         | After approval: `elevated`            |
+| ----------------- | ---------------------------------------------- | ------------------------------------- |
+| krair             | `dev`, `research`, `personal`, `infra`, `mail` | every group, and the hub's dashboard  |
+| dev.ldn, dev.giga | `dev`, `research`, `personal`, `infra`         | `picnic-write`, `cook-write`          |
+| Hermes            | `dev`, `research`, `personal`, `mail`          | `picnic-write`, `cook-write`, `infra` |
+
+The dev boxes and Hermes ask for the rest one kind at a time:
+
+| Level          | Opens          | Who                |
+| -------------- | -------------- | ------------------ |
+| `github-write` | `github-write` | dev boxes, Hermes  |
+| `kvm`          | `kvm-*`        | dev boxes, Hermes  |
+| `mail-send`    | `mail-write`   | Hermes, 30 minutes |
 
 `mail-write` can send mail. For Hermes it must only ever stand in a grant with a
 posture condition.
 
 Clients load `picnic-write` and `cook-write` like the groups that are always open,
-so that an agent finds the tool, is refused, and knows what to ask for. The critical
-groups are opt-in per session, with `mcp-hub`.
+so that an agent finds the tool, is refused, and knows what to ask for. `github-write`,
+`mail-write` and `kvm-*` are opt-in per session, with `mcp-hub`; Hermes loads them too.
+
+tsjit down, and you need the dashboard: `ssh -L 63481:127.0.0.1:63481 root@mcp-giga`
+from krair, then <http://127.0.0.1:63481>.
 
 ## Changing it
 

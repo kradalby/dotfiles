@@ -30,7 +30,7 @@ monitoring → 9100/9558. Hermes → setec (`claude/kradalby/oauth-token` only),
 hub groups and `tsjit` are `trust: full`: tsjit limits access,
 not a prompt per call.
 
-Hermes reads all of your mail. Changing and sending needs `critical`: [mail-mcp.md](../mcp.giga/mail-mcp.md).
+Hermes reads all of your mail. Changing and sending needs `mail-send`: [mail-mcp.md](../mcp.giga/mail-mcp.md).
 
 ## Skills
 
@@ -44,10 +44,12 @@ Hub groups `dev`, `research`, `personal` and `mail` are always open. The agent a
 [tsjit](https://github.com/kradalby/tsjit) for the rest, and kradalby answers on a
 phone. No level gives it root SSH.
 
-| Level      | Opens                                                 |
-| ---------- | ----------------------------------------------------- |
-| `elevated` | `picnic-write`, `cook-write`, `infra`                 |
-| `critical` | `mail-write`, `github-write`, the four `kvm-*` groups |
+| Level          | Longest | Opens                                 |
+| -------------- | ------- | ------------------------------------- |
+| `elevated`     | 2 h     | `picnic-write`, `cook-write`, `infra` |
+| `github-write` | 2 h     | `github-write`                        |
+| `mail-send`    | 30 min  | `mail-write`                          |
+| `kvm`          | 2 h     | the four `kvm-*` groups               |
 
 ## Bootstrap
 
