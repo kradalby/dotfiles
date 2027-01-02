@@ -21,13 +21,14 @@ the infrastructure repo.
 decision. Agents open pull requests at `juanfont/headscale`, and a fine-grained token
 cannot do that in another owner's repository. It is the broadest GitHub credential on
 a dev box: it writes to every public repository of kradalby, and the scope covers
-collaborators too. Use it for those pull requests only.
+collaborators and webhooks too. Use it for those pull requests only.
 
 ### Limits
 
 - A token acts as kradalby. What it may write, it may also merge: only the rules on
   the default branch stop a push.
-- A fine-grained token reaches repositories of one owner. Other public repositories are read-only.
+- A fine-grained token reaches repositories of one owner. Other public repositories are
+  read-only.
 - A new repository is closed to a fine-grained token until it is added at GitHub.
 - GitHub removes a token that nothing used for a year, also one with no expiry.
 
@@ -40,8 +41,8 @@ own device:
    <https://github.com/settings/personal-access-tokens>, then make it again from its
    link. Otherwise open it there and choose "Regenerate token", which keeps its
    repositories and permissions. The classic token is at
-   <https://github.com/settings/tokens>: scope `public_repo`, nothing more. Either way the old value stops, and the box cannot
-   push until step 4.
+   <https://github.com/settings/tokens>: scope `public_repo`, nothing more. Either way
+   the old value stops, and the box cannot push until step 4.
 2. Open level `secrets-write`, then store the value. `setec put` asks for it, so it
    stays out of the shell history:
 
