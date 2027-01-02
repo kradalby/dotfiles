@@ -23,6 +23,9 @@ in
   # Not tag:server, which dev.ldn may enter as root (README.md).
   services.tailscale.tags = [ "tag:vault" ];
 
+  # Root here controls setec; its owner uses SSH or the Incus console.
+  services.rex.loginServer.enable = false;
+
   users.users.root.openssh.authorizedKeys.keys = sshKeys.main ++ sshKeys.kradalby;
 
   # Its own 1Password service account, so one revoked token leaves the other

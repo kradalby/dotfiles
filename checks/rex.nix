@@ -2,11 +2,13 @@
 let
   inherit (pkgs) lib;
   hosts = lib.filterAttrs (name: _: !(lib.hasInfix "." name)) self.nixosConfigurations;
-  # Untrusted hosts: no Rex of either kind.
+  # Untrusted hosts and vault hosts: no Rex of either kind.
   noRex = [
     "hermes"
     "mail-giga"
     "mcp-giga"
+    "ts1p-giga"
+    "ts1p-ldn"
   ];
   # The only hosts that another machine, not a person, may enter.
   devBoxes = [
