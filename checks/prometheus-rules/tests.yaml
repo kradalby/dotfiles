@@ -913,6 +913,8 @@ tests:
     input_series:
       - series: 'probe_success{job="tsrestic-probe", instance="http://restic-giga.dalby.ts.net/jotta/probe/config", target="storage-giga"}'
         values: "1x10 0x40"
+      - series: 'probe_success{job="tsrestic-probe", instance="http://tsrestic-ldn.dalby.ts.net/ldn/probe/config", target="storage-ldn"}'
+        values: "1x50"
     alert_rule_test:
       - eval_time: 20m
         alertname: TsresticProbeDown
@@ -926,8 +928,8 @@ tests:
               instance: http://restic-giga.dalby.ts.net/jotta/probe/config
               target: storage-giga
             exp_annotations:
-              summary: "tsrestic does not serve its test repository from Jottacloud"
-              description: "The server on storage-giga is down, its Jotta login is dead, or the grant changed. journalctl -u tsrestic there has the cause; machines/storage.giga/README.md has the new login."
+              summary: "tsrestic on storage-giga does not serve its test repository"
+              description: "The server is down, its storage is gone (the disk, or the Jotta login), or the grant changed. journalctl -u tsrestic there has the cause; machines/storage.giga/README.md has the new Jotta login."
 
   # A failing probe adds a storage error every 2m, a client under load more.
   - name: tsrestic store errors past those of the probe
@@ -947,8 +949,8 @@ tests:
               target: storage-giga
               reason: storage
             exp_annotations:
-              summary: "Jottacloud keeps failing requests to restic-giga (storage)"
-              description: "Clients retry for a while, then their backup fails. journalctl -u tsrestic on storage-giga has Jotta's answer."
+              summary: "The storage of restic-giga keeps failing requests (storage)"
+              description: "Clients retry for a while, then their backup fails. journalctl -u tsrestic on storage-giga has the error."
 
   # One request without a grant is enough; a few refused deletes are not, and
   # neither are the reasons that a prune or a busy server makes.
@@ -2180,17 +2182,32 @@ tests:
         exp_alerts: []
 
   # Both servers hold a repo of the same name: the one that still receives
-  # snapshots must not hide the one that does not.
-  - name: a repo that stops growing on one REST server alerts
+  # snapshots must not hide the one that does not. h2's server restarted
+  # since. An archive, the test repository and other stores may rest.
+  - name: a repo that stops growing on one restic server alerts
     interval: 1m
     input_series:
       - series: 'rest_server_blob_write_bytes_total{type="snapshots", repo="h1", job="restic-server", instance="restic-tjoda:80", host="restic-tjoda", target="core-tjoda"}'
         values: "100x120"
-      - series: 'rest_server_blob_write_bytes_total{type="snapshots", repo="h1", job="restic-server", instance="restic-ldn:80", host="restic-ldn", target="storage-ldn"}'
-        values: "0+10x120"
-      - series: 'up{job="restic-server", instance="restic-tjoda:80", host="restic-tjoda", target="core-tjoda"}'
+      - series: 'tsrestic_snapshot_arrival_timestamp_seconds{store="ldn", repo="h1", job="tsrestic", instance="tsrestic-ldn:80", host="tsrestic-ldn", target="storage-ldn", tailnet="home"}'
+        values: "0+60x120"
+      - series: 'tsrestic_received_bytes_total{type="snapshots", store="ldn", repo="h1", job="tsrestic", instance="tsrestic-ldn:80", host="tsrestic-ldn", target="storage-ldn", tailnet="home"}'
         values: "1x120"
-      - series: 'up{job="restic-server", instance="restic-ldn:80", host="restic-ldn", target="storage-ldn"}'
+      - series: 'tsrestic_snapshot_arrival_timestamp_seconds{store="ldn", repo="h2", job="tsrestic", instance="tsrestic-ldn:80", host="tsrestic-ldn", target="storage-ldn", tailnet="home"}'
+        values: "-100000x120"
+      - series: 'tsrestic_received_bytes_total{type="snapshots", store="ldn", repo="h2", job="tsrestic", instance="tsrestic-ldn:80", host="tsrestic-ldn", target="storage-ldn", tailnet="home"}'
+        values: "1x10 stale"
+      - series: 'tsrestic_snapshot_arrival_timestamp_seconds{store="ldn", repo="archive", job="tsrestic", instance="tsrestic-ldn:80", host="tsrestic-ldn", target="storage-ldn", tailnet="home"}'
+        values: "-100000x120"
+      - series: 'tsrestic_snapshot_arrival_timestamp_seconds{store="ldn", repo="probe", job="tsrestic", instance="tsrestic-ldn:80", host="tsrestic-ldn", target="storage-ldn", tailnet="home"}'
+        values: "-100000x120"
+      - series: 'tsrestic_received_bytes_total{type="snapshots", store="ldn", repo="probe", job="tsrestic", instance="tsrestic-ldn:80", host="tsrestic-ldn", target="storage-ldn", tailnet="home"}'
+        values: "1x120"
+      - series: 'tsrestic_snapshot_arrival_timestamp_seconds{store="jotta", repo="laptop", job="tsrestic", instance="restic-giga:80", host="restic-giga", target="storage-giga", tailnet="home"}'
+        values: "-100000x120"
+      - series: 'tsrestic_received_bytes_total{type="snapshots", store="jotta", repo="laptop", job="tsrestic", instance="restic-giga:80", host="restic-giga", target="storage-giga", tailnet="home"}'
+        values: "1x120"
+      - series: 'up{job="restic-server", instance="restic-tjoda:80", host="restic-tjoda", target="core-tjoda"}'
         values: "1x120"
     alert_rule_test:
       - eval_time: 90m
@@ -2203,6 +2220,14 @@ tests:
               target: core-tjoda
             exp_annotations:
               summary: "No new snapshots written to repo h1 on restic-tjoda in 26h"
+              description: "No client has completed a backup into this repository for over a day."
+          - exp_labels:
+              severity: warning
+              repo: h2
+              host: tsrestic-ldn
+              target: storage-ldn
+            exp_annotations:
+              summary: "No new snapshots written to repo h2 on tsrestic-ldn in 26h"
               description: "No client has completed a backup into this repository for over a day."
 
   # Metric-rename canary: h1's exporter is up without the timer series, h2's
