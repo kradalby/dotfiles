@@ -28,6 +28,7 @@
     ./freshrss.nix
     ./litestream.nix
     ./mail-roundtrip.nix
+    ./loki.nix
 
     ./headscale.nix
     ./umami.nix

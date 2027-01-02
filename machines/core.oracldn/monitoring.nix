@@ -818,6 +818,8 @@ in
       # go runtime series — up{} liveness is the honest signal there.
       (scrapeJob "grafana" [ "localhost:3000" ])
       (scrapeJob "grafana-mcp" [ "localhost:63471" ])
+      (scrapeJob "loki" [ "localhost:63465" ])
+      (scrapeJob "alloy" [ "localhost:63466" ])
       # Through the front on mcp.giga, which opens nothing else (metrics.nix there).
       (scrapeJob "mcphub" [ "mcp-giga:63485" ] // { metrics_path = "/mcphub/metrics"; })
       (scrapeJob "mcp-gate" [ "mcp-giga:63485" ] // { metrics_path = "/mcp-gate/metrics"; })
@@ -3202,6 +3204,31 @@ in
                 annotations = {
                   summary = "IncusOS SMART readings on {{ $labels.host }} are over an hour old";
                   description = "smartmon.prom has not been rewritten, so disk health alerts see stale data. Check incus admin os debug log {{ $labels.host }}: for the smart_metrics job.";
+                };
+              }
+              {
+                alert = "RemoteSyslogStale";
+                # These hosts log every minute. Quiet while one is down, which
+                # IncusDaemonDown has, or while the receiver is, which ExporterDown has.
+                expr = ''
+                  label_replace(up{job="incus",host=~"${lib.concatStringsSep "|" (lib.attrNames (import ../../metadata/remote-syslog.nix))}"} == 1, "source", "$1", "host", "(.*)")
+                  unless on (source) sum by (source) (increase(remote_syslog_lines_total[30m])) > 0
+                  and on () up{job="alloy"} == 1
+                '';
+                for = "15m";
+                labels.severity = "warning";
+                annotations = {
+                  summary = "{{ $labels.source }} does not send its log to Loki";
+                  description = "Until this works its log is only on its own disk. See machines/core.oracldn/loki.md.";
+                };
+              }
+              {
+                alert = "RemoteSyslogDropped";
+                expr = ''sum by (host, reason) (increase(loki_write_dropped_entries_total{job="alloy"}[15m])) > 0'';
+                labels.severity = "warning";
+                annotations = {
+                  summary = "Alloy on {{ $labels.host }} dropped log lines: {{ $labels.reason }}";
+                  description = "Loki did not take them. See journalctl -u alloy -u loki.";
                 };
               }
               {

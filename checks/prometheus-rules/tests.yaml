@@ -1893,6 +1893,73 @@ tests:
               summary: "IncusOS SMART readings on core-giga are over an hour old"
               description: "smartmon.prom has not been rewritten, so disk health alerts see stale data. Check incus admin os debug log core-giga: for the smart_metrics job."
 
+  - name: remote syslog is stale only while the sender and the receiver are up
+    interval: 1m
+    input_series:
+      - series: 'up{job="alloy",instance="localhost:63466",host="core-oracldn"}'
+        values: "1x120 0x60"
+      - series: 'remote_syslog_lines_total{source="core-ldn",job="alloy",host="core-oracldn"}'
+        values: "0+5x30 150x150"
+      - series: 'up{job="incus",instance="core-ldn:8443",host="core-ldn"}'
+        values: "1x180"
+      - series: 'up{job="incus",instance="core-giga:8443",host="core-giga"}'
+        values: "0x180"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: RemoteSyslogStale
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: RemoteSyslogStale
+        exp_alerts:
+          - exp_labels: &core_ldn_stale
+              source: core-ldn
+              job: incus
+              instance: core-ldn:8443
+              host: core-ldn
+              severity: warning
+            exp_annotations: &core_ldn_stale_text
+              summary: "core-ldn does not send its log to Loki"
+              description: "Until this works its log is only on its own disk. See machines/core.oracldn/loki.md."
+      - eval_time: 130m
+        alertname: RemoteSyslogStale
+        exp_alerts: []
+
+  - name: remote syslog is stale for a host that never sent
+    interval: 1m
+    input_series:
+      - series: 'up{job="alloy",instance="localhost:63466",host="core-oracldn"}'
+        values: "1x60"
+      - series: 'up{job="incus",instance="core-ldn:8443",host="core-ldn"}'
+        values: "1x60"
+      - series: 'up{job="incus",instance="gigabuilder:8443",host="gigabuilder"}'
+        values: "1x60"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RemoteSyslogStale
+        exp_alerts:
+          - exp_labels: *core_ldn_stale
+            exp_annotations: *core_ldn_stale_text
+
+  - name: dropped syslog lines alert
+    interval: 1m
+    input_series:
+      - series: 'loki_write_dropped_entries_total{job="alloy",host="core-oracldn",reason="rate_limited"}'
+        values: "0x10 20x30"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: RemoteSyslogDropped
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: RemoteSyslogDropped
+        exp_alerts:
+          - exp_labels:
+              host: core-oracldn
+              reason: rate_limited
+              severity: warning
+            exp_annotations:
+              summary: "Alloy on core-oracldn dropped log lines: rate_limited"
+              description: "Loki did not take them. See journalctl -u alloy -u loki."
+
   - name: scratch pressure needs both large scratch and low free space
     interval: 1m
     input_series:

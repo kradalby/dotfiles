@@ -76,6 +76,7 @@ in
     # pins the plugin set, built-in datasources included, so every datasource
     # type provisioned below must be listed here.
     declarativePlugins = with pkgs.grafanaPlugins; [
+      loki
       prometheus
       yesoreyeram-infinity-datasource
     ];
@@ -139,6 +140,13 @@ in
             jsonData = {
               timeInterval = "60s";
             };
+          }
+          {
+            name = "Loki";
+            uid = "loki";
+            type = "loki";
+            access = "proxy";
+            url = "http://127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}";
           }
           {
             # ghdl's JSON API, served on the tailnet node "ghdl" (:80). The data
