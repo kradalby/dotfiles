@@ -26,5 +26,6 @@ pkgs.runCommand "ac-test"
     bash ${../../pkgs/scripts/ac.sh} selftest
     bash ${./standing.sh} ${../../pkgs/scripts/ac.sh}
     python3 ${../../pkgs/scripts/ac-trust-test.py} ${../../pkgs/scripts/ac.sh}
+    bash ${./watch-tabs.sh} ${../../.agents/skills/sessions/watch-tabs.sh}
     touch "$out"
   ''
