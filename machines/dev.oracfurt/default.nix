@@ -10,8 +10,6 @@
     ../../profiles/dev/tmp.nix
     ./hardware-configuration.nix
 
-    ../../common/containers.nix
-
     ../../common/tailscale.nix
     ../../common/oci-gateway.nix
     ../../common/tsnixcache-client.nix
@@ -85,8 +83,6 @@
   };
 
   services.tsidp.enable = true;
-
-  virtualisation.docker.enable = true;
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions
