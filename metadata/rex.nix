@@ -24,13 +24,15 @@ let
     "kradalby-llm"
   ];
 
-  # They reach each other and nothing else, see the tailnet policy.
+  # They reach each other and nothing else, see the tailnet policy. deploy.giga
+  # reaches them, and is not in their list: they do not reach it.
   devBoxes = [
     "dev-giga"
     "dev-ldn"
   ];
 
   lists = {
+    deploy-giga = devBoxes;
     dev-giga = devBoxes;
     dev-ldn = devBoxes;
     krair = laptops;

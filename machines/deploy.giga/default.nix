@@ -15,6 +15,8 @@ in
     ../../profiles/dev/git.nix
     ../../profiles/dev/resources.nix
     ../../profiles/dev/restic.nix
+    # The host list only. profiles/dev/rex.nix lets other boxes in.
+    ../../profiles/dev/rex-hosts.nix
     ../../profiles/dev/syncthing.nix
     ../../profiles/dev/tmp.nix
   ];
