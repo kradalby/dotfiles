@@ -10,6 +10,11 @@ let
   tmp-cleanup = import ./scripts/tmp-cleanup.nix { inherit pkgs; };
   disk-cleanup = import ./scripts/disk-cleanup.nix { inherit pkgs; };
   wt = import ./scripts/wt.nix { inherit pkgs; };
+  ragenix' =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      import ./scripts/ragenix-1password.nix { inherit pkgs; }
+    else
+      pkgs.unstable.ragenix;
 in
 {
   options.my.packages = {
@@ -131,7 +136,7 @@ in
         nix-init
         nurl
         tack
-        ragenix
+        ragenix'
       ];
     })
 
