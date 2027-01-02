@@ -51,8 +51,8 @@ gets root there only while a person has approved a level: `deploy-hub` for mcp.g
 `admin` for the ts1p hosts. Approve `admin` for a deploy you expect: root here can also
 copy the OAuth client below, and with that open every level later.
 
-tsjit down, or a deploy that broke it: go in from your own Mac or phone, which need no
-approval, or with `incus exec core-giga:ts1p`.
+tsjit down, or a deploy that broke it: go in from your own Mac or phone, whose root
+SSH needs no approval, or with `incus exec core-giga:ts1p`.
 
 It stays off until these exist. Make each one with `ragenix`:
 
